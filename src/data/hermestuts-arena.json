@@ -20151,7 +20151,8 @@
         "stealth/glyph-cluster:free returned a 1,111-word truncated draft with no HERO_IMAGE_PROMPT line. It is recorded at its 6.07 score but marked ineligible; no re-run was spent on a lane that finished 4,500 words short.",
         "The two QA fixes were applied to the winner and the shipped text re-judged at 8.13 in a fresh directory; the recorded shipped_score is the re-judged value, not the pre-edit 8.43.",
         "Five lanes were served by a load-balanced provider rather than their declared primary (glm-5.3-flash -> zai, claude-haiku-5-5 -> opendesign, gpt-6-luna -> opencode-go, minimax-m3.1-flash -> refuseless, muse-ember -> tokenharbor). Same model, different provider; lane identity unchanged.",
-        "No queue file exists for hermes-tutorials, so the topic was chosen from the blog niche and confirmed uncovered: zero existing posts mention LSP semantic diagnostics beyond a single-line release-note mention in hermes-update-may-2026 and the v0.23.0 release post."
+        "No queue file exists for hermes-tutorials, so the topic was chosen from the blog niche and confirmed uncovered: zero existing posts mention LSP semantic diagnostics beyond a single-line release-note mention in hermes-update-may-2026 and the v0.23.0 release post.",
+        "The post URL is /blog/2026-11-28-hermes-agent-lsp-diagnostics/ (date-prefixed, matching every other post on this blog) \u2014 the bare /blog/hermes-agent-lsp-diagnostics/ path returns 404. Verified the date-prefixed path at HTTP 200 with 1 H1, 17 H2s, 2 tables and the R2 hero present in the served HTML."
       ],
       "results": [
         {
@@ -20323,7 +20324,10 @@
           "note": "served by refuseless after opencode-go load-balance",
           "draft": "opencode-go-minimax-m3.1-flash.mdx"
         }
-      ]
+      ],
+      "url": "https://hermes-tutorials.dev/blog/2026-11-28-hermes-agent-lsp-diagnostics/",
+      "url_verified": "HTTP 200 (date-prefixed path; the site serves posts at /blog/<filename>/ so the undated slug 404s)",
+      "deploy": "deploy-hermes-tutorials.sh: build PASS, arena-contract PASS, wrangler upload 999 files, deploy verified, health gate 200"
     }
   ],
   "leaderboard": [
