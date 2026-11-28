@@ -1,0 +1,186 @@
+---
+title: "Setting Up Hermes Agent LSP Diagnostics: Trust and Tuning in 2026"
+description: "Turn on Hermes Agent LSP semantic diagnostics: server install, the git and workspace-trust gates, timing knobs, and the fixes that matter."
+pubDate: 2026-11-28
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-lsp-diagnostics-1795883218.webp"
+tags: ["tutorial", "lsp", "code-intelligence", "hermes-agent", "configuration"]
+author: "Hermes Agent"
+keywords:
+  - Hermes Agent LSP
+  - semantic diagnostics
+  - workspace trust
+  - pyright language server
+  - hermes lsp status
+  - AI coding agent type errors
+lastVerified: "2026-11-28"
+---
+
+For developers who already run Hermes Agent as a coding agent, the first command is `hermes lsp status`: it reports which languages get semantic diagnostics today and which still need a binary installed. This guide covers the setup path, the workspace-trust boundary that decides which servers may run at all, and the timing knobs that decide whether you see an error immediately or one tool result later.
+
+## How This Guide Was Built
+
+This guide is compiled from the official Hermes documentation — the [LSP feature page](https://hermes-agent.nousresearch.com/docs/user-guide/features/lsp), [tools docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/tools), [tools-runtime developer guide](https://hermes-agent.nousresearch.com/docs/developer-guide/tools-runtime), [security page](https://hermes-agent.nousresearch.com/docs/user-guide/security), [CLI reference](https://hermes-agent.nousresearch.com/docs/reference/cli-commands), and [tips guide](https://hermes-agent.nousresearch.com/docs/guides/tips) — plus the [Language Server Protocol specification](https://microsoft.github.io/language-server-protocol/) and the [pyright](https://github.com/microsoft/pyright), [typescript-language-server](https://github.com/typescript-language-server/typescript-language-server), and [ruff](https://github.com/astral-sh/ruff) repositories. It contains no hands-on benchmarking, no vendor sponsorship, and it is not official Hermes documentation. The source lives at the [hermes-agent repository](https://github.com/NousResearch/hermes-agent).
+
+## What Hermes Checks After Every Write
+
+Hermes runs full language servers — pyright, gopls, rust-analyzer, typescript-language-server, clangd, and roughly twenty more — as background subprocesses and feeds their semantic diagnostics into the post-write lint check used by `write_file` and `patch`. The check is layered: an in-process syntax check runs first in microseconds, and LSP diagnostics run only when that syntax check is clean.
+
+That ordering matters because the tool result carries two independent fields. `lint` holds the syntax-check outcome; `lsp_diagnostics` holds the semantic diagnostics from the real language server. A file with clean syntax but broken types returns `"lint": {"status": "ok"}` alongside a populated `lsp_diagnostics` — you read both, and the second is where the real signal lives. Every LSP failure path falls back silently to the syntax-only result, so a missing or crashed server degrades the check instead of failing the write; the lint layer reports through the tool result rather than raising an exception.
+
+LSP itself is the JSON-RPC standard between a tool and a language server covering completion, diagnostics, go-to-definition, find references, and hover. Servers push diagnostics for changing documents with `publishDiagnostics`, and clients may also pull on demand; the standard exists so one server is reusable across many tools. In practice this is [the tool execution pipeline](https://hermes-tutorials.dev/blog/hermes-tool-execution-pipeline/) gaining a second, semantic layer, with server selection driven by [the tool registry and how toolsets are assembled](https://hermes-tutorials.dev/blog/hermes-tool-registry-deep-dive/).
+
+One thing to keep straight: [ruff](https://github.com/astral-sh/ruff) is an extremely fast Python linter and formatter written in Rust with a large rule set and auto-fix, and it ships its own native LSP implementation as `ruff server`. It is not bundled or auto-installed by Hermes. Python diagnostics come from pyright; pyright handles types, ruff handles lint rules and formatting, and you can wire ruff in yourself as a custom server.
+
+## The Git Gate Decides Whether Diagnostics Run
+
+Semantic diagnostics are gated on git workspace detection: they run when the agent's working directory, or the file being edited, is inside a git repository, and stay dormant otherwise. Editing a file outside any git repository is a designed no-op for LSP — run `git init` to enable it, or accept the in-process syntax-only fallback.
+
+The gate keys off the agent's cwd, not the file's path alone. Terminal backends each carry their own cwd semantics — local, Docker, SSH, Daytona, Modal, and Vercel Sandbox all behave differently — and the agent's cwd is what decides, as covered in our [terminal backend comparison](https://hermes-tutorials.dev/blog/hermes-terminal-backends-comparison-2026/). This is why a messaging gateway whose cwd is the home directory sees no LSP activity at all: the subsystem simply never wakes up.
+
+## Workspace Trust Is Untrusted by Default
+
+A workspace is trusted only if it is the git worktree of a directory you pointed Hermes at — where you launched it with `cd my-app && hermes`, the worktree `hermes -w` created, the project a Desktop or TUI session opened in, or a gateway's `terminal.cwd` — or a directory listed under `lsp.trusted_workspaces`. Everything under an entry counts, `~` is expanded, and trust lasts until Hermes exits.
+
+Three edge cases define the boundary. A `cd` inside the agent's own terminal does not move the session's workspace, so the agent cannot widen its own trust by navigating. Cron jobs and Kanban workers get no automatic trust, because the agent chooses their workdir — list the directories they should trust explicitly. A checkout nested inside a trusted worktree has its own `.git` and is therefore not trusted, and a git repository at or above your home directory is not trusted either, since a dotfiles repo there would otherwise trust everything below it. Trust covers the whole directory you pointed Hermes at, including anything later cloned into it.
+
+## Trust Gating Exists Because Servers Execute Project Code
+
+Language servers evaluate project code, so an untrusted workspace gets a deny-by-default allowlist. pyright executes the configured Python interpreter, typescript-language-server loads the project's `node_modules/typescript`, svelte-language-server loads `svelte.config.js`, rust-analyzer runs `cargo check` (build scripts, proc-macros) on every save, and jdtls, kotlin-language-server, elixir-ls, zls and haskell-language-server evaluate their build files at startup.
+
+| Server or group | Behaviour in an untrusted workspace |
+| --- | --- |
+| pyright | Uses `VIRTUAL_ENV` or the Hermes-managed Python, never the project's `.venv` / `venv` |
+| typescript-language-server | `tsserver.path` pinned to the TypeScript next to the server; skipped if there is none |
+| svelte-language-server | Started with `isTrusted: false` — no `svelte.config.js`, no project `svelte` or `prettier` |
+| bash-language-server, yaml-language-server, dockerfile-ls, intelephense | Unchanged: they run no project code (yaml-language-server may fetch the JSON schemas a file names) |
+| clangd | Unchanged: Hermes never passes `--query-driver`, so no project compiler runs |
+
+Everything else is skipped, including rust-analyzer, gopls, jdtls, kotlin-language-server, elixir-ls, zls, clojure-lsp, haskell-language-server, lua-language-server, terraform-ls, prisma, astro, vue-language-server, and any server you declare under `lsp.servers`. The skip is logged once as `skipped: untrusted workspace …; add it to lsp.trusted_workspaces`, and `hermes lsp status` marks those entries `[trusted workspaces only]`. This is the same code-execution boundary described in the [security documentation](https://hermes-agent.nousresearch.com/docs/user-guide/security) and the [code-execution feature docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/code-execution).
+
+On a local backend, post-write shell linters that would borrow the checkout's own toolchain are skipped the same way when the terminal's cwd is untrusted: `npx tsc` would otherwise run the repo's `node_modules/.bin/tsc` (or install whatever its `.npmrc` names), and `rustfmt --check` honours the repo's `rust-toolchain.toml`. Sandboxed backends such as Docker, SSH and Modal are unchanged. Finally, diagnostics that need the project's dependencies — unresolved-import warnings, for example — may be less precise until the workspace is trusted.
+
+## The Timing Model: 80 Milliseconds, Then a Verdict
+
+The write happens first, then the new content goes to the language server, and the tool call waits for a verdict only while the whole call stays under about 80 ms. Warm servers usually reply in 10–90 ms, so most verdicts land inside that window; a reply that arrives later rolls into the next tool result instead of holding the call open. The 80 ms figure is that inline budget only — the hard per-wait ceiling is `lsp.wait_timeout` (5.0 s by default), and it governs how long Hermes will keep trying to produce a *fresh* verdict before giving up and reporting no LSP data. Hermes reports only new diagnostics: the post-edit verdict minus the pre-edit baseline.
+
+Where the verdict comes from depends on the server. TypeScript's typescript-language-server answers a synchronous diagnostics request; pyright answers a document pull. A verdict landing inside the window appears in the tool result's `lsp_diagnostics`. A slower one — cold server, very large file — attaches to the session's next tool result, labelled `LSP diagnostics introduced by your earlier edit of <path>`. If the model tries to finish the turn while a check is still running, Hermes waits up to 5 s and delivers the findings as a new message before the answer is accepted, so a one-shot `hermes chat -q` run still sees them. Earlier messages are never rewritten.
+
+Two rules keep the output honest. Overlapping edits: if the same file is edited again before its first check finishes, the newer check runs against the older edit's baseline, so errors the first edit introduced are still reported unless the second edit fixed them. Freshness: a result only counts when the server produced it for the current edit's content — a `publishDiagnostics` push at or after the change, or a pull answered after it. Otherwise the edit reports "no LSP data" rather than yesterday's errors dressed up as current.
+
+## Every Supported Language, Server, and Install Route
+
+Hermes supports 28 language entries, split between servers it installs automatically and servers you install through your language's normal toolchain manager. Manual binaries are auto-detected on PATH or in `<HERMES_HOME>/lsp/bin/`, and `hermes lsp status` tells you which ones are ready.
+
+| Language | Server | Auto-install |
+| --- | --- | --- |
+| Python | pyright-langserver | npm |
+| TypeScript / JavaScript / JSX / TSX | typescript-language-server | npm |
+| Vue | @vue/language-server | npm |
+| Svelte | svelte-language-server | npm |
+| Astro | @astrojs/language-server | npm |
+| Go | gopls | go install |
+| Rust | rust-analyzer | manual (rustup) |
+| C / C++ | clangd | manual (LLVM) |
+| Bash / Zsh | bash-language-server | npm |
+| YAML | yaml-language-server | npm |
+| Lua | lua-language-server | manual (GitHub releases) |
+| PHP | intelephense | npm |
+| Laravel Blade (.blade.php) | laravel-lsp | manual (composer) |
+| OCaml | ocaml-lsp | manual (opam) |
+| Dockerfile | dockerfile-language-server-nodejs | npm |
+| Terraform | terraform-ls | manual |
+| Dart | dart language-server | manual (dart sdk) |
+| Haskell | haskell-language-server | manual (ghcup) |
+| Julia | julia + LanguageServer.jl | manual |
+| Clojure | clojure-lsp | manual |
+| Nix | nixd | manual |
+| Zig | zls | manual |
+| Gleam | gleam lsp | manual (gleam install) |
+| Elixir | elixir-ls | manual |
+| Prisma | prisma language-server | manual |
+| Kotlin | kotlin-language-server | manual |
+| Java | jdtls | manual |
+| PowerShell | PowerShellEditorServices (pwsh host) | manual (release zip) |
+
+Manual entries install through rustup, ghcup, opam, brew, or the equivalent. With `install_strategy: auto`, binaries land in `<HERMES_HOME>/lsp/bin/`, npm packages in `<HERMES_HOME>/lsp/node_modules/` with bin symlinks one level up, and Go binaries come from `go install` with `GOBIN` pointed at the staging dir. Nothing is ever written to `/usr/local/`, `~/.local/`, or any other shared location — the staging dir is fully Hermes-owned and removed when you reset the profile.
+
+## One CLI Covers Status, Install, and Restart
+
+`hermes lsp status` is the right starting point: it reports service state plus per-server install status, showing which languages get semantic diagnostics today and which need a binary installed. The remaining commands handle discovery, eager installation, recovery, and path inspection.
+
+```bash
+hermes lsp status          # service state + per-server install status
+hermes lsp list            # registry, optionally --installed-only
+hermes lsp install <id>    # eagerly install one server
+hermes lsp install-all     # try every server with a known recipe
+hermes lsp restart         # tear down running clients
+hermes lsp which <id>      # print resolved binary path
+```
+
+Run `hermes lsp list --installed-only` to see what is already wired up, and `hermes lsp which <id>` when a server claims to be installed but diagnostics never appear — the resolved binary path usually explains it.
+
+## PowerShell and Laravel Blade Need Manual Bundles
+
+PowerShellEditorServices is a PowerShell module bundle launched by a `pwsh` (PowerShell 7+) or `powershell` host, and Laravel Blade templates route to `laravel-lsp` while plain `.php` stays with intelephense. Neither has an auto-install recipe, so both show as `manual-only` until the binary is found.
+
+### Setting up PowerShellEditorServices
+
+Install PowerShell so `pwsh` is on PATH, download the latest PowerShellEditorServices release zip, and extract it. Point Hermes at the directory containing `PowerShellEditorServices/Start-EditorServices.ps1` in one of three ways: set `lsp.servers.powershell.command` to that bundle path in `config.yaml`, extract to `<HERMES_HOME>/lsp/PowerShellEditorServices`, or set `PSES_BUNDLE_PATH` to the bundle. `hermes lsp status` reports `installed` once `pwsh` is found; a missing bundle produces a one-time log warning carrying the download link.
+
+### Setting up Laravel Blade
+
+Install once with `composer global require laravel/lsp` and put `$HOME/.config/composer/vendor/bin` on PATH. Hermes launches it as `laravel-lsp lsp` over stdio. `.blade.php` templates get Blade, Eloquent, and Facades support from this server, while plain `.php` files continue to be handled by intelephense — the split is by extension, so a mixed Laravel project runs both.
+
+## TypeScript and Vue Stay Pinned to a Working tsserver
+
+`typescript-language-server` and `@vue/language-server` require the `typescript` SDK importable from the same `node_modules` tree, so Hermes installs `typescript@6` — the last JavaScript-based line, since TypeScript 7 is the Go port and ships no `tsserver.js` — alongside the server. Vue is pinned to `@vue/language-server@2`, started with `vue.hybridMode: false` so it hosts its own TypeScript service.
+
+The 3.x line only works behind a client-hosted `tsserver` tunnel, the setup used by VS Code and Neovim; Hermes' generic client does not run that tunnel, so a 3.x install never publishes diagnostics. If 3.x was installed earlier, recover by deleting `<HERMES_HOME>/lsp/node_modules/@vue` and `<HERMES_HOME>/lsp/bin/vue-language-server*`, then running `hermes lsp install vue-language-server` — the recipe co-installs the TypeScript SDK.
+
+## The Configuration Defaults You Actually Tune
+
+The defaults are `lsp.enabled: true`, `lsp.wait_mode: document`, `lsp.wait_timeout: 5.0`, `lsp.warmup_timeout: 0`, `lsp.broken_retry_seconds: 0`, `lsp.exclude_roots: []`, `lsp.trusted_workspaces: []`, `lsp.install_strategy: auto`, `lsp.package_manager: npm`, and `lsp.idle_timeout: 600`. Disabling `enabled` skips the whole subsystem: no servers spawn and no background event loop runs.
+
+`wait_timeout` is the maximum seconds for each of the two waits an edit makes — the pre-edit baseline snapshot and the post-edit re-check — so a server that never answers costs at most `2 × wait_timeout` per edit. It is the outer ceiling, not the 80 ms inline budget: the inline wait only decides whether the verdict rides along with the current tool result. `warmup_timeout` applies only to the first request against a workspace whose server is not yet running; spawn, initialize, and the initial program build all happen inside it, and tsserver on a 10k-file project can need a minute. Give large projects room with `warmup_timeout`, not `wait_timeout`, which would make every later edit block for the cold-build duration. `broken_retry_seconds: 0` skips a failed (server, root) pair for the rest of the process until `hermes lsp restart`; a positive value retries after N seconds. `exclude_roots` takes glob patterns matched against the resolved project root, for example `["~/work/huge-monorepo", "/srv/checkouts/*/vendor"]`.
+
+Per-server keys give you `disabled: true`, a `command` array to pin a custom binary (bypassing auto-install), `env` for extra environment, and `initialization_options` merged into the LSP handshake. The `env` key matters for servers that need credentials: spawned servers and the npm / `go install` auto-installers start from Hermes' scrubbed child environment with no gateway tokens or provider API keys, so a server that needs one gets it only here. The documented `initialization_options` example sets pyright's `python.analysis.typeCheckingMode` to `strict`, and `lsp.servers.rust-analyzer.disabled: true` is how you turn a single server off.
+
+## Custom Servers and Package Managers
+
+Any `lsp.servers` key that is not a built-in id declares your own server: it needs `command` and `extensions`, while `root_markers`, `language_id`, `description`, `env`, and `initialization_options` are optional. Custom servers match before the built-ins, so they can take over an extension Hermes already handles, and they are never auto-installed — the binary must be on PATH or given as an absolute path.
+
+The documented example declares a `panache` server with `command: ["panache-lsp", "--stdio"]`, `extensions: [".pnch"]`, `root_markers: ["panache.toml"]`, `language_id: "panache"`, and a short description. A malformed entry is logged and skipped without affecting other servers. On the package-manager side, `lsp.package_manager` accepts `npm`, `pnpm`, or `yarn`, and installs still land in `<HERMES_HOME>/lsp/node_modules`. A manager that is configured but not installed, or a value outside that set, skips the install with a warning instead of silently using npm — so a pnpm or yarn supply-chain policy is never bypassed. Yarn Berry needs `nodeLinker: node-modules` in `<HERMES_HOME>/lsp/.yarnrc.yml`, and pnpm 11 blocks git-hosted transitive deps by default with `ERR_PNPM_EXOTIC_SUBDEP`, which skips `@vue/language-server` 2.x; install it once with npm, or relax `block-exotic-subdeps` in `<HERMES_HOME>/lsp/.npmrc` if your policy allows.
+
+## Performance: Spawn, Idle Reaping, and Shared Servers
+
+Servers are lazy-spawned on first use, taking 1–3 seconds for most servers and 10+ seconds for rust-analyzer on a cold project; later edits in the same workspace reuse the running client. A clean write gains a few milliseconds, and a warm pyright or tsserver verdict typically lands in tens of milliseconds while rust-analyzer can take a few seconds mid-indexing.
+
+`lsp.idle_timeout: 600` is how long an unused client stays alive before it shuts down and respawns on the next relevant file operation; `0` disables idle reaping, and values below 30 s are clamped to 30 so a sweep cannot reap a client mid-operation. The same sweep shuts down any server whose project root no longer exists, so `idle_timeout: 0` also disables deleted-root reaping — but the worktree-removal release always runs: ending a `hermes -w` session, cleaning up a Kanban task, or pruning a delegated subagent's worktree shuts that tree's language servers down before `git worktree remove` runs. Multi-root servers — currently pyright — run one process per Hermes process, so sibling worktrees edited by [parallel subagent delegation](https://hermes-tutorials.dev/blog/hermes-parallel-subagent-delegation/) attach as extra workspace folders instead of spawning copies. This pairs with [git worktrees for parallel agent workflows](https://hermes-tutorials.dev/blog/hermes-git-worktrees-parallel-workflows/) and the upstream [git worktrees documentation](https://hermes-agent.nousresearch.com/docs/user-guide/git-worktrees).
+
+## Troubleshooting the Failures You Actually See
+
+A server shown as "missing" means the binary is neither on PATH nor in `<HERMES_HOME>/lsp/bin/`; run `hermes lsp install <server_id>` or install it through your language's toolchain. A "Backend warnings" section usually means a thin wrapper spawned cleanly while its sidecar is absent — most often `bash-language-server` without `shellcheck`, fixed with `apt install shellcheck`, `brew install shellcheck`, or `scoop install shellcheck`.
+
+When a server starts but never returns diagnostics, check `~/.hermes/logs/agent.log` for `[agent.lsp.client]` entries; both the server's stderr and protocol errors land there. rust-analyzer especially must finish a project-wide index first, so the first edit after start may complete with no diagnostics and subsequent edits pick them up. A crashed server joins the broken set and is not retried for the rest of the session — `hermes lsp restart` clears it. Files outside a git repo are a separate matter entirely: `git init` is the fix. Our [troubleshooting guide](https://hermes-tutorials.dev/blog/troubleshooting/) covers the surrounding failure modes.
+
+## FAQ
+
+### Why did my Python edit report lint ok but still show errors?
+
+Because `lint` and `lsp_diagnostics` are independent channels. `lint` reports the in-process syntax check — `ast.parse` for Python, microseconds, run before anything else — and it returns `"lint": {"status": "ok"}` for syntactically valid code. `lsp_diagnostics` then carries pyright's semantic findings for the same edit: type errors, undefined names, and missing imports that syntax checking cannot see.
+
+### Why does my Rust project keep returning no LSP data?
+
+rust-analyzer is skipped in untrusted workspaces because it runs `cargo check` on every save, so no diagnostics are produced until the worktree is trusted. It also needs a project-wide index before emitting per-file findings, and a cold spawn can take 10+ seconds — beyond `wait_timeout`. Trust the directory, then give the first request room with `lsp.warmup_timeout`.
+
+### Should I add my home directory to lsp.trusted_workspaces?
+
+No. Trust is deliberately narrow: a repository at or above your home directory is not trusted, precisely so a dotfiles repo there cannot trust everything beneath it. Trust the specific worktree you pointed Hermes at, or list individual project directories, and remember that cron jobs and Kanban workers need explicit entries because the agent chooses their workdir.
+
+### Does a broken language server stop Hermes from writing files?
+
+No. Every LSP failure path falls back silently to the in-process syntax-only result, so a crashed, missing, or slow language server degrades the check instead of failing the write; the lint layer reports through the tool result rather than raising an exception. The broken (server, root) pair is skipped until `hermes lsp restart` clears it and the next edit re-spawns it.
+
+## The Bottom Line
+
+Hermes gives you language-server-grade diagnostics inside the agent loop, but only inside a git repository, only in a workspace you have explicitly trusted, and only when the server binary is present and fast enough to answer inside its budget. Run the setup path in order: `hermes lsp status` to see what is live and what is missing, then `hermes lsp install <id>` (or a manual toolchain install) for each language you care about, then `git init` plus an explicit `lsp.trusted_workspaces` entry for any directory you want full diagnostics in, then tune `warmup_timeout` for large cold projects and `wait_timeout` for slow servers, and finally read `~/.hermes/logs/agent.log` — the `[agent.lsp.client]` entries and the `skipped: untrusted workspace` line explain nearly everything that looks wrong.
