@@ -184,3 +184,12 @@ No. Every LSP failure path falls back silently to the in-process syntax-only res
 ## The Bottom Line
 
 Hermes gives you language-server-grade diagnostics inside the agent loop, but only inside a git repository, only in a workspace you have explicitly trusted, and only when the server binary is present and fast enough to answer inside its budget. Run the setup path in order: `hermes lsp status` to see what is live and what is missing, then `hermes lsp install <id>` (or a manual toolchain install) for each language you care about, then `git init` plus an explicit `lsp.trusted_workspaces` entry for any directory you want full diagnostics in, then tune `warmup_timeout` for large cold projects and `wait_timeout` for slow servers, and finally read `~/.hermes/logs/agent.log` — the `[agent.lsp.client]` entries and the `skipped: untrusted workspace` line explain nearly everything that looks wrong.
+
+{/* crosslinks */}
+
+## 📖 Related Reads
+
+- **[NoCode Insider](https://nocodeinsider.com/)** — AI workflow automation with no-code tools, agents, and APIs
+- **[CodeIntel Log](https://codeintel.xyz/)** — code quality, debugging, and software engineering benchmarks
+
+*Cross-links automatically generated from Hermes Tutorials.*
