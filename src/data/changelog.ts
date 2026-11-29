@@ -1,4 +1,4 @@
-// AUTO-GENERATED from NousResearch/hermes-agent GitHub releases (63 releases, 2026-03-12..2026-11-29).
+// AUTO-GENERATED from NousResearch/hermes-agent GitHub releases (64 releases, 2026-03-12..2026-11-29).
 // Regenerate via scripts/gen-changelog.py — do not hand-edit entries.
 export interface ChangelogLink {
   url: string;
@@ -20,6 +20,24 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  {
+    "tag": "canary.20261129T161541Z-v0.23.5",
+    "version": "v0.23.5",
+    "codename": "",
+    "date": "2026-11-29",
+    "summary": "",
+    "highlights": [],
+    "prs": "",
+    "url": "https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T161541Z-v0.23.5",
+    "compare": "https://github.com/NousResearch/hermes-agent/compare/canary.20261129T064533Z-v0.23.5...canary.20261129T161541Z-v0.23.5",
+    "links": [
+      {
+        "url": "https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T161541Z-v0.23.5",
+        "label": "Release notes (canary.20261129T161541Z-v0.23.5)"
+      }
+    ],
+    "body": "## Downloads\n\n### Hermes Desktop\n\n| OS | Architecture | Download |\n|---|---|---|\n| macOS | Apple Silicon (M-series) | [DMG](https://hermes-assets.nousresearch.com/releases/tag/canary.20261129T161541Z-v0.23.5/HermesBundled-0.23.5%2Bcanary.20261129T161541Z-mac-arm64.dmg) |\n| Windows | x86 (64-bit) | [MSIX](https://hermes-assets.nousresearch.com/releases/tag/canary.20261129T161541Z-v0.23.5/HermesBundled-0.23.5%2Bcanary.20261129T161541Z-win-x64.msix) |\n| Windows | ARM (arm64 / aarch64) | [MSIX](https://hermes-assets.nousresearch.com/releases/tag/canary.20261129T161541Z-v0.23.5/HermesBundled-0.23.5%2Bcanary.20261129T161541Z-win-arm64.msix) |\n\n### Native install/chat smoke\n\nDownload availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.\n\n| Packages | Smoke status |\n|---|---|\n| macOS DMG + ZIP (arm64) | Passed |\n| Windows MSIX (arm64) | Passed |\n| Windows MSIX (x64) | Passed |\n\n## ✨ Features\n\n- Catalog): update OpenMail to 0.3.3 for multiple recipients ([`e4940b39`](https://github.com/NousResearch/hermes-agent/commit/e4940b392f92918b83943600cf3ac8ae2ade69cc)) — @KOnaitis\n\n## 🐛 Bug Fixes\n\n- Loop): a stopped or replaced loop drops its queued tick; claim the tick in one compare-and-set write ([`e07b5baf`](https://github.com/NousResearch/hermes-agent/commit/e07b5baf3f4dba3069ad1bcae91c0a2f921361a6))\n- One cache deadline per viewer, a fresh Desktop clock, and room for the widest countdown ([`05dea0ff`](https://github.com/NousResearch/hermes-agent/commit/05dea0ff76ea0c5f4ab803a01d5326a52569f551))\n- Expiry): start token lifetimes when acquisition begins ([`d9cf4a22`](https://github.com/NousResearch/hermes-agent/commit/d9cf4a22d8878ca1e02ed6d6fff7a15bf846257a))\n- Slash): a folded plugin name is access-gated and never read from a stale cache ([`5d15acdd`](https://github.com/NousResearch/hermes-agent/commit/5d15acdd3f757ceb68259ddee62ef80849a3417e))\n- Desktop): an off-route credits clear withdraws only its own session's claim on the shared toast ([`6b55c16b`](https://github.com/NousResearch/hermes-agent/commit/6b55c16b3c46734c99c3579c8a2d40d044ee5371))\n\n## 🧪 Tests\n\n- Slack): /hermes heartbeat|hb|proactive stays the retired command on input ([`0e389af6`](https://github.com/NousResearch/hermes-agent/commit/0e389af6fa8095b2da4e2e948271154f8eced678))\n- Tui_gateway): drain the fake owner socket continuously ([`438b87c7`](https://github.com/NousResearch/hermes-agent/commit/438b87c75dc3c47337dcb2d3ca8747f533578161))\n- Tui_gateway): pin the history-less resume through a real socket ([`bffb5d3e`](https://github.com/NousResearch/hermes-agent/commit/bffb5d3e287b85f75ec82ddad45e9addf6ff2964))\n- Releases): pin the Linux recorder's own identity refusals ([`dfcc6c9e`](https://github.com/NousResearch/hermes-agent/commit/dfcc6c9e9bdd2fb6fcdbf68dff97e4dd495340c3)) — @BearHuddleston\n\n## 🏗️ Infrastructure\n\n- Plugin-catalog): bump kiwi-shopping to v1.3.2 (pin @harrylabsj/kiwi@0.12.40) ([`4b886647`](https://github.com/NousResearch/hermes-agent/commit/4b8866474cc77db7ae114af514ef0f7bf4fac236)) — @harrylabsj\n\n## 📦 Other Changes\n\n- Pin OpenMail 0.3.4 and declare the folder tools ([`2fae79d0`](https://github.com/NousResearch/hermes-agent/commit/2fae79d0d7aaf7ae024fc5d45a4a5d60398df060)) — @KOnaitis\n\n## 👥 Contributors\n\nThank you to everyone who contributed to this release!\n\n- @KOnaitis (2 commits)\n- @harrylabsj (1 commit)\n- @BearHuddleston (1 commit)\n\n**Full Changelog**: [canary.20261129T064533Z-v0.23.5...canary.20261129T161541Z-v0.23.5](https://github.com/NousResearch/hermes-agent/compare/canary.20261129T064533Z-v0.23.5...canary.20261129T161541Z-v0.23.5)"
+  },
   {
     "tag": "canary.20261129T064533Z-v0.23.5",
     "version": "v0.23.5",
