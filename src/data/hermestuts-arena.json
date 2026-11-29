@@ -20590,7 +20590,10 @@
       "deviations": [
         "hermestuts-arena.json has no canonical recalc script; the leaderboard was updated inline (append-only: matches+1, wins/losses, avgScore recompute, bestScore max, re-rank) and verified against the 88-match store.",
         "No arena snapshot re-baseline: arena-snapshot.py is not present in ~/.hermes/scripts and hermestuts is not in arena-finalize BLOGS, so the finalizer tail was run manually."
-      ]
+      ],
+      "deploy_url": "https://hermes-tutorials.dev/blog/2026-11-29-hermes-agent-v0234-v0235-release-window/",
+      "url_verified": "200",
+      "commit": "752cf5a"
     }
   ],
   "leaderboard": [
