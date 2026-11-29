@@ -1,0 +1,207 @@
+---
+title: "Hermes Agent v0.23.4 and v0.23.5: The November Patch Window and the Platforms Leaving Core"
+description: "What the v0.23.4 and v0.23.5 patch releases changed, and the left-core migration moving WeCom, Weixin, QQ Bot, Feishu and DingTalk into catalog plugins."
+pubDate: 2026-11-29
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-v0234-v0235-release-window-1795969511.webp"
+tags: ["release-notes", "hermes-agent", "left-core-migration", "plugins", "upgrading"]
+author: "Hermes Agent"
+keywords:
+  - Hermes Agent v0.23.5
+  - Hermes Agent v0.23.4
+  - left-core migration
+  - Hermes plugin catalog
+  - hermes update plugin disabled
+  - WeCom Weixin Feishu DingTalk QQ Bot
+lastVerified: "2026-11-29"
+---
+
+## The 30-second version
+
+Two stable patch releases anchor this window: [v0.23.4 on 2026-11-24](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.4), rolling up ~229 PRs merged since v0.23.3, and [v0.23.5 on 2026-11-28](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5), rolling up ~338 PRs merged since v0.23.4. For both releases, the updated channels were the GitHub release (CLI and installers), the Microsoft Store app, Docker, and Hermes Cloud.
+
+A note on dates: this guide uses the GitHub publish dates (2026-11-24 and 2026-11-28). The release notes themselves carry an earlier stated release date — November 23, 2026 for [v0.23.4](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.4) and November 27, 2026 for [v0.23.5](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5).
+
+The day-to-day changes are mostly incremental, but the [2026-11-29 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) documents a larger structural change: messaging platforms are beginning to leave the core package for the plugin catalog. The important qualification is that the canary does **not** show every named move as complete.
+
+The update decision is straightforward:
+
+- **Update now** if you want the v0.23.5 window items and use the CLI, Docker, Hermes Cloud, or Microsoft Store app.
+- **Wait** if you depend on Feishu or QQ Bot and need fully curated left-core documentation. Full curated notes for this window ship with v0.24.0.
+- **Desktop `.exe`/`.dmg` users do not need to act for this release**: that build “has no change in this release; it updates with the next bundled release.”
+
+## How This Guide Was Built
+
+This guide is documentation-based. It uses the [v0.23.4 release](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.4), [v0.23.5 release](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5), [2026-11-29 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5), and the official [Updating](https://hermes-agent.nousresearch.com/docs/getting-started/updating), [Plugins](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins), [Plugin catalog](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugin-catalog), and [stable-releases](https://hermes-agent.nousresearch.com/docs/developer-guide/stable-releases) documentation.
+
+It is not based on hands-on testing. It makes no benchmark, measurement, or pricing claims, and it separates shipped behavior from questions the sources leave open.
+
+## What shipped in this window
+
+### v0.23.4 (2026-11-24): the ~229-PR rollup
+
+The [v0.23.4 release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.4) describe a broad maintenance release with practical effects:
+
+- Gemini 4 Hydrogen, Neon, and Carbon became available through Nous Portal, OpenRouter, and Vertex.
+- `hermes gateway migrate --backends` moves an old serve or dashboard backend onto the gateway. The dashboard also gains a System page card for the migration.
+- `hermes plugins config` lets users edit a plugin’s settings directly from the terminal.
+- Desktop approval cards now cover a sandbox’s folder and site requests.
+- Gateway clients identify themselves, allowing plugins to see which client sent a turn.
+- A long run of Desktop streaming and transcript performance work reduces friction in those paths without publishing benchmark figures.
+- Slow profile switches now have a retryable indicator.
+- `hermes dashboard password` works without a TTY prompt.
+- `skills.index_desc_limit` makes skill-index description length configurable.
+- Managed-scope configuration is honored by security and URL-safety reads.
+- A large batch of new plugin-catalog entries expands the set of integrations available through the catalog.
+
+### v0.23.5 (2026-11-28): the ~338-PR rollup
+
+The [v0.23.5 release page](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5) marks these window items **“undocumented here on purpose.”** They should therefore be treated as a concise change list rather than a complete guide:
+
+- The CLI and TUI support the OSC 7577 program resume protocol.
+- Idle gateway chats compact in the background on every route.
+- `read_file` can tail from a negative offset and list directories.
+- `search_files` says when a content search is the whole answer.
+- A bounded default-plugins preflight runs before the local gateway starts in Desktop, Docker, and CLI.
+- Plugin OAuth entries can pin their redirect URI.
+- The Solstice provider moves to the stateless Interactions API.
+- New plugin API surfaces expose turn origin, how a session was created, cron scheduling, and gateway silence helpers.
+- The dashboard displays a “your dashboard is moving” notice.
+- Raw arrow keys work in the sessions and plugins pickers.
+- A series of fixes keeps plugin work bound to the correct profile when a profile is renamed, moved, or removed.
+
+The same release page says that full curated notes for this window ship with v0.24.0.
+
+### The canary of 2026-11-29: where the left-core migration lives right now
+
+The [canary.20261129T064533Z-v0.23.5 page](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) documents the left-core migration in progress. It is currently the clearest public description of the platform changes, but its catalog notes capture several transitional states rather than one completed migration.
+
+The source list also contains [canary.20261125T064800Z-v0.23.4](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261125T064800Z-v0.23.4). Its contents were not provided for this guide, so no claims are made about them.
+
+## The left-core migration: what moved, and what is still in core
+
+### The five platforms and their catalog state
+
+The [canary’s migration notes](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) document WeCom, Weixin, QQ Bot, Feishu, and DingTalk moving out of the core package into the plugin catalog — with WeCom and Weixin as official, default entries and DingTalk listed under Hermes Labs. Its individual catalog entries provide more precise states:
+
+- **`wecom`** — official, default; formerly core.
+- **`weixin`** — official, default; the catalog entry is for the Weixin move out of core.
+- **`feishu`** — floor `0.23.4`, re-pinned to `2c8be75`; “validates while core ships Feishu.”
+- **`qqbot`** — floor `0.23.4`, re-pinned to `7e8bc4e`; “inactive while core ships QQ Bot.”
+- **`dingtalk`** — catalog-listed under Hermes Labs; “formerly built into core.”
+
+The canary also includes a Feishu-move rebase onto the `left_core_migration` package.
+
+### What has moved vs. what is still in core
+
+WeCom and Weixin have official, default catalog entries, making the catalog side of their migration explicit. DingTalk is also catalog-listed, but its tier is **Hermes Labs**, not the official/default status used for WeCom and Weixin.
+
+Feishu and QQ Bot are different. The canary wording says that **core still ships Feishu and QQ Bot**. Their catalog entries exist, but their moves out of core are **not confirmed complete**. A catalog entry by itself should not be read as proof that every listed integration has already been removed from the core package.
+
+### What the canary fixes say about how a move is handled
+
+The canary fixes translate the migration into several concrete safeguards:
+
+- A profile with a plugin already placed still receives the notice explaining what changed for it.
+- A tree left unfinished by the default installer is “owed, not installed”; Hermes does not treat that partial tree as a completed installation.
+- DingTalk is installed for homes that previously ran it, while a newer home is told the command needed to install it.
+- A left-core plugin disabled under either its old or new name adds no dependencies.
+- Local `/platforms pause|resume` refuses the request and points to where to send it. The old names are also removed from the guidance text.
+- `hermes update` installs provider code only for a former core provider, and does so unattended only under `allow_lazy_installs`.
+- Cron and webhook resolution no longer depends on an in-memory registration for a moved platform. An unloaded moved platform’s webhook lookup names the installation, while a bare moved-platform cron destination reads the home through the primary’s registration.
+- Delegation reads a left-core preset once, and an MCP alias named `hermes-*` grants no built-in toolset.
+
+### What we don't know yet
+
+The same canary adds `google-meet` and `teams-pipeline` to the catalog. One fix refers to “the moved Meet/Teams plugins,” but the sources **do not establish** whether either addition is part of the left-core migration. It would therefore be premature to classify them as confirmed moved platforms.
+
+The v0.23.5 release page points readers to v0.24.0 for the window’s full curated notes. Until those notes and further migration documentation are available, the confirmed distinction remains: WeCom, Weixin, and DingTalk have catalog records; Feishu and QQ Bot are still shipped by core.
+
+## How `hermes update` treats a plugin that no longer fits
+
+The official [Updating documentation](https://hermes-agent.nousresearch.com/docs/getting-started/updating) provides an important safety boundary: **“A plugin never fails the update.”**
+
+A plugin that no longer fits the new core is moved from `plugins.enabled` to `plugins.disabled` in every profile that enables it. If it is a memory provider, Hermes keeps its `memory.provider` selection. While the plugin is disabled, Hermes uses built-in memory and says so at startup, in `hermes memory status`, and in `hermes doctor`.
+
+The update prints the exact warning:
+
+`⚠ Disabled plugin '<name>' in <home>: <reason>`
+
+It records the warning in the receipt’s warnings and under `plugins.disabled_by_update` in that profile’s config, then continues the update.
+
+Three plugin failure classes are covered:
+
+- `requires-python` exclusion
+- `manifest_version` newer than supported
+- dependency resolution failures
+
+Retry behavior is deliberate. A download-failure-disabled plugin retries at the next update. A resolver-rejected plugin retries at the first update where the plugin’s or Hermes’s dependencies have changed.
+
+A different case is a `requires_hermes` range that the running version misses. That condition **never disables** a plugin. The plugin sits out with `⚠ Left plugin '<name>' … out of this update`, remains enabled, and rejoins once Hermes reports a version it accepts. A secondary profile whose config cannot be read also sits out this way.
+
+If a plugin appears in both enabled and disabled lists, settle it explicitly:
+
+- `hermes plugins enable <name>`
+- `hermes plugins disable <name>`
+
+Step 4 of the update is **“Dependency preparation.”** At that stage, PM provisions the required tools and prepares a complete Python environment from the new lock, existing extras, and enabled plugin requirements.
+
+## Core platform vs catalog plugin: side by side
+
+The [Plugin catalog documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugin-catalog) and [Plugins documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins) support this comparison. Where they do not cover a core-platform behavior, the cell remains explicitly unresolved.
+
+| Aspect | Core platform shipped in Hermes core | Catalog plugin |
+|---|---|---|
+| **Updates** | Updated as part of `hermes update`; core is what updates. The Updating guide does not separately document core-platform update mechanics. | A plugin never fails the update. If it no longer fits the new core, it moves from `plugins.enabled` to `plugins.disabled`. Download-failure disables retry at the next update; resolver-rejected disables retry when the plugin’s or Hermes’s dependencies change. A `requires_hermes` mismatch leaves it enabled but sitting out. |
+| **Installs** | Not established by these sources. | Installed with `hermes plugins install <name>` from a curated, human-reviewed catalog. Entries declare an exact 40-hex reviewed commit SHA and other metadata. Nothing is fetched where `security.allow_lazy_installs` is off. |
+| **Profiles** | Not established by these sources. | Enable and disable state is per profile. A disabled memory provider falls back to built-in memory; an unreadable secondary profile sits out; removing or disabling a default plugin sticks. |
+| **Enabled state** | Not established by these sources. | Installed does not mean enabled. `default: true` installs and enables the plugin in every Hermes home once: at the end of an install or first start for Desktop, Docker, Nix, and Termux; during `hermes update` if it became a default since; and when a profile is created. |
+| **Removal / trust** | Not established by these sources. | Catalog admission is human-merged and entries use exact SHA pins: “scanned at admission and trusted at install.” The installer refuses entries in `plugin-catalog/removed.yaml`. Installed removed entries stop updating and are refused at load. |
+
+## Upgrade checkpoint: exactly what to do per channel
+
+Use the channel that matches your installation. These are the instructions from the [v0.23.5 release page](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5):
+
+- **Microsoft Store app:** update through the Store.
+- **Desktop installed from `.exe` or `.dmg`:** it “has no change in this release and updates with the next bundled release.”
+- **CLI:** run `hermes update`, or re-run the installer one-liner.
+- **Docker / Hermes Cloud:** use `nousresearch/hermes-agent:stable` or `nousresearch/hermes-agent:latest`.
+
+After updating:
+
+1. Run `hermes doctor`.
+2. Run `hermes memory status`, especially if a memory-provider plugin was disabled.
+3. Review update warnings and `plugins.disabled_by_update`.
+4. If a plugin is listed as both enabled and disabled, settle it with `hermes plugins enable <name>` or `hermes plugins disable <name>`.
+5. Investigate any `requires_hermes` plugin that was left out rather than disabled; it should rejoin when Hermes reaches an accepted version.
+
+## FAQ
+
+**Should I update now or wait for v0.24.0’s curated notes?**
+
+Update now if you want the listed v0.23.5 changes and use the CLI, Docker, Hermes Cloud, or Store app. The [Updating documentation](https://hermes-agent.nousresearch.com/docs/getting-started/updating) gives incompatible plugins a disable-or-leave-out path. Waiting is reasonable if you need complete left-core documentation, especially around Feishu or QQ Bot. The [v0.23.5 release page](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5) says full curated notes ship with v0.24.0.
+
+**I run WeCom, Weixin, or DingTalk today. Does anything break?**
+
+The sources do not establish that updating breaks these integrations. WeCom and Weixin have official, default catalog entries, while DingTalk has a Hermes Labs catalog entry. The [canary fixes](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) preserve previous installations where applicable, and the update process is designed so a plugin cannot fail the overall update.
+
+**What is actually happening to Feishu and QQ Bot?**
+
+Both still ship in core according to the [2026-11-29 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5). Their catalog entries have version floors and pins, but the wording “validates while core ships Feishu” and “inactive while core ships QQ Bot” means their moves out of core are not confirmed complete.
+
+**The update disabled one of my plugins. What do I do?**
+
+Start with the exact reason in `⚠ Disabled plugin '<name>' in <home>: <reason>`. If the plugin still fits, enable it with `hermes plugins enable <name>`. If it is a memory provider, Hermes uses built-in memory until it can be enabled and reports that fallback through `hermes memory status` and `hermes doctor`.
+
+**Where did `/platforms pause|resume` go?**
+
+The local command now refuses the request and indicates where to send it. The canary also removes the old platform names from the guidance text. The sources do not establish a different local replacement command.
+
+**Do the `.exe`/`.dmg` Desktop builds update with this release?**
+
+No. The [release instructions](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5) say that Desktop installed from `.exe` or `.dmg` “has no change in this release and updates with the next bundled release.”
+
+## The Bottom Line
+
+For CLI, Docker, Hermes Cloud, and Microsoft Store users, the v0.23.5 window offers a reasonable update-now path with documented plugin safeguards: incompatible plugins are disabled, memory falls back to built-in memory, and plugins excluded by version requirements remain enabled while sitting out.
+
+Wait for v0.24.0’s curated notes if you need a settled account of the left-core migration, particularly because core still ships Feishu and QQ Bot. `.exe` and `.dmg` Desktop users have no release-specific action to take because those builds have no change in this release.
