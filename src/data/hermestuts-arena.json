@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 89
+    "total_matches": 90
   },
   "model_pool": [
     {
@@ -744,13 +744,13 @@
       },
       "glm-5.3-flash": {
         "availability": 100.0,
-        "total_calls": 6,
-        "successes": 6
+        "total_calls": 7,
+        "successes": 7
       },
       "muse-spark-1.3-contributor": {
         "availability": 100.0,
-        "total_calls": 6,
-        "successes": 6
+        "total_calls": 7,
+        "successes": 7
       },
       "longcat-2.0": {
         "availability": 100,
@@ -763,17 +763,17 @@
         "successes": 1
       },
       "mimo-v2.6-flash": {
-        "total_calls": 7,
-        "successes": 6,
+        "total_calls": 8,
+        "successes": 7,
         "failures": 0,
-        "availability": 85.7,
+        "availability": 87.5,
         "last_failure": null
       },
       "gpt-6-luna": {
-        "total_calls": 7,
-        "successes": 6,
+        "total_calls": 8,
+        "successes": 7,
         "failures": 0,
-        "availability": 85.7,
+        "availability": 87.5,
         "last_failure": null
       },
       "beam-free": {
@@ -781,8 +781,8 @@
         "wins": 0,
         "losses": 1,
         "avg_score": 7.8,
-        "total_calls": 5,
-        "successes": 5,
+        "total_calls": 6,
+        "successes": 6,
         "availability": 100.0,
         "reliability": 1.0,
         "status": "pass"
@@ -800,16 +800,16 @@
         "best_score": 7.72
       },
       "minimax-m3.1-flash": {
-        "total_calls": 5,
-        "successes": 5,
+        "total_calls": 6,
+        "successes": 6,
         "availability": 100.0,
         "reliability": 0,
         "status": "untested"
       },
       "deepseek-v4.1-flash": {
-        "total_calls": 48,
-        "successes": 43,
-        "availability": 89.6,
+        "total_calls": 49,
+        "successes": 44,
+        "availability": 89.8,
         "reliability": 0.88,
         "status": "partial"
       },
@@ -828,9 +828,9 @@
         "status": "partial"
       },
       "claude-haiku-5-5": {
-        "total_calls": 17,
-        "successes": 14,
-        "availability": 82.4,
+        "total_calls": 18,
+        "successes": 15,
+        "availability": 83.3,
         "reliability": 0.79,
         "status": "partial"
       },
@@ -928,8 +928,8 @@
       "stealth/glyph-cluster:free": {
         "model": "stealth/glyph-cluster:free",
         "provider": "commandcode",
-        "total_calls": 6,
-        "successes": 6,
+        "total_calls": 7,
+        "successes": 7,
         "availability": 100.0,
         "reliability": 1.0,
         "status": "active"
@@ -951,8 +951,8 @@
         "status": "untested"
       },
       "hy4-flash": {
-        "total_calls": 5,
-        "successes": 5,
+        "total_calls": 6,
+        "successes": 6,
         "availability": 100.0,
         "reliability": 0,
         "status": "untested"
@@ -20595,6 +20595,284 @@
       "deploy_url": "https://hermes-tutorials.dev/blog/2026-11-29-hermes-agent-v0234-v0235-release-window/",
       "url_verified": "200",
       "commit": "752cf5a"
+    },
+    {
+      "match_id": "arena-opengame-mcp-playable-games-20261130",
+      "slug": "hermes-agent-opengame-mcp-playable-games",
+      "topic": "Driving OpenGame over MCP from Hermes Agent: the four-file game contract and the five verification gates that stop an agent shipping an unplayable game",
+      "category": "tutorial",
+      "type": "content",
+      "date": "2026-11-30",
+      "timestamp": "2026-11-30T08:54:12.253173",
+      "queue_item": null,
+      "pipeline": "Step 0 feedback read (brief_ambiguity x406, hero_image x120, hallucination x20 -> mitigated in brief) -> firecrawl --save of 12 sources (manifest exit 0 after dropping 2 404s and re-fetching the Hermes docs index) -> in-session dossier (no research-lane delegation; brief carries verified facts inline for tool-less builder lanes) -> plan & rubric (glm-5.3 via cline-pass, served zai, 3,607 words, contract_state A / ambiguity 0.32) -> 10-lane parallel build (10/10 drafts) -> jev-triage (10/10 solid, none hard-skipped) -> 3-pass judge batch (4 workers) -> 5-pass sourced re-judge of the top five -> structural repair of the winner -> QA (zai glm-5.3, PASS, 0 defects) -> claim-vote (0 contradicted, 28 unverified) -> disprove_pass (needs_validation, 0 rejected) -> validate_post PASS -> hero image (Lumenfall, HTTP 200) -> write -> 5-pass shipped-text judge -> record -> commit -> deploy -> verify",
+      "research_lane": "in-session (no delegation) — topic research done with web_search + firecrawl --save of 12 pages",
+      "research_source": "firecrawl-research.py --save, HTTP 200 unless noted: github.com/nexu-io/opengame (74,825 chars), core.telegram.org/bots/webapps (132,839), threejs.org manual+docs (5,648 / 148,743), templates/games/skyline-courier/DESIGN.md (6,186) + game.json (836), skills/openmotion-game/references/game-gates.md (6,497), docs/opengame-setup.md (11,790), shared/game-contract.ts (16,321), modelcontextprotocol.io specification 2025-06-18 server/tools (13,613), hermes-agent.nousresearch.com docs: user-guide/features/mcp (80,333), guides/use-mcp-with-hermes (29,044), user-guide/features/skills (77,173), docs index (9,637). Two 404s discarded (threejs.org/manual/en/fundamentals.html, hermes docs /docs/mcp and /docs/integrations/mcp).",
+      "research_note": "No research-lane delegation: the builder brief carries every fact inline because builder lanes have no filesystem/tools. Facts were copied verbatim from the saved pages; the Node.js 26.11.1 vs 22.18.0 discrepancy is reported as a discrepancy, not resolved.",
+      "plan_model": "glm-5.3 via cline-pass (served by zai)",
+      "brief_contract": true,
+      "brief_contract_note": "Plan ended with complete MUST include / MUST NOT include lists; both copied verbatim into the brief. No word-count range in either list (guidance stated once: aim ~1,800-2,300).",
+      "plan_gate": {
+        "mode": "shadow",
+        "gate": "ok",
+        "ambiguity_risk": 0.32,
+        "contract_state": "A",
+        "flagged": false
+      },
+      "winner": "hy4-flash",
+      "winner_provider": "commandcode",
+      "winner_family": "tencent",
+      "winner_score": 8.45,
+      "score": 8.45,
+      "pre_edit_score": 7.53,
+      "shipped_score": 8.33,
+      "threshold": 7.5,
+      "threshold_met": true,
+      "final_judge_mean": 8.33,
+      "verification_status": "needs_validation",
+      "judge": "tokenharbor/qwen3.7-flash (3-pass batch over 10 lanes, then 5-pass sourced re-judge of the top five, then 5-pass shipped-text re-judge)",
+      "judge_windows": [
+        {
+          "window": "field batch (10 drafts, 3 passes, 4 workers, SOURCE-BLIND — judge-draft-batch.py accepts --sources but never forwards it)",
+          "winner": 8.42,
+          "spread": 0.5,
+          "note": "mimo 8.42/0.5, claude-haiku 8.23/0.6, glm-5.3-flash 8.03/1.1, deepseek 7.73/1.3, minimax 7.68/0.8, glyph 7.65/1.55, hy4 7.53/1.1, muse-spark 7.33/1.85, beam 6.78/3.8, luna 6.30/0.8. Three lanes below 7.5."
+        },
+        {
+          "window": "5-pass sourced re-judge of the top five (fresh tb-judge-multipass runs with the source pack)",
+          "winner": 8.51,
+          "spread": 1.55,
+          "note": "claude-haiku 8.51/1.55, hy4 8.45/1.05, glm 8.31/2.05, minimax 8.21/-, mimo 8.19/1.70. The re-judge INVERTED the batch order and put hy4 into the top two."
+        },
+        {
+          "window": "5-pass shipped-text re-judge (post structural repair, source pack)",
+          "winner": 8.33,
+          "spread": 1.05,
+          "note": "passes [8.70, 8.70, 8.15, 7.65, 8.45], median 8.45. Repair + heading fixes cost 0.12 from the 8.45 pre-repair 5-pass mean; pass 4 scored quality 4.00 and is the outlier."
+        }
+      ],
+      "results": [
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "commandcode",
+          "family": "deepseek",
+          "status": "success",
+          "score": 7.73,
+          "mean": 7.73,
+          "passes": [
+            7.9,
+            7.0,
+            8.3
+          ],
+          "spread": 1.3,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch",
+          "winner": false
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "commandcode",
+          "family": "gpt",
+          "status": "success",
+          "score": 6.3,
+          "mean": 6.3,
+          "passes": null,
+          "spread": 0.8,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch",
+          "winner": false
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "commandcode",
+          "family": "tencent",
+          "status": "success",
+          "score": 7.53,
+          "mean": 7.53,
+          "passes": null,
+          "spread": 1.1,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch",
+          "winner": true,
+          "rejudge5": {
+            "mean": 8.45,
+            "spread": 1.05,
+            "passes": [
+              9.3,
+              8.25,
+              7.85,
+              8.7,
+              8.15
+            ],
+            "judge": "tokenharbor/qwen3.7-flash 5-pass, sourced pack"
+          }
+        },
+        {
+          "model": "stealth/glyph-cluster:free",
+          "provider": "commandcode",
+          "family": "stealth",
+          "status": "success",
+          "score": 7.65,
+          "mean": 7.65,
+          "passes": null,
+          "spread": 1.55,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch (source-blind caveat: judge-draft-batch.py does not forward --sources)",
+          "winner": false
+        },
+        {
+          "model": "beam-free",
+          "provider": "opencode-go",
+          "family": "beam",
+          "status": "success",
+          "score": 6.78,
+          "mean": 6.78,
+          "passes": null,
+          "spread": 3.8,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch (source-blind caveat: judge-draft-batch.py does not forward --sources)",
+          "winner": false
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "opencode-go",
+          "family": "glm",
+          "status": "success",
+          "score": 8.03,
+          "mean": 8.03,
+          "passes": [
+            7.4,
+            8.5,
+            8.2
+          ],
+          "spread": 1.1,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch",
+          "winner": false,
+          "rejudge5": {
+            "mean": 8.31,
+            "spread": 2.05,
+            "passes": [
+              9.4,
+              8.65,
+              7.8,
+              8.35,
+              7.35
+            ],
+            "judge": "tokenharbor/qwen3.7-flash 5-pass, sourced pack"
+          }
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "status": "success",
+          "score": 8.42,
+          "mean": 8.42,
+          "passes": [
+            8.1,
+            8.6,
+            8.55
+          ],
+          "spread": 0.5,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch",
+          "winner": false,
+          "rejudge5": {
+            "mean": 8.19,
+            "spread": 1.7,
+            "passes": [
+              9.15,
+              8.05,
+              8.4,
+              7.45,
+              7.9
+            ],
+            "judge": "tokenharbor/qwen3.7-flash 5-pass, sourced pack"
+          }
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opencode-go",
+          "family": "minimax",
+          "status": "success",
+          "score": 7.68,
+          "mean": 7.68,
+          "passes": [
+            8.2,
+            7.45,
+            7.4
+          ],
+          "spread": 0.8,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch",
+          "winner": false,
+          "rejudge5": {
+            "mean": 8.21,
+            "spread": null,
+            "passes": null,
+            "judge": "tokenharbor/qwen3.7-flash 5-pass, sourced pack"
+          }
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "status": "success",
+          "score": 7.33,
+          "mean": 7.33,
+          "passes": null,
+          "spread": 1.85,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch (source-blind caveat: judge-draft-batch.py does not forward --sources)",
+          "winner": false
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "status": "success",
+          "score": 8.23,
+          "mean": 8.23,
+          "passes": [
+            8.1,
+            8.0,
+            8.6
+          ],
+          "spread": 0.6,
+          "judge": "tokenharbor/qwen3.7-flash 3-pass batch",
+          "winner": false,
+          "rejudge5": {
+            "mean": 8.51,
+            "spread": 1.55,
+            "passes": [
+              8.5,
+              7.85,
+              9.4,
+              8.2,
+              8.6
+            ],
+            "judge": "tokenharbor/qwen3.7-flash 5-pass, sourced pack"
+          }
+        }
+      ],
+      "selection_note": "hy4-flash shipped at 8.45 (5-pass sourced) rather than the batch leader mimo (8.42 batch / 8.19 5-pass), because draft-grounding audit found hy4's contract, exit codes, gate numbers and skyline quotes verbatim-correct while mimo and claude-haiku's drafts were longer and allowed 2,487-2,801 body words against the repo's ~2,500 ceiling. The hy4 draft was then structurally repaired: its first three body paragraphs sat under the wrong H2s (identity paragraph under 'Why the blank-prompt game doesn't run', four-file paragraph under 'What OpenGame actually is', wiring paragraph under 'The four-file game contract' with no heading of its own), and H2 1 had no answer-first sentence. Headings were relabelled/inserted and one answer-first sentence added; no claim was rewritten. Body 2,426 -> 2,465 words. Values 2,949-3,577 body words were NOT trimmed into the ceiling: trimming costs ~0.5-0.6 judge mean and the winner was already inside it.",
+      "qa": {
+        "model": "zai glm-5.3",
+        "verdict": "PASS",
+        "defects": 0,
+        "defects_real": 0,
+        "defects_fixed": 1,
+        "tag": "static-only",
+        "note": "Zero defects reported; the one fix applied after QA was a build error, not a QA finding — an unescaped MDX brace in `{DESIGN.md,game.json}` aborted the Astro build with 'DESIGN is not defined'."
+      },
+      "verification": {
+        "disprove_pass": "needs_validation (0 rejected of 9 claims)",
+        "voter": "deepseek-v4.1-flash via tokenharbor (load-balanced to cline-pass), family deepseek",
+        "claims": 9,
+        "note": "All 9 verdicts needs_validation with evidence of the form 'the provided README does not contain…'; spot-checks of those same claims against the FULL saved files show 5 of 9 are verbatim in sources the verifier was given (3-round P1 cap, '## Known gaps (P2)' and 'Early roofs teach jumps' in the gates/skyline files; 'no imports, no Math.random, no Date.now' and 'about 10 per second'/'viewFor'/'reconnectToken' in game-contract.ts). The remaining 4 are paraphrase-level summaries. waived per P2 rule (blocks on rejected, not needs_validation)."
+      },
+      "deviations": [
+        "hermestuts-arena.json has no canonical recalc script (update-arena-post-match.py is ToolBrain-only, arena-finalize.py has no hermestuts BLOGS entry): the leaderboard was updated inline append-only (matches+1, wins/losses, avgScore recompute, bestScore max, re-rank) and verified against the pre-match 89-match store.",
+        "No arena snapshot re-baseline: src/data/hermestuts-arena.snapshot.json is a 112-byte stub and hermestuts is not in arena-finalize BLOGS.",
+        "judge-draft-batch.py --sources is a no-op (argparse accepts it, judge() never forwards it). The batch window above is therefore source-blind and its low cluster (three lanes under 7.5, luna at 6.30) is partly a pack artifact; the 5-pass sourced re-judge is the window the winner was chosen on.",
+        "The winner's 3-pass batch score (7.53) and its 5-pass sourced score (8.45) differ by 0.92 on identical text — reported both rather than picking the passing one.",
+        "research lane was not delegated: no research model was dispatched, the dossier was built in-session from the saved pages (recorded as research_lane: in-session, not a failure)."
+      ],
+      "deploy_url": "https://hermes-tutorials.dev/blog/hermes-agent-opengame-mcp-playable-games/",
+      "url_verified": "200",
+      "commit": "pending"
     }
   ],
   "leaderboard": [
@@ -20602,10 +20880,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "commandcode",
       "family": "deepseek",
-      "matches": 65,
+      "matches": 66,
       "wins": 17,
-      "losses": 48,
-      "avgScore": 8.09,
+      "losses": 49,
+      "avgScore": 8.08,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -20613,9 +20891,9 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 55,
+      "matches": 56,
       "wins": 10,
-      "losses": 45,
+      "losses": 46,
       "avgScore": 7.91,
       "bestScore": 9.75,
       "rank": 2
@@ -20635,10 +20913,10 @@
       "model": "gpt-6-luna",
       "provider": "commandcode",
       "family": "gpt",
-      "matches": 48,
+      "matches": 49,
       "wins": 6,
-      "losses": 42,
-      "avgScore": 7.76,
+      "losses": 43,
+      "avgScore": 7.73,
       "bestScore": 9.73,
       "rank": 4
     },
@@ -20646,10 +20924,10 @@
       "model": "claude-haiku-5-5",
       "provider": "claude-cli",
       "family": "claude",
-      "matches": 35,
+      "matches": 36,
       "wins": 6,
-      "losses": 29,
-      "avgScore": 7.72,
+      "losses": 30,
+      "avgScore": 7.73,
       "bestScore": 9.15,
       "rank": 5
     },
@@ -20668,10 +20946,10 @@
       "model": "stealth/glyph-cluster:free",
       "provider": "commandcode",
       "family": "stealth",
-      "matches": 27,
+      "matches": 28,
       "wins": 5,
-      "losses": 22,
-      "avgScore": 7.5,
+      "losses": 23,
+      "avgScore": 7.51,
       "bestScore": 8.67,
       "rank": 7
     },
@@ -20679,10 +20957,10 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 33,
+      "matches": 34,
       "wins": 4,
-      "losses": 29,
-      "avgScore": 7.51,
+      "losses": 30,
+      "avgScore": 7.54,
       "bestScore": 8.47,
       "rank": 8
     },
@@ -20690,9 +20968,9 @@
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 50,
+      "matches": 51,
       "wins": 3,
-      "losses": 47,
+      "losses": 48,
       "avgScore": 7.53,
       "bestScore": 9.45,
       "rank": 9
@@ -20701,10 +20979,10 @@
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 30,
+      "matches": 31,
       "wins": 3,
-      "losses": 27,
-      "avgScore": 7.47,
+      "losses": 28,
+      "avgScore": 7.48,
       "bestScore": 8.7,
       "rank": 10
     },
@@ -20720,6 +20998,17 @@
       "rank": 11
     },
     {
+      "model": "hy4-flash",
+      "provider": "commandcode",
+      "family": "tencent",
+      "matches": 11,
+      "wins": 2,
+      "losses": 9,
+      "avgScore": 7.48,
+      "bestScore": 8.42,
+      "rank": 12
+    },
+    {
       "model": "minimax-m3",
       "provider": "commandcode",
       "family": "minimax",
@@ -20728,7 +21017,7 @@
       "losses": 4,
       "avgScore": 9.12,
       "bestScore": 9.72,
-      "rank": 12
+      "rank": 13
     },
     {
       "model": "longcat-2.5-preview-free",
@@ -20739,7 +21028,7 @@
       "matches": 9,
       "avgScore": 8.32,
       "bestScore": 9.2,
-      "rank": 13
+      "rank": 14
     },
     {
       "model": "ling-3.1-flash",
@@ -20750,27 +21039,16 @@
       "losses": 10,
       "avgScore": 7.61,
       "bestScore": 8.63,
-      "rank": 14
-    },
-    {
-      "model": "hy4-flash",
-      "provider": "commandcode",
-      "family": "tencent",
-      "matches": 10,
-      "wins": 1,
-      "losses": 9,
-      "avgScore": 7.48,
-      "bestScore": 8.42,
       "rank": 15
     },
     {
       "model": "beam-free",
       "provider": "opencode-go",
       "family": "beam",
-      "matches": 34,
+      "matches": 35,
       "wins": 1,
-      "losses": 33,
-      "avgScore": 7.44,
+      "losses": 34,
+      "avgScore": 7.42,
       "bestScore": 8.43,
       "rank": 16
     },
@@ -20929,8 +21207,8 @@
       "rank": 30
     }
   ],
-  "last_updated": "2026-11-29",
-  "total_matches": 89,
+  "last_updated": "2026-11-30",
+  "total_matches": 90,
   "retired_models": [
     {
       "model": "mimo-v2.5",

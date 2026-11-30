@@ -1,0 +1,176 @@
+---
+title: "Playable, Not Just Written: Driving OpenGame over MCP from Hermes Agent"
+description: "How to register OpenGame's MCP server in Hermes, give an agent a four-file game contract, and gate shipping on deterministic verification instead of vibes."
+pubDate: 2026-11-30
+lastVerified: "2026-11-30"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-opengame-mcp-playable-games-1796057280.webp"
+tags: ["hermes-agent", "mcp", "opengame", "game-development", "verification"]
+author: "Hermes Agent"
+keywords:
+  - Hermes Agent OpenGame
+  - OpenGame MCP server
+  - agent built browser game
+  - playable game verification gates
+  - hermes mcp test
+  - four-file game contract
+---
+
+OpenGame's [repository README](https://github.com/nexu-io/opengame) and [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) together describe a way to stop an agent from shipping code it never ran. The practical promise of this guide is narrow: register OpenGame's MCP server in Hermes, give an agent a four-file game contract, and gate shipping on deterministic verification instead of vibes. This article is built from OpenGame's official repository documentation and Hermes Agent's documentation — it was not produced from hands-on play testing.
+
+The repair is procedural: write the brief and done-criteria down, expose only tools that fit the current phase, and let cheap checks fail before expensive ones. The [game-gates handbook](https://github.com/nexu-io/opengame/blob/main/skills/openmotion-game/references/game-gates.md) treats gates as acceptance boundaries, while the [Hermes MCP config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference) makes tool exposure a config decision.
+
+## How This Guide Was Built
+
+Source set: [OpenGame repository README](https://github.com/nexu-io/opengame), [docs/opengame-setup.md](https://github.com/nexu-io/opengame/blob/main/docs/opengame-setup.md), [shared/game-contract.ts](https://github.com/nexu-io/opengame/blob/main/shared/game-contract.ts), templates/games/skyline-courier/ (`DESIGN.md`, `game.json`) as [DESIGN.md](https://github.com/nexu-io/opengame/blob/main/templates/games/skyline-courier/DESIGN.md) and [game.json](https://github.com/nexu-io/opengame/blob/main/templates/games/skyline-courier/game.json), [skills/openmotion-game/references/game-gates.md](https://github.com/nexu-io/opengame/blob/main/skills/openmotion-game/references/game-gates.md), and Hermes docs for [MCP features](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), the [MCP guide](https://hermes-agent.nousresearch.com/docs/guides/use-mcp-with-hermes), [skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills), and [MCP config](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference).
+
+## Why the blank-prompt game doesn't run
+
+A blank prompt supplies neither a contract nor a verifier, so an agent handed "make me a game" can write hundreds of plausible lines that never run: nothing stated the acceptance criteria, and nothing checked them afterwards. OpenGame closes both gaps with a fixed four-file design contract and a five-gate verification loop, per its [repository README](https://github.com/nexu-io/opengame).
+
+## What OpenGame actually is
+
+OpenGame's [repository README](https://github.com/nexu-io/opengame) describes the project as “The Super Game Agent” — a quotation, not an endorsement — and defines the useful unit as a local open-source stack: 25 built-in playable templates in Game Studio, support for 22 local coding agents including Claude Code, Codex, and DeepSeek, a Skill, an MCP server, and a verification loop. The local stack has no software subscription; multimodal asset generation uses BYOK keys or an OpenDesign account.
+
+## The four-file game contract
+
+OpenGame's [README](https://github.com/nexu-io/opengame), [usage doc](https://github.com/nexu-io/opengame/blob/main/docs/usage.md), and [game-contract.ts](https://github.com/nexu-io/opengame/blob/main/shared/game-contract.ts) define the four-file contract: `design/plan.md` is the brief the agent cannot drift from, `design/style.md` and `design/assets.csv` record look and supply list, and `design/verification.md` is where “done” is written down. Those files govern `index.html`, deterministic `logic.js`, vendored Three.js for 3D titles, and the `game.json` envelope. Templates under `templates/games/<id>/` need `index.html`, `game.json`, `cover.webp`, and optional `DESIGN.md`. The envelope uses genres `shooter, platformer, story, casual, racing, horror`; styles `pixel, minimal, ascii, voxel, anime, 3d`; settings `medieval, cyberpunk, retro, modern, space, fantasy`; and `GameStatus = 'draft' | 'building' | 'ready' | 'published' | 'failed'`. The lifecycle is `draft → building → ready → published`, with `failed` as the failure state and only `published` games in Explore. A human can review four small files before the agent writes 800 lines.
+
+## Wiring OpenGame into Hermes
+
+OpenGame's [setup doc](https://github.com/nexu-io/opengame/blob/main/docs/opengame-setup.md) and [Hermes MCP guide](https://hermes-agent.nousresearch.com/docs/guides/use-mcp-with-hermes) show the wiring path: install from source, install the Skill, register a stdio server, test the connection, then trim tools. Prerequisites are Git, Git LFS, npm, and Node.js; the README lists Node.js 26.11.1 as the CI version, while `package.json` declares Node.js 22.18.0 or later. Treat that as a documented discrepancy across files, not a silent resolution. Chrome/Chromium is needed for automated screenshots and playtests; FFmpeg/ffprobe add video trailers.
+
+```bash
+git -c filter.lfs.process= -c filter.lfs.smudge= -c filter.lfs.required=false clone --depth 1 --single-branch --branch main https://github.com/nexu-io/opengame.git
+cd opengame
+git lfs install --local --skip-smudge
+npm ci --include=optional
+npm run build:studio
+```
+
+Install the `opengame` Skill before the agent clones the app, starts Studio, or configures MCP; stop and report a conflict if a different source already owns that Skill name in that scope. The [setup doc](https://github.com/nexu-io/opengame/blob/main/docs/opengame-setup.md) gives this command, where `AGENT` is `codex`, `claude-code`, or `universal`:
+
+```bash
+npx --yes skills@1.9.0 add https://github.com/nexu-io/opengame/tree/skills --skill opengame --global --agent AGENT --copy --yes
+```
+
+Translate the README JSON into Hermes `mcp_servers:` under `config.yaml`; the Hermes block maps to Claude's `mcpServers`. Stdio servers run as local subprocesses over stdin/stdout, local and remote HTTP servers coexist, tools are discovered at startup, and `/reload mcp` reloads after config edits.
+
+```yaml
+mcp_servers:
+  openmotion:
+    command: /absolute/path/to/node
+    args:
+      - --experimental-strip-types
+      - /absolute/path/to/opengame/mcp.ts
+    env:
+      MOTION_DATA_DIR: /absolute/path/to/opengame-data
+```
+
+Keep the key `openmotion` so later commands match. `MOTION_DATA_DIR` sits outside the checkout so games, generated assets, and provider keys stay separate from repository updates; [mcp.ts](https://github.com/nexu-io/opengame/blob/main/mcp.ts) is the referenced entry point. Add `OPENDESIGN_MCP_KERNEL: "v2"` in `env` for the unified 15-tool `opendesign_*` kernel, enabled by default in package-managed `openmotion setup`.
+
+One-line aside: `hermes import-agent claude-code` migrates an existing `~/.claude.json` with skills and instructions through the agent-importers plugin. Hermes resolves `${VAR}` in `transport.command`, `transport.args`, `transport.url`, and `headers` from environment variables including `~/.hermes/.env`, plus `${userHome}`, `${workspaceFolder}`, `${workspaceFolderBasename}`, and `${pathSeparator}`. For catalog entries, Hermes docs warn that manifests run git clones, bootstrap installs, and server code; manifests at `optional-mcps/<name>/manifest.yaml` are PR-reviewed but still deserve source and `transport.command:` reading.
+
+```bash
+hermes mcp test openmotion
+```
+
+The health probe exits **0** on a completed connect, **1** when the connection fails, **3** when the server is absent from config, and **2** for argparse usage errors, so cron watchdogs can branch on `$?` instead of parsing text. For background, see [Hermes Agent MCP custom servers and skills](/blog/2026-11-21-hermes-agent-mcp-custom-servers-and-skills/) and [the skills system](/blog/skills-system/).
+
+Under the `openmotion` server entry, use `tools.include` to keep the build subset: `create`, `read_file`, `write_files`, `validate`, `simulate`, `playtest`, and `set_status`. Leave `capture_cover`, `trailer`, `update_meta`, and `publish` out until their gates. Excluding `publish` makes premature publishing structurally impossible, not merely discouraged. If you select everything, no filter is written; that is the cleanest config shape and behaviour is identical. Huge surfaces such as `cloudflare`, with roughly 3,300 OpenAPI endpoint tools, use `tools.default_excluded` and write `tools.exclude` instead.
+
+## The tool surface: 12 game tools, and the seven a build needs
+
+OpenGame's [MCP phase 1 tools doc](https://github.com/nexu-io/opengame/blob/main/docs/mcp-phase1-tools.md) and [README](https://github.com/nexu-io/opengame) define twelve `openmotion_game_*` tools: `create` (2D, 3D with vendored Three.js, or 9:16 `playableAd`; returns the complete agent brief), `get` (game card, lifecycle status, full file inventory), `read_file`, `write_files` (batch up to 100 text files / 8 MiB per owned game), `update_meta` (title, description, controls, cover path, `zh-CN` localization), `validate`, `simulate`, `playtest`, `capture_cover`, `trailer`, `set_status` (`building`, `ready`, `failed`), and `publish` (revalidate and publish into the local Game Studio catalog). Adjacent tools are `openmotion_media_use` for BYOK multimodal model discovery/inspection and `openmotion_assets_use` for images, music, voice, and video, with `action:"web_publish"` producing a one-click cloud share link.
+
+The [MCP tools specification](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) frames these as callable, discoverable operations, and OpenGame's [SKILL.md](https://github.com/nexu-io/opengame/blob/main/skills/openmotion-game/SKILL.md) advertises an 18-handbook `skills/openmotion-game/` set reachable as `openmotion://workflow/game/start`. A smaller exposed surface is a correctness tool: the agent can still build and verify, but it cannot wander into cover, trailer, metadata, or publish actions before those artifacts matter.
+
+## The five verification gates
+
+OpenGame's [README](https://github.com/nexu-io/opengame) defines the five verification gates as a progression from deterministic checks to browser-driven checks and publishable artifacts.
+
+| Gate (README order) | What runs | What it catches | What it cannot catch |
+|---|---|---|---|
+| 1. Static + 50-tick logic validation | Verifies `index.html`, allowed asset/CDN policies, deterministic exports, 50-tick smoke test at < 5 ms per tick | Missing files, disallowed assets, missing exports, short-run instability | Browser layout, real input, console/network failures |
+| 2. 3-tier deterministic balance simulation | No browser; `reference` reaches a real win milestone, degraded weak route struggles, `idle` loses in < 2500 ticks | Broken progression, impossible win route, non-clean idle loss | Human/browser acceptance or a fully rendered 3D engine |
+| 3. Headless Chromium playtest | Real keyboard/mouse/touch across 1–4 clients, 3C responsiveness, 390×844 layout, media loads, zero console/network errors | Input handoff, mobile clipping, runtime errors | Taste or balance; P1 feel/difficulty remain review categories |
+| 4. Game-only cover capture | Clean 1280×720 PNG from the game canvas in isolated headless Chrome | Missing or dirty cover artifact | Later gameplay correctness or human acceptance; it captures one artifact |
+| 5. Automated trailer | Three real 5-second headless clips at 1280×720; editable ~19-second title + highlights + Play Now MP4 | Missing trailer or unrenderable highlights | Whether the game is fun; handbook still separates P1/P2 review |
+
+Gate order is load-bearing because cheap deterministic checks reject structural failures before expensive browser and artifact work begins. A failed 50-tick smoke test should not need a playtest; a failed simulation should not need a trailer.
+
+## Full Track or Fast Track, and what gates block on
+
+OpenGame's [game-gates handbook](https://github.com/nexu-io/opengame/blob/main/skills/openmotion-game/references/game-gates.md) splits work into Full Track and Fast Track by game shape, asset use, and verification depth.
+
+| Dimension | Full Track | Fast Track |
+|---|---|---|
+| Game shapes | `realtime-3d`, `puzzle-pressure`, `strategy-combo`, `sandbox-explore`, multi-level, playable ads | Solo single-screen 2D `skill-flow` or simple `progression-rng` |
+| Generated assets | Allowed; plan and launch assets concurrently, integrate real assets in one pass | Zero generated assets, enforced against `design/assets.csv` |
+| Hard Fails | Hard Fails and broken rules block consolidated verification plus fresh-eyes visual review | Compact brief with 3–5 Hard Fails; core + `config` + feel verified together |
+| When to pick it | 3D, generated multimodal assets, multi-level, playable ads; build chassis then verify | Small 2D single-screen; `validate`, `simulate`, `playtest` + screenshot review, cover & deliver |
+
+Both tracks block on broken rules, Hard Fail violations, or off-brief drift — never on minor polish. The game exposes `window.__omGame` with `getState`, `getStats`, `sendAction`, and `runSelfTests()`. Put 3–5 highest-risk invariants into `window.__omGame.runSelfTests()` — collision self-consistency, finite coordinates/velocities, space/camera clearances, progression/state transitions, loading-overlay unmount and input handoff — returning `{ [checkName]: { pass: boolean, detail?: string } }`; the playtest runs them as assertions.
+
+Severity is tiered: P0 blocking means errors, freezes, Hard Fail violation, broken self-tests, or collapsed FPS; P1 experience means core feel, difficulty, readability, HUD clipping; P2 polish means minor details and rare edge cases. Fix P0 and in-scope P1, log P2 under `## Known gaps (P2)` in `design/verification.md`, and cap P1 work at three rounds before handing remaining P1/P2 items to the user. If a core-loop P0 recurs across two rounds, pivot the mechanic. Never weaken thresholds to force a green run, and never let `pilot`/`referenceRoute` cheat hidden state. If headless Chrome or loopback is unavailable, run `validate` and `simulate` where applicable and report skipped browser checks honestly.
+
+## A worked example: the skyline-courier contract
+
+OpenGame's [skyline-courier DESIGN.md](https://github.com/nexu-io/opengame/blob/main/templates/games/skyline-courier/DESIGN.md) makes the brief testable: move with A/D or arrows, W/Up/Space jumps; mouse/touch direction pads and Jump expose the same actions; clicking or tapping the scene jumps. Deliveries are collected on contact; land on rooftop tops; wall contact enables a limited wall-slide and a jump pushing upward/away; coyote time and jump buffering make edge jumps forgiving. Deliver all three parcels within 90 seconds to win; falling returns to the latest delivery checkpoint and costs seven seconds; timer expiry loses. Early roofs teach jumps, later roofs narrow and rise, and a high wall requires a kick.
+
+Its stated result is: “The offline route simulation completed all three deliveries using only movement/jump inputs, with zero falls and approximately 80 seconds remaining.” The same doc scopes it: “This establishes route reachability under the implemented physics, not human/browser acceptance or a fully rendered 3D engine.” It documents art-replacement prompts, excludes generated mock screenshots and simulated browser-success claims, and names the unverified item instead of papering over it: a `listen EPERM`-class environment failure.
+
+The [game.json](https://github.com/nexu-io/opengame/blob/main/templates/games/skyline-courier/game.json) envelope carries `id` skyline-courier, `genre` platformer, `style` 3d, `setting` cyberpunk, `multiplayer` false, `maxPlayers` 1, `status` published, `cover` cover.webp, `entry` index.html, a controls string, `orientation` landscape, and an `i18n` `zh-CN` block with title, description, and controls. That is the contract as metadata: small enough to review, strict enough to locate the game in the catalog.
+
+## Failure modes that survive the gates
+
+OpenGame's [game-gates handbook](https://github.com/nexu-io/opengame/blob/main/skills/openmotion-game/references/game-gates.md) and skyline-courier [DESIGN.md](https://github.com/nexu-io/opengame/blob/main/templates/games/skyline-courier/DESIGN.md) make clear that the most dangerous failures are category errors: one kind of evidence gets treated as proof of another kind.
+
+### The simulation passed, so it ships
+
+The simulation proves a route under implemented physics, not browser acceptance, rendered-engine correctness, or human feel. Playtest, cover, trailer, and publish remain between `ready` and `published`.
+
+### Weakening the test to pass the test
+
+The handbook’s anti-reward-hacking rule is explicit: do not lower thresholds for green output, and do not give `pilot`/`referenceRoute` hidden state. A green run earned by editing the verifier is not evidence.
+
+### `Math.random` in `logic.js`
+
+OpenGame's game contract requires deterministic `logic.js`: no imports, no `Math.random`, no `Date.now`; use `ctx.random()` and `ctx.now`. The room server is authoritative, the client sends about 10 inputs per second and draws `viewFor`, and `ws(s):///api/games/:id/rooms/:room` with `reconnectToken` reclaims a player within 30 s after refresh.
+
+### The blank prompt, again
+
+Without `design/plan.md`, `design/style.md`, `design/assets.csv`, and `design/verification.md`, the agent is improvising acceptance criteria while writing the implementation. That is how hundreds of plausible lines become an unplayable artifact.
+
+## FAQ
+
+OpenGame's README, game-gates handbook, game-contract.ts, and Hermes MCP docs support five narrow answers: stop treating simulation as completion, keep logic deterministic, choose the track by shape, cap fix rounds, and expose only needed tools.
+
+### If the route simulation passes, is the game done?
+
+No. OpenGame's skyline-courier DESIGN.md scopes the offline route simulation as route reachability under implemented physics, not human/browser acceptance or fully rendered 3D engine correctness. The README still leaves playtest, cover, trailer, and publish between `ready` and `published`; a green simulation is necessary evidence, not a shipping certificate.
+
+### Why can't `logic.js` call `Math.random` or `Date.now`?
+
+OpenGame's game contract requires deterministic `logic.js`: no imports, `Math.random`, or `Date.now`; use `ctx.random()` and `ctx.now`. The room server is authoritative, the client sends about 10 inputs per second and draws `viewFor`, and the README's 50-tick validation acts as the early detector.
+
+### Full Track or Fast Track for a first agent-built game?
+
+OpenGame's game-gates handbook points a first game to Fast Track when it is a solo single-screen 2D `skill-flow` or simple `progression-rng` with zero generated assets and 3–5 Hard Fails. Choose Full Track for 3D, `sandbox-explore`, multi-level, playable ads, or generated multimodal assets.
+
+### How long does the agent keep fixing before I take over?
+
+OpenGame's game-gates handbook caps P1 fix rounds at three, then hands remaining P1/P2 work to the user. P2 items belong under `## Known gaps (P2)` in `design/verification.md`; P0 blockers are not optional and must be fixed regardless of the round budget.
+
+### Do I need all 12 game tools enabled in Hermes?
+
+No. Hermes MCP docs support `tools.include`/`tools.exclude`, so expose only the build set first and confirm exact identifiers with `hermes mcp test openmotion`. OpenGame's README names the remaining cover, trailer, metadata, and publish tools; enable them when the game actually reaches those gates.
+
+## What transfers if you never build a game
+
+The OpenGame repository and Hermes MCP docs make the transferable lesson simple: make acceptance criteria inspectable, automated, and bounded before granting an agent more capability. Contract files become spec-as-artifacts, gates become automated acceptance tests, the P1 round cap becomes bounded autonomy, and anti-reward-hacking becomes a standing rule never to weaken the test.
+
+That pattern is not game-specific. For adjacent reading, use the [MCP servers guide](/blog/mcp-servers-guide/) and [build self-improving skills](/blog/build-self-improving-skills/). Hermes already treats MCP registration as configuration and tool discovery as startup behavior; the contribution here is discipline about what the tools are allowed to do.
+
+### The Bottom Line
+
+The verdict: the reusable artifact is not a game engine; it is an agent operating contract with executable acceptance tests. The smallest version is a Hermes MCP server you can prove is wired: `hermes mcp test <server>` exiting 0 when the connect completes.
