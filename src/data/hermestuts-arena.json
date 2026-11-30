@@ -20603,7 +20603,7 @@
       "category": "tutorial",
       "type": "content",
       "date": "2026-11-30",
-      "timestamp": "2026-11-30T08:54:12.253173",
+      "timestamp": "2026-11-30T09:00:34.719734",
       "queue_item": null,
       "pipeline": "Step 0 feedback read (brief_ambiguity x406, hero_image x120, hallucination x20 -> mitigated in brief) -> firecrawl --save of 12 sources (manifest exit 0 after dropping 2 404s and re-fetching the Hermes docs index) -> in-session dossier (no research-lane delegation; brief carries verified facts inline for tool-less builder lanes) -> plan & rubric (glm-5.3 via cline-pass, served zai, 3,607 words, contract_state A / ambiguity 0.32) -> 10-lane parallel build (10/10 drafts) -> jev-triage (10/10 solid, none hard-skipped) -> 3-pass judge batch (4 workers) -> 5-pass sourced re-judge of the top five -> structural repair of the winner -> QA (zai glm-5.3, PASS, 0 defects) -> claim-vote (0 contradicted, 28 unverified) -> disprove_pass (needs_validation, 0 rejected) -> validate_post PASS -> hero image (Lumenfall, HTTP 200) -> write -> 5-pass shipped-text judge -> record -> commit -> deploy -> verify",
       "research_lane": "in-session (no delegation) — topic research done with web_search + firecrawl --save of 12 pages",
@@ -20625,10 +20625,10 @@
       "winner_score": 8.45,
       "score": 8.45,
       "pre_edit_score": 7.53,
-      "shipped_score": 8.33,
+      "shipped_score": 8.31,
       "threshold": 7.5,
       "threshold_met": true,
-      "final_judge_mean": 8.33,
+      "final_judge_mean": 8.31,
       "verification_status": "needs_validation",
       "judge": "tokenharbor/qwen3.7-flash (3-pass batch over 10 lanes, then 5-pass sourced re-judge of the top five, then 5-pass shipped-text re-judge)",
       "judge_windows": [
@@ -20645,10 +20645,10 @@
           "note": "claude-haiku 8.51/1.55, hy4 8.45/1.05, glm 8.31/2.05, minimax 8.21/-, mimo 8.19/1.70. The re-judge INVERTED the batch order and put hy4 into the top two."
         },
         {
-          "window": "5-pass shipped-text re-judge (post structural repair, source pack)",
-          "winner": 8.33,
-          "spread": 1.05,
-          "note": "passes [8.70, 8.70, 8.15, 7.65, 8.45], median 8.45. Repair + heading fixes cost 0.12 from the 8.45 pre-repair 5-pass mean; pass 4 scored quality 4.00 and is the outlier."
+          "window": "5-pass shipped-text re-judge, final trim (post repair + 2-word trim to 2,500-body-word ceiling)",
+          "winner": 8.31,
+          "spread": 1.15,
+          "note": "passes [8.15, 9.05, 8.10, 7.90, 8.35], median 8.15. quality scored 5.00 and 6.00 on two passes; accuracy and sourcing held at 8-9 throughout."
         }
       ],
       "results": [
