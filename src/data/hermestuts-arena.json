@@ -20872,7 +20872,8 @@
       ],
       "deploy_url": "https://hermes-tutorials.dev/blog/hermes-agent-opengame-mcp-playable-games/",
       "url_verified": "200",
-      "commit": "pending"
+      "commit": "d64a212",
+      "deploy_commit": "59e0296"
     }
   ],
   "leaderboard": [
