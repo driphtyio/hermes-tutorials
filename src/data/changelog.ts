@@ -1,4 +1,4 @@
-// AUTO-GENERATED from NousResearch/hermes-agent GitHub releases (63 releases, 2026-03-12..2026-11-29).
+// AUTO-GENERATED from NousResearch/hermes-agent GitHub releases (64 releases, 2026-03-12..2026-11-30).
 // Regenerate via scripts/gen-changelog.py — do not hand-edit entries.
 export interface ChangelogLink {
   url: string;
@@ -20,6 +20,24 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  {
+    "tag": "canary.20261130T065826Z-v0.23.5",
+    "version": "v0.23.5",
+    "codename": "",
+    "date": "2026-11-30",
+    "summary": "",
+    "highlights": [],
+    "prs": "",
+    "url": "https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261130T065826Z-v0.23.5",
+    "compare": "https://github.com/NousResearch/hermes-agent/compare/canary.20261129T161541Z-v0.23.5...canary.20261130T065826Z-v0.23.5",
+    "links": [
+      {
+        "url": "https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261130T065826Z-v0.23.5",
+        "label": "Release notes (canary.20261130T065826Z-v0.23.5)"
+      }
+    ],
+    "body": "## Downloads\n\n### Hermes Desktop\n\n| OS | Architecture | Download |\n|---|---|---|\n| macOS | Apple Silicon (M-series) | [DMG](https://hermes-assets.nousresearch.com/releases/tag/canary.20261130T065826Z-v0.23.5/HermesBundled-0.23.5%2Bcanary.20261130T065826Z-mac-arm64.dmg) |\n| Windows | x86 (64-bit) | [MSIX](https://hermes-assets.nousresearch.com/releases/tag/canary.20261130T065826Z-v0.23.5/HermesBundled-0.23.5%2Bcanary.20261130T065826Z-win-x64.msix) |\n| Windows | ARM (arm64 / aarch64) | [MSIX](https://hermes-assets.nousresearch.com/releases/tag/canary.20261130T065826Z-v0.23.5/HermesBundled-0.23.5%2Bcanary.20261130T065826Z-win-arm64.msix) |\n\n### Native install/chat smoke\n\nDownload availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.\n\n| Packages | Smoke status |\n|---|---|\n| macOS DMG + ZIP (arm64) | Passed |\n| Windows MSIX (arm64) | Passed |\n| Windows MSIX (x64) | Passed |\n\n## 🐛 Bug Fixes\n\n- Tools): a plugin tool in a core toolset no longer turns that toolset on ([`14c58b59`](https://github.com/NousResearch/hermes-agent/commit/14c58b599d9c683feab93f99598cd48060aff219)) — @alt-glitch\n\n## 👥 Contributors\n\nThank you to everyone who contributed to this release!\n\n- @alt-glitch (1 commit)\n\n**Full Changelog**: [canary.20261129T161541Z-v0.23.5...canary.20261130T065826Z-v0.23.5](https://github.com/NousResearch/hermes-agent/compare/canary.20261129T161541Z-v0.23.5...canary.20261130T065826Z-v0.23.5)"
+  },
   {
     "tag": "canary.20261129T161541Z-v0.23.5",
     "version": "v0.23.5",
