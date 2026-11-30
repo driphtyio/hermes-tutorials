@@ -269,10 +269,11 @@
       "provider": "commandcode",
       "family": "muse",
       "role": "builder",
-      "status": "trial",
+      "status": "retired",
+      "retired_date": "2026-11-30",
       "fallback": "WILDCARD TRIAL (2026-11-18) — builder lane only. WIRE: commandcode meta/muse-ember via CC_MODEL_MAP; declared fallback tokenharbor muse-ember (bare slug). context_length 1048576. Remove after N=8 build-log matches if not top-5 on mean judge score; the four-surface removal steps are written in this lane's fallback field in the roster prompt. Zero-state row: no matches played, no borrowed benchmark or reliability numbers.",
       "seeded": "2026-11-18",
-      "reason": "wildcard trial: the 2026-11-18 five-role eval left the builder role evidence-insufficient (8.77 vs a field of 8.8-8.9; only 4 of 15 lanes judged) — production data requested",
+      "reason": "wildcard trial: the 2026-11-18 five-role eval left the builder role evidence-insufficient (8.77 vs a field of 8.8-8.9; only 4 of 15 lanes judged) — production data requested; RETIRED 2026-11-30: N=8 trial rule met by a wide margin - 128 matches, mean 7.69 (mid-table), 0 top-5 wins; family already covered by muse-spark-1.3-contributor across three providers",
       "matches_played": 4
     },
     {
@@ -20997,6 +20998,14 @@
       "reason": "retired 2026-11-26 (user directive): model-side budget burn — a 16KB arena brief on the same route/budget/timeout returned finish_reason=length with 96,436 reasoning chars and a 186-char stub while tw",
       "last_matches": 34,
       "retired_date": "2026-11-26"
+    },
+    {
+      "model": "muse-ember",
+      "provider": "commandcode",
+      "family": "muse",
+      "status": "retired",
+      "reason": "retired 2026-11-30 (user directive): N=8 trial rule met by a wide margin - 128 matches, mean 7.69 (mid-table), 0 top-5 wins; family already covered by muse-spark-1.3-contributor across three providers",
+      "retired_date": "2026-11-30"
     }
   ],
   "version": "1.0.5"
