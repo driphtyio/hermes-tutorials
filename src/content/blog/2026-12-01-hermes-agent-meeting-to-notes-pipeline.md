@@ -276,3 +276,13 @@ The community edition is free, with no subscription fees, usage limits, or trial
 ## The Bottom Line
 
 The Hermes meeting-to-notes pipeline is six stages you assemble once: capture with `ctrl+b`, transcribe locally with zero API keys, structure with a SKILL.md template, deliver natively into your chats, schedule follow-ups with cron, and verify through the executions database. The local transcription numbers hold up — 59 seconds and 2926MB of VRAM for 13 minutes of audio at int8 on an RTX 3070 Ti — and the guardrails (preflight that never burns tokens, one-alert failure dedup, `delivery_failed` as a distinct status) make the scheduled half fail loudly instead of silently. If you just want meeting notes with speaker labels in a desktop app, Meetily's free community edition is the faster path. If you want the notes to trigger follow-ups that fire, deliver, and prove they landed — build the pipeline.
+
+<!-- crosslinks -->
+
+## 📖 Related Reads
+
+- **[NoCode Insider](https://nocodeinsider.com/)** — AI workflow automation with no-code tools, agents, and APIs
+- **[CodeIntel Log](https://codeintel.xyz/)** — code quality, debugging, and software engineering benchmarks
+- **[NiteAgent](https://niteagent.com/)** — AI agent development, frameworks, and production patterns
+
+*Cross-links automatically generated from Hermes Tutorials.*
