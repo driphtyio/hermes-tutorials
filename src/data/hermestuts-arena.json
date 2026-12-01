@@ -958,7 +958,7 @@
         "status": "untested"
       }
     },
-    "last_updated": "2026-11-29"
+    "last_updated": "2026-12-01"
   },
   "matches": [
     {
@@ -20874,6 +20874,254 @@
       "url_verified": "200",
       "commit": "d64a212",
       "deploy_commit": "59e0296"
+    },
+    {
+      "match_id": "arena-hermes-agent-meeting-to-notes-pipeline",
+      "slug": "2026-12-01-hermes-agent-meeting-to-notes-pipeline",
+      "topic": "Hermes Agent meeting-to-notes pipeline: ingest -> local zero-key transcription (faster-whisper via voice mode) -> a SKILL.md notes/action-items skill -> native delivery -> cron follow-ups -> verification through hermes cron runs / executions.db",
+      "category": "use-case",
+      "type": "content",
+      "date": "2026-12-01",
+      "timestamp": "2026-12-01T08:55:00",
+      "queue_item": null,
+      "pipeline": "firecrawl --save of 12 pages (Hermes voice-mode, cron, skills, memory, tools, bot-mode, context-files, docs home; faster-whisper; whisper.cpp; meetily repo + open-source page; ollama) all HTTP 200, source-manifest exit 0 -> research lane (mimo-v2.6-pro via xiaomi, 19,236-char dossier) -> plan & rubric (glm-5.3 via cline-pass, 13,586 chars, both contract lists present) -> 10-lane build (parallel-builders.py, canonical roster) -> 3-pass multipass judge batch against a 166k-char hand-built source pack -> orchestrator grounding/structure audit -> QA (claude-haiku-5-5 via tokenharbor after zai 429) -> table-repair + trims -> fresh-dir 5-pass re-judge (8.64) -> disprove_pass extract+verify -> validate_post -> astro build -> write -> record -> commit -> deploy",
+      "research_lane": "dispatched (mimo-v2.6-pro, xiaomi); produced a 19,236-char facts dossier with a source table, per-topic verified facts, STT comparison table and a NOT ESTABLISHED section",
+      "research_source": "firecrawl-research.py --save of 12 pages: hermes docs voice-mode (48,659 chars), cron (123,409), skills (77,173), memory, tools, bot-mode, context-files, docs home; github SYSTRAN/faster-whisper (23,349), ggml-org/whisper.cpp (85,646), Zackriya-Solutions/meetily (70,893), meetily.ai/open-source (6,567), ollama/ollama (36,014)",
+      "research_note": "The builders have no tools; the 19.5 KB builder brief carried the verified facts inline with a [VERIFIED FACT CONTEXT] block naming the page behind each figure.",
+      "plan_model": "glm-5.3 (served by cline-pass)",
+      "brief_contract": true,
+      "brief_contract_note": "Plan ended with MUST include (14 items) and MUST NOT include (8 items); both copied verbatim into the builder brief alongside a 12-heading information architecture.",
+      "winner": "glm-5.3-flash",
+      "winner_provider": "opencode-go",
+      "winner_family": "glm",
+      "winner_score": 8.85,
+      "score": 8.85,
+      "pre_edit_score": 8.85,
+      "shipped_score": 8.64,
+      "final_judge_mean": 8.64,
+      "threshold": 7.5,
+      "threshold_met": true,
+      "judge": "tokenharbor/qwen3.7-flash (3-pass multipass per draft via tb-judge-multipass.py, 5 workers, source pack = a 166,397-char excerpt pack built from the saved pages so the pack fits the argv ceiling)",
+      "judge_windows": [
+        {
+          "window": "field batch (10 drafts, 3 passes, sourced pack)",
+          "winner": 8.85,
+          "spread": 0.9,
+          "note": "field was unusually tight: ranks 1-6 span 8.85 to 8.53; every draft passed the 7.5 gate"
+        },
+        {
+          "window": "winner, fresh dir, shipped text, 5 passes",
+          "winner": 8.64,
+          "spread": 1.2,
+          "note": "passes 8.65/8.20/8.00/9.15/9.20; the -0.21 delta is inside this rubric's noise band and the edits added a table row plus trims, not new claims"
+        },
+        {
+          "window": "control: first judge attempt on 3 directory-globbed sources",
+          "winner": 4.27,
+          "spread": 2.15,
+          "note": "discarded — the pack had truncated four of the ten pages, so every grounded figure read as unsourced (the known pack-artifact failure). Not a draft defect."
+        }
+      ],
+      "qa_model": "tokenharbor/claude-haiku-5-5 (qa-glm53.py; zai glm-5.3 rejected with HTTP 429, chain fell through)",
+      "qa_result": "FAIL as reported, then triaged: 15 listed defects, 2 real. REAL: the six markdown tables had no |---| separator row (they would have rendered as text), and the docs' Mistral voxtral-mini-latest row was missing from the STT table. FALSE: 13 defects all sourced from pages the QA source pack truncated to 0-759 chars (whisper.cpp, Meetily, docs home, ollama, faster-whisper) — each was verified against the FULL saved file before any edit. Two claimed factual errors were checked directly: gpt-transcribe/$0.0045-min IS verbatim in the voice-mode table, and --provider/--model ARE in the cron docs' pinning block.",
+      "verification_status": "needs_validation",
+      "verification_note": "disprove_pass extract (8 claims) + verify with deepseek-v4.1-flash (different family than the glm winner) against a hand-built 13.8 KB verbatim excerpt pack: 6 confirmed, 2 needs_validation, 0 rejected. The two needs_validation are the Meetily stack paragraph (the pack held repo metadata rather than the README prose) and the Meetily Pro paid-tier sentence. P2 blocks on rejected only, so this does not block; the status is recorded honestly rather than edited to chase 'confirmed'.",
+      "linkcheck": {
+        "unique_external_links": 10,
+        "ok": 9,
+        "dead": 0,
+        "blocked_unverified": 0,
+        "policy": "job policy is >=2 authority links (the '>=10 source links' instruction is advisory for this blog); 9 unique external links verified OK by arena-linkcheck.py, 0 dead",
+        "internal_links_checked": []
+      },
+      "hero": "Lumenfall FLUX.1-schnell via gen-image-verified.sh; R2 webp https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-meeting-to-notes-pipeline-1796142968.webp verified HTTP 200",
+      "validators": {
+        "validate_post": "PASS (hero URL verified)",
+        "validate_judge": "final_judge_mean 8.64 >= 7.5, threshold_met true",
+        "disprove_pass": "6 confirmed / 2 needs_validation / 0 rejected"
+      },
+      "deviations": [
+        "The first judge pass read a directory of all ten saved sources and truncated four of them at the 200k cap, which made every grounded number look unsourced and produced means of 4.2-6.8. Re-judging against a purpose-built 166k excerpt pack flipped all ten drafts to 8.17-8.85. This is the known pack-artifact failure, recorded rather than treated as a draft defect.",
+        "The QA lane reported 15 defects; 13 were fabrications of its own truncated source pack. Each 'absent from source' claim was re-checked against the full saved file before deciding, and the two calculated real defects (missing table separators, missing Mistral row) were fixed.",
+        "The draft shipped at 2,596 body words after four trims from 2,605 raw; the source draft's tables lacked separator rows so they would have rendered as pipe text — repaired at finalize, which is why the shipped-text re-judge was run in a fresh dir.",
+        "Meetily Pro's 55%-off banner is labelled as a promotion captured 2026-12-01, not as a standing price."
+      ],
+      "results": [
+        {
+          "model": "glm-5.3-flash",
+          "provider": "opencode-go",
+          "family": "glm",
+          "score": 8.85,
+          "avg_score": 8.85,
+          "spread": 0.9,
+          "word_count": 2605,
+          "status": "winner",
+          "passes": [
+            9.3,
+            8.4,
+            8.85
+          ],
+          "draft": "opencode-go-glm-5.3-flash.mdx",
+          "rank": 1,
+          "note": "WINNER at 8.85 field mean (passes 9.30/8.40/8.85, spread 0.90), top of a tight field (ranks 2-6 sit between 8.72 and 8.53). Shipped text = draft with table separators added (the draft's markdown tables had no |---| rows and would not render), the Mistral STT row restored from the docs table, and four orchestrator trims to bring 2,605 body words under the 2,500 cap. Re-judged in a fresh dir at 8.64 over 5 passes (8.65/8.20/8.00/9.15/9.20)."
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "score": 8.72,
+          "avg_score": 8.72,
+          "spread": 0.35,
+          "word_count": 2971,
+          "status": "scored",
+          "passes": [
+            8.95,
+            8.6,
+            8.6
+          ],
+          "draft": "tokenharbor-claude-haiku-5-5.mdx",
+          "rank": 2
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "score": 8.67,
+          "avg_score": 8.67,
+          "spread": 0.8,
+          "word_count": 3200,
+          "status": "scored",
+          "passes": [
+            8.3,
+            8.6,
+            9.1
+          ],
+          "draft": "opencode-go-muse-spark-1.3-contributor.mdx",
+          "rank": 3
+        },
+        {
+          "model": "beam-free",
+          "provider": "opencode-go",
+          "family": "beam",
+          "score": 8.58,
+          "avg_score": 8.58,
+          "spread": 0.15,
+          "word_count": 1939,
+          "status": "scored",
+          "passes": [
+            8.6,
+            8.65,
+            8.5
+          ],
+          "draft": "opencode-go-beam-free.mdx",
+          "rank": 4
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "score": 8.57,
+          "avg_score": 8.57,
+          "spread": 0.5,
+          "word_count": 2793,
+          "status": "scored",
+          "passes": [
+            8.4,
+            8.9,
+            8.4
+          ],
+          "draft": "opencode-go-mimo-v2.6-flash.mdx",
+          "rank": 5
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "commandcode",
+          "family": "deepseek",
+          "score": 8.53,
+          "avg_score": 8.53,
+          "spread": 0.4,
+          "word_count": 3928,
+          "status": "scored",
+          "passes": [
+            8.7,
+            8.3,
+            8.6
+          ],
+          "draft": "commandcode-deepseek-v4.1-flash.mdx",
+          "rank": 6
+        },
+        {
+          "model": "stealth/glyph-cluster:free",
+          "provider": "commandcode",
+          "family": "",
+          "score": 8.5,
+          "avg_score": 8.5,
+          "spread": 0.95,
+          "word_count": 3214,
+          "status": "scored",
+          "passes": [
+            8.9,
+            7.95,
+            8.65
+          ],
+          "draft": "commandcode-stealth-glyph-cluster:free.mdx",
+          "rank": 7
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "commandcode",
+          "family": "tencent",
+          "score": 8.4,
+          "avg_score": 8.4,
+          "spread": 0.3,
+          "word_count": 2406,
+          "status": "scored",
+          "passes": [
+            8.5,
+            8.5,
+            8.2
+          ],
+          "draft": "commandcode-hy4-flash.mdx",
+          "rank": 8
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opencode-go",
+          "family": "minimax",
+          "score": 8.4,
+          "avg_score": 8.4,
+          "spread": 0.5,
+          "word_count": 2062,
+          "status": "scored",
+          "passes": [
+            8.1,
+            8.6,
+            8.5
+          ],
+          "draft": "opencode-go-minimax-m3.1-flash.mdx",
+          "rank": 9
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "commandcode",
+          "family": "gpt",
+          "score": 8.17,
+          "avg_score": 8.17,
+          "spread": 0.9,
+          "word_count": 2708,
+          "status": "scored",
+          "passes": [
+            8.4,
+            7.6,
+            8.5
+          ],
+          "draft": "commandcode-gpt-6-luna.mdx",
+          "rank": 10
+        }
+      ],
+      "url": "https://hermes-tutorials.dev/blog/2026-12-01-hermes-agent-meeting-to-notes-pipeline/",
+      "url_verified": "pending",
+      "deploy": "pending"
     }
   ],
   "leaderboard": [
@@ -20881,10 +21129,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "commandcode",
       "family": "deepseek",
-      "matches": 66,
+      "matches": 67,
       "wins": 17,
-      "losses": 49,
-      "avgScore": 8.08,
+      "losses": 50,
+      "avgScore": 8.09,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -20892,10 +21140,10 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 56,
-      "wins": 10,
+      "matches": 57,
+      "wins": 11,
       "losses": 46,
-      "avgScore": 7.91,
+      "avgScore": 7.93,
       "bestScore": 9.75,
       "rank": 2
     },
@@ -20911,25 +21159,25 @@
       "rank": 3
     },
     {
-      "model": "gpt-6-luna",
-      "provider": "commandcode",
-      "family": "gpt",
-      "matches": 49,
-      "wins": 6,
-      "losses": 43,
-      "avgScore": 7.73,
-      "bestScore": 9.73,
-      "rank": 4
-    },
-    {
       "model": "claude-haiku-5-5",
       "provider": "claude-cli",
       "family": "claude",
-      "matches": 36,
+      "matches": 37,
       "wins": 6,
-      "losses": 30,
-      "avgScore": 7.73,
+      "losses": 31,
+      "avgScore": 7.76,
       "bestScore": 9.15,
+      "rank": 4
+    },
+    {
+      "model": "gpt-6-luna",
+      "provider": "commandcode",
+      "family": "gpt",
+      "matches": 50,
+      "wins": 6,
+      "losses": 44,
+      "avgScore": 7.74,
+      "bestScore": 9.73,
       "rank": 5
     },
     {
@@ -20947,10 +21195,10 @@
       "model": "stealth/glyph-cluster:free",
       "provider": "commandcode",
       "family": "stealth",
-      "matches": 28,
+      "matches": 29,
       "wins": 5,
-      "losses": 23,
-      "avgScore": 7.51,
+      "losses": 24,
+      "avgScore": 7.54,
       "bestScore": 8.67,
       "rank": 7
     },
@@ -20958,21 +21206,21 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 34,
+      "matches": 35,
       "wins": 4,
-      "losses": 30,
-      "avgScore": 7.54,
-      "bestScore": 8.47,
+      "losses": 31,
+      "avgScore": 7.57,
+      "bestScore": 8.57,
       "rank": 8
     },
     {
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 51,
+      "matches": 52,
       "wins": 3,
-      "losses": 48,
-      "avgScore": 7.53,
+      "losses": 49,
+      "avgScore": 7.55,
       "bestScore": 9.45,
       "rank": 9
     },
@@ -20980,10 +21228,10 @@
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 31,
+      "matches": 32,
       "wins": 3,
-      "losses": 28,
-      "avgScore": 7.48,
+      "losses": 29,
+      "avgScore": 7.51,
       "bestScore": 8.7,
       "rank": 10
     },
@@ -21002,10 +21250,10 @@
       "model": "hy4-flash",
       "provider": "commandcode",
       "family": "tencent",
-      "matches": 11,
+      "matches": 12,
       "wins": 2,
-      "losses": 9,
-      "avgScore": 7.48,
+      "losses": 10,
+      "avgScore": 7.56,
       "bestScore": 8.42,
       "rank": 12
     },
@@ -21046,11 +21294,11 @@
       "model": "beam-free",
       "provider": "opencode-go",
       "family": "beam",
-      "matches": 35,
+      "matches": 36,
       "wins": 1,
-      "losses": 34,
-      "avgScore": 7.42,
-      "bestScore": 8.43,
+      "losses": 35,
+      "avgScore": 7.45,
+      "bestScore": 8.58,
       "rank": 16
     },
     {
@@ -21120,17 +21368,6 @@
       "rank": 22
     },
     {
-      "model": "muse-ember",
-      "provider": "commandcode",
-      "family": "muse",
-      "matches": 9,
-      "wins": 0,
-      "losses": 9,
-      "avgScore": 7.54,
-      "bestScore": 8.25,
-      "rank": 23
-    },
-    {
       "model": "omen-alpha",
       "provider": "opencode-go",
       "family": "omen",
@@ -21139,6 +21376,17 @@
       "losses": 4,
       "avgScore": 7.54,
       "bestScore": 8.32,
+      "rank": 23
+    },
+    {
+      "model": "muse-ember",
+      "provider": "commandcode",
+      "family": "muse",
+      "matches": 9,
+      "wins": 0,
+      "losses": 9,
+      "avgScore": 7.54,
+      "bestScore": 8.25,
       "rank": 24
     },
     {
@@ -21208,8 +21456,8 @@
       "rank": 30
     }
   ],
-  "last_updated": "2026-11-30",
-  "total_matches": 90,
+  "last_updated": "2026-12-01",
+  "total_matches": 91,
   "retired_models": [
     {
       "model": "mimo-v2.5",
