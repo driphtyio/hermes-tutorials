@@ -2,75 +2,72 @@
 title: "Web Search Backends for Hermes Agent: Firecrawl, SearXNG, Tavily & More"
 description: "Configure Hermes Agent web search and extract: Firecrawl (default), SearXNG, Tavily, Brave, DDGS and more, with the auto-detection order and keyless fallback."
 pubDate: "2026-05-15"
-updatedDate: "2026-10-28"
-lastVerified: "2026-10-28"
+updatedDate: "2026-12-02"
+lastVerified: "2026-12-02"
 heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/web-search-backends-1793203436.webp"
 tags: ["web-search", "providers", "configuration", "toolsets"]
 keywords: [hermes web search, search provider, Firecrawl, Tavily, SearXNG, Brave Search, web toolset, hermes search backend, web search configuration]
 ---
 
-> **TLDR:** Hermes Agent ships two model-callable web tools, `web_search` and `web_extract`, configured through one backend selection in `hermes tools` or `config.yaml`. Firecrawl is the labeled default backend. With no credentials and nothing selected, a keyless ring (Exa, Parallel, Firecrawl, Keenable) serves requests, so web tools work out of the box. See the [official docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search) for the authoritative reference.
+> **TLDR:** Hermes Agent has two model-callable web tools, `web_search` and `web_extract`, configured through one backend selection in `hermes tools` or `config.yaml`. Firecrawl is the default; with no credentials and nothing selected, a keyless ring (Exa, Parallel, Firecrawl, Keenable) serves requests. **Verified against the official docs on 2026-12-02**; this refresh corrects the cache-TTL claim and removes an unverifiable skill tip from the October edition. See the [official docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search).
 
-## Introduction: one config surface, two tools
+> **What changed since October 2026**
+> - **Selection is three levels deep.** Per-capability keys (`web.search_backend`, `web.extract_backend`) sit above the shared `web.backend`, and `nous` works at either level.
+> - **Keyless rescue is scoped.** A failed call on a keyed backend, including the Nous gateway, retries once on the keyless ring — and `web.keyless_rescue` is off whenever `web.keyless_fallback` is off.
+> - **`web.provider_tier` is documented** for Exa, Parallel, and Keenable, each with Free and Paid rows in `hermes tools`.
+> - **Caching changed.** Identical concurrent searches coalesce, and requested limits are bucketed to 10/20/50/100.
+> - **Stored extract text is capped at 2 MB** for pages over 2,000,000 characters.
+> - **xAI gained `excluded_domains`,** mutually exclusive with `allowed_domains`.
+> - **OpenAI Native is restricted to the Codex Responses transport** and swaps the `web_search` function rather than adding to it.
+> - **An unverifiable skill-install tip was removed.**
 
-Hermes Agent includes two model-callable web tools backed by multiple providers: `web_search` (ranked results) and `web_extract` (readable content from URLs). Both are configured through a single backend selection, made with `hermes tools` or directly in `config.yaml` ([docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search)). Search-only backends such as SearXNG, Brave, and DDGS need a separate extract-capable provider for `web_extract`. A fresh install with no credentials still gets working web tools through the keyless ring described below.
+## Two Tools, One Selection
 
-## How This Guide Was Built
+Hermes Agent ships two model-callable web tools. `web_search` "search[es] the web and return[s] ranked results"; `web_extract` "fetch[es] and extract[s] readable content from one or more URLs." Both are configured through one backend selection, made with `hermes tools` or written in `config.yaml`. The [web search feature page](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search) is the authoritative reference for behavior.
 
-This guide is based on the official docs page [Hermes Web Search](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search). It was **not run hands-on**: no commands were executed and no outputs were observed on a live install. Treat the documentation as the authoritative source, and consult it for any detail beyond this summary.
+### Selection Priority
 
-## The Backends at a Glance
+| Priority | Key | Meaning |
+| --- | --- | --- |
+| 1 | `web.search_backend` / `web.extract_backend` | Explicit per-capability choice. `nous` means the managed Tool Gateway for that capability only. |
+| 2 | `web.backend` | Shared fallback. `nous` means the managed Tool Gateway. |
+| 3 | Environment variables | Auto-detect. No shared selection is written. |
 
-The table below reproduces the backend list from the [official docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search):
+An empty per-capability key falls through to `web.backend`, and a per-capability key affects only its own capability: setting `web.extract_backend` alone leaves `web_search` on its auto-detected backend. The stored `web.backend` always wins — auto-detect runs only if no backend was ever selected, and adding a key to `.env` afterwards does not reroute traffic.
+
+The documented split pattern is SearXNG for search with Firecrawl for extraction:
+
+```yaml
+web:
+  search_backend: "searxng"
+  extract_backend: "firecrawl"
+```
+
+## Backends at a Glance
+
+The [feature page's backend table](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search) lists eleven providers, quoted here:
 
 | Provider | Env Var | Search | Extract | Free tier |
 | --- | --- | --- | --- | --- |
-| **Firecrawl** (default) | `FIRECRAWL_API_KEY` (optional, keyless when selected) | ✔ | ✔ | 500 credits/mo |
-| **SearXNG** | `SEARXNG_URL` | ✔ | — | Free (self-hosted) |
-| **Brave Search** (free tier) | `BRAVE_SEARCH_API_KEY` | ✔ | — | 2 000 queries/mo |
-| **DDGS** (DuckDuckGo) | none | ✔ | — | Free |
-| **Exa** | `EXA_API_KEY` (optional) | ✔ | ✔ | Keyless ring member; 1 000 searches/mo with key |
-| **Parallel** | `PARALLEL_API_KEY` (optional) | ✔ | ✔ | Keyless ring member; paid with key |
-| **Tavily** | `TAVILY_API_KEY` (optional) | ✔ | ✔ | Opt-in keyless when selected |
-| **Perplexity** | `PERPLEXITY_API_KEY` | ✔ | ✔ (query-relevant snippets) | Paid |
-| **Keenable** | `KEENABLE_API_KEY` (optional) | ✔ | ✔ | Keyless ring member; paid with key |
+| **Firecrawl** (default) | `FIRECRAWL_API_KEY` (optional — keyless when selected) | ✔ | ✔ | 500 credits/mo · keyless cloud when selected |
+| **SearXNG** | `SEARXNG_URL` | ✔ | — | ✔ Free (self-hosted) |
+| **Brave Search (free tier)** | `BRAVE_SEARCH_API_KEY` | ✔ | — | 2 000 queries/mo |
+| **DDGS (DuckDuckGo)** | — (no key) | ✔ | — | ✔ Free |
+| **Exa** | `EXA_API_KEY` (optional) | ✔ | ✔ | ✔ Keyless ring member · 1 000 searches/mo with key |
+| **Parallel** | `PARALLEL_API_KEY` (optional) | ✔ | ✔ | ✔ Keyless ring member · paid with key |
+| **Tavily** | `TAVILY_API_KEY` (optional) | ✔ | ✔ | ✔ Opt-in keyless when selected |
+| **Perplexity** | `PERPLEXITY_API_KEY` | ✔ | ✔ (query-relevant snippets) | Paid (per-request Search API pricing) |
+| **Keenable** | `KEENABLE_API_KEY` (optional) | ✔ | ✔ | ✔ Keyless ring member · paid with key |
 | **xAI (Grok)** | `XAI_API_KEY` or `hermes auth add xai-oauth` | ✔ | — | Paid (SuperGrok or per-token) |
 | **OpenAI Native (Codex)** | `hermes auth add openai-codex` | ✔ | — | Requires a ChatGPT/Codex subscription |
 
-Firecrawl is the labeled default backend. Only when no credentials are set and nothing is selected do requests rotate across the keyless free tiers described below. Brave Search, DDGS, xAI, and OpenAI Native are **search-only**, so pair them with an extract-capable provider when you also need `web_extract`. DDGS uses the [`ddgs` Python package](https://pypi.org/project/ddgs/) under the hood.
+Brave Search, DDGS, xAI, and OpenAI Native are search-only. Pair any of them with Firecrawl, Tavily, Perplexity, Keenable, Exa, or Parallel when you also need `web_extract`. Selecting Tavily, Firecrawl, or Keenable in `hermes tools` also works without a key.
 
-## Quick Setup
+## How Auto-Detection Works
 
-Run `hermes tools`, open **Web Search & Extract**, and pick a provider. The wizard asks for any required URL or API key and writes it to your config. Confirm the result with `hermes setup`, which prints the detected backend, for example `Web Search & Extract (searxng)`.
+Auto-detection applies only when no shared backend has ever been selected. The feature page's chain is ordered, and it is the only ordered chain in the docs:
 
-Nous subscribers get managed web search through the [Tool Gateway](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway) with no API key. New installs can run `hermes setup --portal` to log in and enable all gateway tools at once; existing installs can enable only web through `hermes tools`.
-
-## Configuration: one backend or a search/extract split
-
-Each capability accepts the same value set: `firecrawl | searxng | brave-free | ddgs | tavily | perplexity | keenable | exa | parallel | xai | nous`, where `nous` selects the managed Tool Gateway.
-
-```yaml
-# ~/.hermes/config.yaml
-web:
-  backend: "searxng"
-```
-
-To split the two capabilities, set them separately. This example uses SearXNG (free) for search and Firecrawl for extraction:
-
-```yaml
-# ~/.hermes/config.yaml
-web:
-  search_backend: "searxng"     # used by web_search
-  extract_backend: "firecrawl"  # used by web_extract
-```
-
-Priority per capability is: (1) `web.search_backend` or `web.extract_backend`, (2) the shared `web.backend`, (3) auto-detection from environment variables. Once a shared selection exists, adding a key to `.env` does not reroute web traffic. A per-capability key affects only its own capability.
-
-## Auto-Detection Order
-
-If no shared backend has ever been selected, Hermes picks the first available backend based on which credentials are set:
-
-| Credential present | Auto-selected backend |
+| Signal present | Resulting backend |
 | --- | --- |
 | `TAVILY_API_KEY` | tavily |
 | `PERPLEXITY_API_KEY` | perplexity |
@@ -81,113 +78,211 @@ If no shared backend has ever been selected, Hermes picks the first available ba
 | `SEARXNG_URL` | searxng |
 | `BRAVE_SEARCH_API_KEY` | brave-free |
 | `ddgs` package importable | ddgs |
-| Nous identity present (any account, including guests) | managed web search (`web_search` only) |
-| Nothing set | keyless ring: exa / parallel / firecrawl / keenable (round-robin) |
+| Nous identity present (any account, including guests) | managed web search (`web_search` only); extract and the ring are unchanged |
+| *(nothing set at all)* | keyless ring: exa / parallel / firecrawl / keenable (round-robin) |
 
-xAI is not in the auto-detection chain. You must opt in with `web.backend: "xai"`.
+The [configuration page](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#web-search-backends) gives a prose auto-detect list (SearXNG, Exa, Tavily, Perplexity, Parallel, Keenable) that is unordered; this guide does not treat it as a priority order, and it does not use that page's provider count, which contradicts its own table.
 
-## The Keyless Free-Tier Ring
+**xAI is not in the chain.** A key or a Grok OAuth login does not route web traffic through xAI; opt in with `web.backend: "xai"`. OpenAI Native is absent from the chain too.
 
-A fresh install with no web credentials works out of the box. Requests rotate round-robin across Exa, Parallel, Firecrawl, and Keenable. When a vendor rate-limits a request, the request retries on the next vendor in the ring. A search that a vendor refuses with a 401, 402, 403, or 5xx response retries the same way. The ring is strictly a last resort: any configured backend or present API key takes precedence. Requests carry no user identifiers, only a random per-process session ID that rotates on restart. To turn the tier off, set `web.keyless_fallback: false`.
+## The Keyless Free Tier: Ring, Rescue, and Pinning
 
-In `hermes tools`, Exa, Parallel, and Keenable each appear as a **Free (keyless)** row and a **Paid (API key)** row. Choosing Free pins that vendor's anonymous endpoint, and choosing Paid pins the keyed path. The choice is stored as `web.provider_tier.<name>: free|paid`. If you leave it unset, a present key means paid and no key means the keyless ring. Free tiers are rate-limited under burst load, but sustained normal use works. Pinning one vendor stops the rotation, and the ring then serves only as failover on throttles.
+### The Ring
 
-A one-shot keyless rescue also applies to keyed backends. If your chosen backend fails a single call, that call retries on the keyless ring, and the result notes `rescued_from` and `backend_error`. The failover is never sticky, so the next call tries your chosen backend again. Disable it with `web.keyless_rescue: false`, which is also off whenever `keyless_fallback` is off.
+A fresh install with no web credentials gets working `web_search` and `web_extract`. Requests rotate round-robin across the public free tiers of **Exa, Parallel, Firecrawl, and Keenable**. The tier is strictly last-resort: any configured backend or present key wins, and requests carry no user identifiers — only a random per-process session ID that rotates on restart. A **rate-limited** request retries the next vendor, multi-hop, until one serves or all fail; a search a vendor **refuses** (401, 402, or 403 access gate, or 5xx) retries the same way.
 
-## Provider Walkthroughs
+### Rescue
 
-### Firecrawl (default)
+When a chosen or keyed backend fails a call — bad key, outage, unreachable gateway, upstream 5xx, including `web.backend: nous` — that single call retries on the keyless ring, and the result names the serving vendor and reason via `rescued_from` and `backend_error`. The failover is never sticky: the next call tries your chosen backend again, and rescue-served responses are never cached.
 
-Firecrawl offers full-featured search and extraction and is the recommended choice for most users. Get a key at [firecrawl.dev](https://firecrawl.dev/); the free tier includes 500 credits per month. To self-host, set `FIRECRAWL_API_URL` (for example `http://localhost:3002`). When that variable is set, the API key is optional, and you can disable server auth with `USE_DB_AUTHENTICATION=false`.
+### Toggles
 
-### SearXNG (free, self-hosted)
+| Key | Default | Effect |
+| --- | --- | --- |
+| `web.keyless_fallback` | `true` | `false` disables the ring; with it off and no credentials, web tools are unavailable until a provider is configured. |
+| `web.keyless_rescue` | `true` | `false` disables one-shot rescue; it is also off whenever `keyless_fallback` is off. |
 
-SearXNG is a privacy-respecting metasearch engine that aggregates 70+ engines. It needs no API key and is search-only. Self-host it with Docker Compose on port 8888 (container port 8080) using the `searxng/searxng:latest` image. JSON output is disabled by default, so copy `settings.yml` out of the container, add `search: formats: [html, json]`, copy it back, and restart. Then verify:
+A Nous identity is unaffected by `keyless_fallback: false`: managed `web_search` still applies, though `web_extract` needs a configured provider.
 
-```bash
-curl -s "http://localhost:8888/search?q=test&format=json" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'{len(d[\"results\"])} results')"
+## Pinning a Tier with `web.provider_tier`
+
+Each provider's tier is stored as `web.provider_tier.<name>`, set to `free` (always the anonymous endpoint) or `paid` (always the keyed SDK path). Leave it unset for automatic selection: a present key means paid, otherwise the keyless ring. In `hermes tools`, Exa, Parallel, and Keenable each appear as a **Free (keyless)** row and a **Paid (API key)** row; only these three have that two-row presentation. Pinning one vendor stops the rotation, leaving the ring as failover only on throttles.
+
+## Backend-by-Backend Setup
+
+Run `hermes tools`, choose **Web Search & Extract**, and pick a provider. The wizard prompts for any required URL or key and writes it to your config.
+
+### Firecrawl
+
+Firecrawl is the default. `FIRECRAWL_API_KEY` is optional and keyless when selected; the free tier is 500 credits per month, and [Firecrawl](https://firecrawl.dev) publishes its own key and pricing details. To self-host, set `FIRECRAWL_API_URL=http://localhost:3002`; the key then becomes optional, and `USE_DB_AUTHENTICATION=false` on the server disables auth.
+
+### SearXNG
+
+SearXNG is a privacy-respecting, open-source metasearch engine aggregating results from 70+ search engines. It needs no API key and is search-only, so pair it with an extract provider.
+
+The feature page's Docker Compose example maps `"8888:8080"`, uses `searxng/searxng:latest`, sets `SEARXNG_BASE_URL=http://localhost:8888/`, mounts `./searxng:/etc/searxng:rw`, and restarts `unless-stopped`. JSON output ships disabled, so enable it in `settings.yml`:
+
+```yaml
+use_default_settings: true
+server:
+  secret_key: "abcdef12345678"   # replace with your own value
+search:
+  formats:
+    - html
+    - json
+image_proxy: true
 ```
 
-A 403 response means JSON is still disabled. Set `SEARXNG_URL=http://localhost:8888` in `~/.hermes/.env`, then set `web.search_backend: "searxng"`. Public instances are listed at [searx.space](https://searx.space/); filter for JSON-enabled ones. Their rate limits and uptime vary, so self-host for production use. Pair SearXNG with an extract backend, as shown in the configuration section.
+Verify the JSON endpoint:
+
+```bash
+curl -s "http://localhost:8888/search?q=test&format=json" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['results']), 'results')"
+```
+
+Expect output like `10 results`; a `403 Forbidden` means JSON is still disabled. Then set `SEARXNG_URL=http://localhost:8888` and `web.search_backend: "searxng"`.
+
+**Port discrepancy.** The configuration page's example uses `http://localhost:8080`, while the feature page uses `http://localhost:8888`. This guide follows the feature page; use whichever port your instance exposes. Public instances are listed at [searx.space](https://searx.space) — filter for JSON-enabled ones, and expect rate limits, variable uptime, and JSON being disabled at any time.
 
 ### Tavily
 
-Tavily is an AI-optimised search and extract API. Select it in `hermes tools` or set `web.backend: tavily` to use it keyless, which is rate-limited. For higher limits, set `TAVILY_API_KEY` from [app.tavily.com](https://app.tavily.com/home). The [Tavily keyless docs](https://docs.tavily.com/documentation/keyless) cover the keyless option.
+Tavily works keyless when selected, with no account, subject to rate limits; select it in `hermes tools` or set `web.backend: tavily`. For higher limits, add a key from [app.tavily.com](https://app.tavily.com/home); the [Tavily keyless guide](https://docs.tavily.com/documentation/keyless) covers the keyless path.
 
 ### Perplexity
 
-Perplexity's Search API returns ranked, date-stamped results. For `web_extract`, it returns query-relevant snippets with elisions marked `…` rather than full pages. Get a key at [perplexity.ai/account/api](https://www.perplexity.ai/account/api) and read the [quickstart](https://docs.perplexity.ai/docs/search/quickstart). For full-page extraction, set Firecrawl, Exa, or Parallel as `web.extract_backend`.
+Set `PERPLEXITY_API_KEY`. Search returns ranked, date-stamped results from Perplexity's own index. `web_extract` returns query-relevant snippets with elisions marked `…`, not a verbatim page dump. Set `PERPLEXITY_BASE_URL` to route through a proxy; keys are managed at [perplexity.ai/account/api](https://perplexity.ai/account/api), with setup in the [quickstart](https://docs.perplexity.ai/docs/search/quickstart). Pricing is per-request under the Search API; the docs give no figures, so check the vendor page.
 
-### Exa and Parallel
+### Exa
 
-Exa offers neural search with semantic understanding. Get a key at [exa.ai](https://exa.ai/); the free tier includes 1 000 searches per month with a key. Parallel offers AI-native search and extraction. Get access at [parallel.ai](https://parallel.ai/).
+`EXA_API_KEY` is optional, and the free tier includes 1,000 searches per month. Exa offers neural search with semantic understanding and supports `category` filters — `company`, `research paper`, `news`, `people`, `personal site`, `pdf` — plus domain and date filters. See [exa.ai](https://exa.ai).
 
-### Brave Search (free tier)
+### Parallel
 
-`BRAVE_SEARCH_API_KEY` enables Brave Search with a 2 000 queries-per-month free tier. It is search-only; select it with `web.backend: "brave-free"`, and pair it with an extract backend if you need `web_extract`.
+`PARALLEL_API_KEY` is optional. Parallel provides AI-native search and extraction; set `PARALLEL_SEARCH_MODE` to `fast`, `one-shot`, or `agentic` (default `agentic`). Access is at [parallel.ai](https://parallel.ai).
 
-### DDGS
+### Brave, DDGS, and Keenable
 
-DDGS needs no key and uses the [`ddgs` package](https://pypi.org/project/ddgs/). Hermes can lazy-install it on first use. If you prefer to install it yourself from a [PM-prepared source checkout](https://hermes-agent.nousresearch.com/docs/reference/package-management#developer-workflow), run the package-management sync for `ddgs`, then reactivate the checkout and restart Hermes.
+- **Brave Search (free tier):** `BRAVE_SEARCH_API_KEY`, search-only, 2,000 queries per month.
+- **DDGS (DuckDuckGo):** no key, search-only, using the [`ddgs` package](https://pypi.org/project/ddgs/). If it is missing, run `python -c "import pm; pm.sync_venv(['ddgs'], explicit=True)"` or let Hermes lazy-install it on first use.
+- **Keenable:** `KEENABLE_API_KEY` is optional; a keyless ring member, paid with a key.
 
-### Keenable
+## xAI (Grok) Web Search
 
-Keenable is a keyless ring member. Set `KEENABLE_API_KEY` for the paid tier. The official docs do not include separate setup steps for it.
-
-## xAI (Grok) and OpenAI Native: search-only, with a trust caveat
-
-xAI routes `web_search` through Grok's server-side search tool on the Responses API. Authenticate with `XAI_API_KEY` or `hermes auth add xai-oauth`, then set `web.backend: "xai"`. Optional knobs sit under `web: xai:`:
+Provide `XAI_API_KEY` in `~/.hermes/.env`, or run `hermes auth add xai-oauth` for SuperGrok subscribers, then select it:
 
 ```yaml
-# ~/.hermes/config.yaml
 web:
   backend: "xai"
   xai:
-    model: grok-build-0.1        # default
-    allowed_domains: [arxiv.org] # optional, max 5; mutually exclusive with excluded_domains
+    model: grok-build-0.1        # reasoning model required by web_search (default)
+    allowed_domains:             # optional, max 5 — mutually exclusive with excluded_domains
+    excluded_domains:            # optional, max 5
     timeout: 90                  # seconds (default)
 ```
 
-On a 401 with OAuth credentials, the provider performs one forced token refresh and retries. Environment-variable credentials (`XAI_API_KEY`) skip that retry. The trust caveat matters: unlike index-backed providers such as Brave, Tavily, and Exa, xAI is an LLM that chooses the URLs and writes the titles and descriptions. A crafted query could in principle steer it toward attacker-chosen URLs, so validate returned URLs before fetching, especially when the query came from untrusted input.
+No default domain lists are documented, and the two domain keys cannot be used together. On a 401, OAuth credentials trigger one forced token refresh and retry; environment-variable credentials skip that retry.
 
-OpenAI Native declares the provider-executed `web_search` tool on the Codex Responses endpoint. Set `web.search_backend: "openai-native"` and authenticate with `hermes auth add openai-codex`; it has no API key of its own. The built-in works only on that endpoint, and it covers search only, so pair it with an extract backend through `web.extract_backend`. Selecting it replaces the client-side `web_search` function rather than adding to it. The same trust caveat applies, because the model drives the search and folds the results into its own answer.
+The backend routes `web_search` through Grok's server-side search tool on the Responses API. Results are LLM-generated, not index-backed, so titles, descriptions, and URL choice are model output — a crafted query could steer it toward attacker-chosen URLs. Validate returned URLs before fetching. Docs: [docs.x.ai](https://docs.x.ai/developers/tools/web-search).
 
-## How web_extract handles long pages
+## OpenAI Native (Codex) Web Search
 
-Backends return raw page markdown, which can be very large. `web_extract` applies a deterministic character budget and does no LLM summarization. The default budget is 15,000 characters. Over-budget pages are cut to a head-and-tail window (about 75% head, 25% tail) on markdown line boundaries, with a `[TRUNCATED]` footer that names the stored file and the exact `read_file` call to page through the middle. Configure the budget with `web.extract_char_limit` (default 15000, clamped 2000 to 500000), or pass `char_limit` on a single call. The per-provider timeout is `web.extract_timeout` (default 120 seconds; `0` disables it). For JavaScript-heavy pages, use `browser_exec` with `new_tab(url)` and `wait_for_load()`, then read the live DOM with `page_info()` or `js()`.
+```yaml
+web:
+  search_backend: "openai-native"
+```
 
-## Result Caching
+This declares OpenAI's provider-executed `web_search` tool on the Codex Responses endpoint for ChatGPT or Codex subscriptions. It has no API key of its own, requires an `openai-codex` OAuth login (`hermes auth add openai-codex`), and is unavailable without one.
 
-Repeated web calls within a short window are served from cache. The `web_search` memo is per process and matches the same query and provider. `web_extract` stores full text under `~/.hermes/cache/web/`, shared across the CLI, gateway, cron, and subagents. Concurrent identical searches are coalesced into one backend request. Only successful responses are cached. Keyless-rescue responses are never cached, and URLs on your `security.website_blocklist` are never served from cache.
+Three rules apply. **Transport:** only the Codex Responses endpoint exposes the built-in; a custom OpenAI-compatible `base_url` or a non-OpenAI model leaves the client-side function untouched. **Replacement, not addition:** selecting it swaps the client-side `web_search` function 1:1, and a session without that tool never gets server-side search injected. **Search only:** pair it with an extract-capable backend through `web.extract_backend`.
 
-Local and private URLs bypass the extract cache entirely. That covers localhost, `127.0.0.1`, `*.local`, single-label LAN hosts, and private or link-local IP ranges. For public staging or tunnel hosts, list them in `web.cache_exempt_hosts`. Caching is controlled by `web.cache_enabled` (default true) and `web.cache_ttl_minutes` (default 20, clamped 1 to 1440). For live data such as scores or prices, lower the TTL or disable the cache.
+`openai-native` appears only under `web.search_backend`; neither `web.backend` enum comment lists it.
 
-## Verify Your Setup
+### The Two `web.backend` Enum Comments Disagree
 
-Run `hermes setup`. It reports the detected backend, for example `✅ Web Search & Extract (searxng)`. From a source checkout, activate the environment with `source ./activate` and run `python -m tools.web_tools`. That prints the active backend and its status.
+The feature page's comment reads `firecrawl | searxng | brave-free | ddgs | tavily | perplexity | keenable | exa | parallel | xai`; the configuration page's reads `firecrawl | searxng | parallel | tavily | perplexity | keenable | exa`. The first includes Brave, DDGS, and xAI; the second omits them. This guide follows the feature page's eleven-row table.
 
-## Troubleshooting
+## Mixing Backends with the Nous Tool Gateway
 
-When using SearXNG, if `web_search` returns `{"success": false}`, first check that the JSON endpoint responds. An HTTP 403 means JSON is disabled: add `json` to `formats` in `settings.yml` and restart. A connection error usually means the container is not running, so check with `docker ps | grep searxng`. If `web_extract` reports a "search-only backend", set `web.extract_backend` to an extract-capable provider such as firecrawl, tavily, perplexity, keenable, exa, or parallel. If SearXNG returns zero results or a public instance rate-limits you, try a different query or a different [searx.space](https://searx.space/) instance, or self-host. A `[TRUNCATED]` footer is expected; raise `web.extract_char_limit` or pass a larger `char_limit`.
+The [Tool Gateway](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway) is a paid-subscription feature: subscribers get web search and extract as managed services with no API key. New installs can run `hermes setup --portal`; existing installs can switch only the web tool through `hermes tools`. Some accounts also get a small free tool pool. Subscriptions are managed at [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription).
 
-## Optional Skill: `searxng-search`
+```yaml
+web:
+  search_backend: firecrawl
+  extract_backend: nous   # managed Firecrawl via the Tool Gateway
+```
 
-Install it with `hermes skills install official/research/searxng-search`. The skill teaches the agent to call the SearXNG JSON API directly through curl or Python, filter by category (`general`, `news`, `science`), handle pagination and errors, and fall back gracefully when SearXNG is unreachable.
+Choosing Nous Subscription for the whole tool clears both per-capability keys; see the [gateway mixing guidance](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway#mixing-your-own-key-and-the-gateway-web-only). The legacy per-tool `use_gateway: true` flag is deprecated, never written, and read as the `nous` selection — do not set it in new configs. Declines from the setup checklist are stored in `tool_gateway_declined_tools`. Self-hosting variables are `TOOL_GATEWAY_DOMAIN`, `TOOL_GATEWAY_SCHEME`, `TOOL_GATEWAY_USER_TOKEN`, `FIRECRAWL_GATEWAY_URL`, `TOOL_GATEWAY_URL`, and `CONNECTOR_GATEWAY_URL`.
+
+## How `web_extract` Handles Long Pages
+
+Backends return raw page markdown; `web_extract` then applies a deterministic character budget with no LLM summarization.
+
+| Page length | What you get |
+| --- | --- |
+| At or under the budget (default 15 000) | Returned whole |
+| Over the budget | Head and tail window (~75% head, ~25% tail, cut on markdown line boundaries) plus a `[TRUNCATED]` footer naming the stored file and the exact `read_file` call for the omitted middle |
+| Over 2 000 000 | Stored text is capped at 2 MB |
+
+Set the budget with `web.extract_char_limit` (default 15,000, clamped 2,000–500,000) or raise it per call with the tool's `char_limit` argument. `web.extract_timeout` defaults to 120 seconds, and `0` disables it. For the live DOM instead of extracted markdown, use `browser_exec`: `new_tab(url)` plus `wait_for_load()`, then `page_info()` or a `js()` extraction.
+
+## Caching, Coalescing, and Exclusions
+
+**`web_search`** uses an in-memory memo per process: identical queries match case-insensitively and ignore extra whitespace, for the same provider. Concurrent identical searches coalesce into one backend request, so the first caller pays and the rest share the result. Requested limits are bucketed to 10, 20, 50, or 100, so `limit=5` and `limit=8` share one entry while each caller still receives its requested count.
+
+**`web_extract`** stores full text under `~/.hermes/cache/web/`, shared across CLI, gateway, cron, and subagent processes, keyed by URL, format, and provider. Cached extracts re-run truncation, so a different `char_limit` works from the same scrape. Only successful responses are cached, under the URL the provider reports; failures always retry, rescue-served responses are never cached, and URLs matching `security.website_blocklist` are never served from cache.
+
+Local development URLs are never cached: `localhost`, `127.0.0.1`, `*.local`, single-label LAN hostnames, and private or link-local ranges (`192.168.*`, `10.*`, `172.16-31.*`) — reachable at all only when `security.allow_private_urls` is enabled. Add hosts to `web.cache_exempt_hosts` to fetch them live; entries match exactly, as a `*.` wildcard, or as a domain suffix (`mysite.dev` covers `preview.mysite.dev`).
+
+```yaml
+web:
+  cache_enabled: true          # default; set false to disable both caches
+  cache_ttl_minutes: 20        # freshness window, clamped 1–1440 (20 is the documented example value)
+  cache_exempt_hosts:
+    - mysite.vercel.app
+    - "*.ngrok-free.app"
+```
+
+The sources state that `cache_enabled` defaults to true. They show `cache_ttl_minutes: 20` only as an example value and do not state a default TTL.
+
+## Setup and Verification
+
+Run `hermes setup`. The output includes a line such as `✅ Web Search & Extract (searxng)`, confirming the selected backend. From a source checkout, follow the [PM developer workflow](https://hermes-agent.nousresearch.com/docs/reference/package-management#developer-workflow), then run `source ./activate` and `python -m tools.web_tools`; expect output like `✅ Web backend: searxng   Using SearXNG (search only): http://localhost:8888`.
 
 ## FAQ
 
-**Q: Can I use different providers for search and extract?**
-A: Yes. Set `web.search_backend` and `web.extract_backend` independently, for example SearXNG for search and Firecrawl for extraction.
+### Do I need any API key to get web search working?
 
-**Q: Does Hermes need any credential for web tools to work?**
-A: No. With no credentials and nothing selected, the keyless ring described above provides working `web_search` and `web_extract`.
+No. A fresh install with no credentials gets working tools through the keyless ring across Exa, Parallel, Firecrawl, and Keenable. The ring is strictly last-resort; any configured backend or present key wins.
 
-**Q: How do I disable the keyless fallback?**
-A: Set `web.keyless_fallback: false`. To disable only the one-shot rescue for keyed backends, set `web.keyless_rescue: false`.
+### I added a new API key to `.env`, but Hermes still uses the old backend. Why?
 
-**Q: Is xAI used automatically if I have XAI_API_KEY?**
-A: No. xAI is not in the auto-detection chain, so you must opt in with `web.backend: "xai"`.
+Once a selection exists, adding a key does not reroute it — the stored `web.backend` wins. Change it with `hermes tools` or in `config.yaml`.
 
-**Q: Where is the authoritative reference?**
-A: The [official docs page](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search) is the primary source for this guide.
+### Can I use different providers for search and extract?
 
+Yes. Set `web.search_backend` and `web.extract_backend` independently; an empty per-capability key falls through to `web.backend`. SearXNG for search with Firecrawl for extract is the documented pattern.
+
+### Is xAI (Grok) used automatically if I have `XAI_API_KEY` or a Grok login?
+
+No. xAI is not in the auto-detection chain; opt in with `web.backend: "xai"`.
+
+### What happens if my paid backend or the Nous gateway fails mid-call?
+
+That single call retries on the keyless ring, and the result shows the serving vendor through `rescued_from` and `backend_error`. It is not sticky, so the next call tries your backend again. Disable it with `web.keyless_rescue: false`; it is also off whenever `keyless_fallback` is off.
+
+### Why is my `web_extract` output cut off, and how do I read the full page?
+
+Pages over the budget (default 15,000 characters) get a head-and-tail window plus a `[TRUNCATED]` footer naming the stored file and the exact `read_file` call for the middle. Raise the budget per call with `char_limit`; stored text is capped at 2 MB.
+
+### How do I stop the keyless ring from rotating between vendors?
+
+Pin one vendor in `hermes tools`; the ring then serves only as failover on throttles. For Exa, Parallel, or Keenable you can also pin `web.provider_tier.<name>` to `free` or `paid`.
+
+## The Bottom Line
+
+Web search works with zero configuration, but the more useful change in this edition is composability. The three-level selection ladder, per-capability splits, and the `nous` gateway value let you assign search and extract separately. For most readers, pick a backend explicitly in `hermes tools` rather than relying on auto-detect, leave `keyless_fallback` and `keyless_rescue` on as a safety net, and pair a search-only backend with an extract-capable one through `web.extract_backend`.
+
+The official docs also disagree with themselves in a few places — the auto-detect wording, the SearXNG port, and the `web.backend` enum lists. This guide flags each conflict rather than resolving it silently.
+
+## How This Guide Was Built
+
+This guide is documentation-based, not hands-on. No Hermes instance was run, no Docker Compose stack was started, and no benchmarks or screenshots were captured. Every behavior claim traces to the wording of three official pages: the [web search feature page](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-search), the [configuration page](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#web-search-backends), and the [Tool Gateway page](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway), cross-checked in a December 2026 review. Where they disagree, the conflict is stated and the feature page is followed. Config keys, environment variables, and table rows are quoted closely so you can compare them with your own setup. One claim from the previous edition, an installable skill tip, was removed because no current documentation supports it. No vendor or affiliate relationships are involved.

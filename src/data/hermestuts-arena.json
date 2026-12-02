@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 90
+    "total_matches": 92
   },
   "model_pool": [
     {
@@ -21122,6 +21122,191 @@
       "url": "https://hermes-tutorials.dev/blog/2026-12-01-hermes-agent-meeting-to-notes-pipeline/",
       "url_verified": "pending",
       "deploy": "pending"
+    },
+    {
+      "match_id": "arena-web-search-backends-refresh-20261202",
+      "slug": "web-search-backends",
+      "topic": "Core-guide refresh: Web Search Backends for Hermes Agent — three-level backend selection, per-capability nous, web.provider_tier, keyless ring/rescue coupling, cache coalescing + limit bucketing, 2 MB stored-extract cap, xAI excluded_domains, OpenAI Native transport restriction",
+      "category": "core-refresh",
+      "type": "guide-refresh",
+      "date": "2026-12-02",
+      "timestamp": "2026-12-02T08:33:03",
+      "queue_item": null,
+      "pipeline": "firecrawl --save of 4 official docs pages (web-search, configuration, tool-gateway, tools) all HTTP 200 + source-manifest exit 0 -> research lane (mimo-v2.6-pro, load-balanced commandcode->xiaomi, 41,871-char dossier) -> plan & rubric (glm-5.3 via cline-pass, 27,491 chars, MUST include 34 / MUST NOT include 23) -> 10-lane build (parallel-builders.py, canonical roster) -> 3-pass multipass judge per draft with a sourced pack -> orchestrator trim of the winner (3,374 -> 2,966 body words) -> fresh-dir 5-pass re-judge (9.12) and shipped-text 3-pass window (9.27) -> QA (qa-glm53.py; TH 402, cline-cli missing, zai 429, og empty -> commandcode Qwen/Qwen4-Max) -> 3 real edits applied -> disprove_pass (10 claims, deepseek-v4.1-flash, confirmed) -> validate_post -> astro build -> in-place write -> record -> deploy",
+      "research_lane": "dispatched (mimo-v2.6-pro, declared commandcode, served by xiaomi after load-balance)",
+      "research_source": "firecrawl-research.py --save: docs/user-guide/features/web-search (32,904 chars), docs/user-guide/configuration (360,862), docs/user-guide/features/tool-gateway (24,098), docs/user-guide/features/tools (24,837); dossier-check 4/4 sources represented",
+      "research_note": "Builder brief carried the verified facts inline; lanes have no filesystem access.",
+      "plan_model": "glm-5.3 (served by cline-pass)",
+      "brief_contract": true,
+      "brief_contract_note": "Plan ended with MUST include (34 items) and MUST NOT include (23 items); both copied into the 52,864-char builder brief with a [VERIFIED FACT CONTEXT] block quoting the docs' exact keys and defaults.",
+      "winner": "claude-haiku-5-5",
+      "winner_provider": "tokenharbor",
+      "winner_family": "claude",
+      "winner_score": 9.37,
+      "score": 9.37,
+      "pre_edit_score": 9.37,
+      "shipped_score": 9.27,
+      "final_judge_mean": 9.27,
+      "threshold": 7.5,
+      "threshold_met": true,
+      "judge": "tokenharbor/qwen3.7-flash (tb-judge-multipass.py, 3 passes per draft against sources 01 + 03)",
+      "judge_windows": [
+        {
+          "window": "field batch (9 drafts, 3 passes, sourced pack)",
+          "winner": 9.37,
+          "note": "field 8.12-9.37; gpt-6-luna spread 1.85 and glm-5.3-flash spread 1.65 flagged noisy"
+        },
+        {
+          "window": "winner trimmed text, fresh dir, 5 passes",
+          "winner": 9.12,
+          "spread": 1.75,
+          "note": "passes 8.95/7.85/9.60/9.60/9.60 — median 9.60, one low pass"
+        },
+        {
+          "window": "shipped text, fresh dir, 3 passes",
+          "winner": 9.27,
+          "note": "post-QA edits (three sentence tightenings) cost nothing measurable"
+        }
+      ],
+      "qa_model": "commandcode Qwen/Qwen4-Max (qa-glm53.py; tokenharbor 402 allowance exhausted, cline-cli binary absent, zai 429 weekly limit, opencode-go empty content)",
+      "qa_result": "FAIL as reported, then triaged: 7 listed defects, 3 real. REAL: the Keenable tier hedge contradicted the docs' own two-row presentation (removed) and two phrases claimed a per-call char_limit ceiling the docs do not state (removed). FALSE: the Exa category list, PARALLEL_SEARCH_MODE and the Tool Gateway specifics were reported unsupported because the QA pack truncated 03 and 04 to 0 chars and 02 before its web-search section — all three are verbatim in the saved sources.",
+      "verification_status": "confirmed",
+      "verification_note": "disprove_pass extract (10 claims) + verify with deepseek-v4.1-flash (different family than the claude winner) against a 53 KB verbatim pack from 01 + the configuration web section + gateway excerpts: 10 confirmed, 0 rejected.",
+      "linkcheck": {
+        "unique_external_links": 16,
+        "ok": 14,
+        "dead": 0,
+        "blocked_unverified": 2,
+        "policy": "arena-linkcheck.py: 0 DEAD; perplexity.ai/account/api 403 and portal.nousresearch.com/manage-subscription 429 are unverified, not passes"
+      },
+      "hero": "kept the existing verified hero (validate_post verified HTTP 200); no new generation run",
+      "validators": {
+        "validate_post": "PASS (hero URL verified)",
+        "validate_judge": "final_judge_mean 9.27 >= 7.5, threshold_met true",
+        "disprove_pass": "10 confirmed / 0 rejected"
+      },
+      "deviations": [
+        "Rotation: web-search-backends had the oldest lastVerified (2026-10-28) of the five core guides; the other four were refreshed weekly through 2026-11-25.",
+        "The 2,500-body-word ceiling used by other blogs is not in this repo's AGENTS.md; this blog's contract is the job prompt's 1,500-4,000 range, so the winner shipped at 2,966 body words after trimming 3,374.",
+        "QA's source pack truncated 3 of 4 files to zero (known qa-glm53.py --sources behaviour); 4 of 7 reported defects were pack artifacts verified against the full saved files before any edit.",
+        "Leaderboard updated incrementally (preserved-wins pattern) rather than by a full canonical recalc: a full recalc of this store's 92 matches shifts 13 historical rows (e.g. deepseek wins 17->8) because recalc skips gate-failed matches the stored board counts. That drift predates this run and is recorded here rather than bundled into a refresh commit.",
+        "beam-free DNF'd with an opencode-go 403 about the free-tier credit requirement; recorded honestly, not substituted."
+      ],
+      "url": "https://hermes-tutorials.dev/blog/web-search-backends/",
+      "url_verified": "pending",
+      "deploy": "pending",
+      "results": [
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "score": 9.37,
+          "avg_score": 9.37,
+          "passes": 3,
+          "rank": 1,
+          "status": "success",
+          "note": "draft 3,374 body words; trimmed to 2,966 shipped and re-judged 9.27 (3-pass) / 9.12 (5-pass)"
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "commandcode",
+          "family": "gpt",
+          "score": 8.88,
+          "avg_score": 8.88,
+          "passes": 3,
+          "rank": 2,
+          "status": "success",
+          "note": "pass spread 1.85 (noisy); trimmed variant re-judged 8.42 at 5 passes"
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "commandcode",
+          "family": "deepseek",
+          "score": 8.85,
+          "avg_score": 8.85,
+          "passes": 3,
+          "rank": 3,
+          "status": "success",
+          "note": ""
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "opencode-go",
+          "family": "glm",
+          "score": 8.52,
+          "avg_score": 8.52,
+          "passes": 3,
+          "rank": 4,
+          "status": "success",
+          "note": "pass spread 1.65 (noisy)"
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "commandcode",
+          "family": "tencent",
+          "score": 8.47,
+          "avg_score": 8.47,
+          "passes": 3,
+          "rank": 5,
+          "status": "success",
+          "note": ""
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "score": 8.45,
+          "avg_score": 8.45,
+          "passes": 3,
+          "rank": 6,
+          "status": "success",
+          "note": ""
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "score": 8.33,
+          "avg_score": 8.33,
+          "passes": 3,
+          "rank": 7,
+          "status": "success",
+          "note": ""
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opencode-go",
+          "family": "minimax",
+          "score": 8.18,
+          "avg_score": 8.18,
+          "passes": 3,
+          "rank": 8,
+          "status": "success",
+          "note": "trim variant fell to 1,841 words and lost the HERO line; not eligible"
+        },
+        {
+          "model": "stealth/glyph-cluster:free",
+          "provider": "commandcode",
+          "family": "stealth",
+          "score": 8.12,
+          "avg_score": 8.12,
+          "passes": 3,
+          "rank": 9,
+          "status": "success",
+          "note": "no HERO_IMAGE_PROMPT line — ineligible to win"
+        },
+        {
+          "model": "beam-free",
+          "provider": "opencode-go",
+          "family": "beam",
+          "score": 0.0,
+          "avg_score": 0.0,
+          "passes": 0,
+          "rank": null,
+          "status": "failed",
+          "note": "DNF in 4.3s: opencode-go HTTP 403 'reflection/beam-1.0 need at least $2 credit on the Free plan; balance $0.00'"
+        }
+      ]
     }
   ],
   "leaderboard": [
@@ -21129,10 +21314,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "commandcode",
       "family": "deepseek",
-      "matches": 67,
+      "matches": 68,
       "wins": 17,
-      "losses": 50,
-      "avgScore": 8.09,
+      "losses": 51,
+      "avgScore": 8.1,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -21140,12 +21325,23 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 57,
+      "matches": 58,
       "wins": 11,
-      "losses": 46,
-      "avgScore": 7.93,
+      "losses": 47,
+      "avgScore": 7.94,
       "bestScore": 9.75,
       "rank": 2
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "provider": "claude-cli",
+      "family": "claude",
+      "matches": 38,
+      "wins": 7,
+      "losses": 31,
+      "avgScore": 7.8,
+      "bestScore": 9.37,
+      "rank": 3
     },
     {
       "model": "poolside/laguna-s-2.1-free",
@@ -21156,27 +21352,16 @@
       "losses": 26,
       "avgScore": 7.87,
       "bestScore": 9.28,
-      "rank": 3
-    },
-    {
-      "model": "claude-haiku-5-5",
-      "provider": "claude-cli",
-      "family": "claude",
-      "matches": 37,
-      "wins": 6,
-      "losses": 31,
-      "avgScore": 7.76,
-      "bestScore": 9.15,
       "rank": 4
     },
     {
       "model": "gpt-6-luna",
       "provider": "commandcode",
       "family": "gpt",
-      "matches": 50,
+      "matches": 51,
       "wins": 6,
-      "losses": 44,
-      "avgScore": 7.74,
+      "losses": 45,
+      "avgScore": 7.76,
       "bestScore": 9.73,
       "rank": 5
     },
@@ -21195,10 +21380,10 @@
       "model": "stealth/glyph-cluster:free",
       "provider": "commandcode",
       "family": "stealth",
-      "matches": 29,
+      "matches": 30,
       "wins": 5,
-      "losses": 24,
-      "avgScore": 7.54,
+      "losses": 25,
+      "avgScore": 7.56,
       "bestScore": 8.67,
       "rank": 7
     },
@@ -21206,10 +21391,10 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 35,
+      "matches": 36,
       "wins": 4,
-      "losses": 31,
-      "avgScore": 7.57,
+      "losses": 32,
+      "avgScore": 7.59,
       "bestScore": 8.57,
       "rank": 8
     },
@@ -21217,10 +21402,10 @@
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 52,
+      "matches": 53,
       "wins": 3,
-      "losses": 49,
-      "avgScore": 7.55,
+      "losses": 50,
+      "avgScore": 7.57,
       "bestScore": 9.45,
       "rank": 9
     },
@@ -21228,10 +21413,10 @@
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 32,
+      "matches": 33,
       "wins": 3,
-      "losses": 29,
-      "avgScore": 7.51,
+      "losses": 30,
+      "avgScore": 7.53,
       "bestScore": 8.7,
       "rank": 10
     },
@@ -21250,11 +21435,11 @@
       "model": "hy4-flash",
       "provider": "commandcode",
       "family": "tencent",
-      "matches": 12,
+      "matches": 13,
       "wins": 2,
-      "losses": 10,
-      "avgScore": 7.56,
-      "bestScore": 8.42,
+      "losses": 11,
+      "avgScore": 7.63,
+      "bestScore": 8.47,
       "rank": 12
     },
     {
@@ -21456,8 +21641,8 @@
       "rank": 30
     }
   ],
-  "last_updated": "2026-12-01",
-  "total_matches": 91,
+  "last_updated": "2026-12-02",
+  "total_matches": 92,
   "retired_models": [
     {
       "model": "mimo-v2.5",
