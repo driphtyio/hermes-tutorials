@@ -21193,8 +21193,8 @@
         "beam-free DNF'd with an opencode-go 403 about the free-tier credit requirement; recorded honestly, not substituted."
       ],
       "url": "https://hermes-tutorials.dev/blog/web-search-backends/",
-      "url_verified": "pending",
-      "deploy": "pending",
+      "url_verified": "200 (https://hermes-tutorials.dev/blog/web-search-backends/, checked after deploy)",
+      "deploy": "deploy-hermes-tutorials.sh: Cloudflare Pages 1022 files uploaded, deploy 24c9b4b0.hermes-tutorials.pages.dev, health gate 200",
       "results": [
         {
           "model": "claude-haiku-5-5",
