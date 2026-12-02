@@ -1,0 +1,410 @@
+---
+import BaseHead from '../../components/BaseHead.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'SKILL.md Generator',
+  description: 'Build a valid Hermes Agent SKILL.md from a form — YAML frontmatter with name, description, version, tags and config, plus the recommended section order. Free, runs client-side.',
+  url: 'https://hermes-tutorials.dev/utilities/skill-md-generator/',
+  operatingSystem: 'Any (web browser)',
+  applicationCategory: 'DeveloperApplication',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title="SKILL.md Generator — hermes-tutorials.dev" description="Turn a form into a valid Hermes Agent SKILL.md: frontmatter, tags, config keys and the recommended section order. Free, and everything runs client-side in your browser." />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <style>
+      .tool { max-width: var(--grid-width); margin: 0 auto; color: var(--text-primary); }
+      .tool h1 { font-size: 2.2rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.3em; }
+      .tool h2 { font-size: 1.3rem; margin-top: 2em; }
+      .lede, .note { color: var(--text-secondary); line-height: 1.7; max-width: var(--content-width); }
+      .note { font-size: 0.9rem; color: var(--text-muted); }
+      .panel { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-top: 1rem; }
+      .panel label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
+      .panel .hint { display: block; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem; }
+      input[type=text], input[type=number], textarea, select {
+        width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text-primary);
+        border: 1px solid var(--border-light); border-radius: var(--radius-md);
+        padding: 0.55rem 0.75rem; font-family: var(--font-mono); font-size: 0.85rem;
+      }
+      input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+      .col { display: grid; gap: 1rem; }
+      .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+      @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+      .chips { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+      .chips label { display: inline-flex; align-items: center; gap: 0.35rem; background: var(--bg-tertiary); border: 1px solid var(--border-light); border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.8rem; color: var(--text-secondary); margin: 0; cursor: pointer; }
+      .chips input { accent-color: var(--accent); }
+      .btns { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }
+      button { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 0.5rem 1rem; cursor: pointer; font: inherit; }
+      button:hover { border-color: var(--accent); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.primary:hover { background: var(--accent-dark); }
+      textarea.out { min-height: 520px; resize: vertical; font-size: 0.8rem; line-height: 1.55; white-space: pre; overflow-x: auto; }
+      .charwrap { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+      .count { font-size: 0.75rem; font-family: var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+      .count.bad { color: #e17055; }
+      .count.good { color: #00b894; }
+      .how { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem; line-height: 1.6; max-width: var(--content-width); }
+      .how code { font-family: var(--font-mono); color: var(--text-secondary); }
+      .checks { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.4rem; font-size: 0.85rem; }
+      .checks li { display: flex; gap: 0.5rem; align-items: baseline; color: var(--text-secondary); line-height: 1.5; }
+      .checks .ico { font-family: var(--font-mono); font-weight: 700; width: 1rem; flex: none; }
+      .checks li.ok .ico { color: #00b894; }
+      .checks li.warn .ico { color: #fdcb6e; }
+      .checks li.err .ico { color: #e17055; }
+      .cfgrow { display: grid; grid-template-columns: 1fr 2fr 1fr 2fr auto; gap: 0.5rem; margin-top: 0.5rem; align-items: start; }
+      .cfgrow input { font-size: 0.78rem; padding: 0.45rem 0.55rem; }
+      .cfgrow button { padding: 0.35rem 0.6rem; font-size: 0.8rem; }
+      .cfghdr { display: grid; grid-template-columns: 1fr 2fr 1fr 2fr auto; gap: 0.5rem; font-size: 0.72rem; color: var(--text-muted); margin-top: 0.75rem; }
+      @media (max-width: 760px) { .cfgrow, .cfghdr { grid-template-columns: 1fr 1fr; } .cfghdr { display: none; } }
+      .stage { position: sticky; top: 1rem; }
+      .links a { color: var(--accent-light); }
+      .links li { margin-bottom: 0.4rem; }
+      .small { font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <Header />
+    <main>
+      <div class="tool">
+        <p class="note"><a href="/utilities/">← All utilities</a></p>
+        <h1>SKILL.md Generator</h1>
+        <p class="lede">Fill the form, get a copy-paste <code>SKILL.md</code> that follows Hermes Agent's documented skill format: YAML frontmatter, the recommended section order, and optional config keys. Free, and everything runs in your browser — nothing is uploaded.</p>
+
+        <div class="cols">
+          <div class="col">
+            <div class="panel">
+              <h2 style="margin-top:0;font-size:1.1rem">Frontmatter</h2>
+              <div class="grid">
+                <div>
+                  <label for="name">Skill name (slug)</label>
+                  <input id="name" type="text" spellcheck="false" placeholder="git-branch-cleanup" value="git-branch-cleanup" />
+                  <span class="hint">lowercase, hyphens/underscores, max 64 chars</span>
+                </div>
+                <div>
+                  <label for="version">version</label>
+                  <input id="version" type="text" spellcheck="false" value="0.1.0" />
+                </div>
+                <div>
+                  <label for="author">author</label>
+                  <input id="author" type="text" spellcheck="false" value="Hermes Tutorials" />
+                </div>
+                <div>
+                  <label for="license">license</label>
+                  <input id="license" type="text" spellcheck="false" value="MIT" />
+                </div>
+              </div>
+
+              <div style="margin-top:1rem">
+                <div class="charwrap">
+                  <label for="description">description</label>
+                  <span id="descCount" class="count">0 chars</span>
+                </div>
+                <textarea id="description" rows="3" spellcheck="false" style="min-height:auto">List merged local git branches, exclude protected names, confirm with the user, then delete them safely.</textarea>
+                <span class="hint">One sentence: what it does and when. Kept short because every skill's description is loaded into context on each session.</span>
+              </div>
+
+              <div style="margin-top:1rem">
+                <label>platforms <span class="hint" style="display:inline">(omit to target all)</span></label>
+                <div class="chips">
+                  <label><input type="checkbox" data-platform="macos" checked /> macos</label>
+                  <label><input type="checkbox" data-platform="linux" checked /> linux</label>
+                  <label><input type="checkbox" data-platform="windows" /> windows</label>
+                </div>
+              </div>
+
+              <div style="margin-top:1rem">
+                <label for="tags">metadata.hermes.tags</label>
+                <input id="tags" type="text" spellcheck="false" value="git, maintenance, cleanup" />
+                <span class="hint">comma-separated, becomes a YAML flow list</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h2 style="margin-top:0;font-size:1.1rem">Config keys <span class="hint" style="display:inline">(optional)</span></h2>
+              <p class="how" style="margin-top:0">Config values land in <code>config.yaml</code> under <code>skills.config.&lt;key&gt;</code> and are appended to the skill message at runtime.</p>
+              <div class="cfghdr">
+                <span>key</span><span>description</span><span>default</span><span>prompt</span><span></span>
+              </div>
+              <div id="cfgRows"></div>
+              <div class="btns">
+                <button id="addCfg" type="button">+ Add config key</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h2 style="margin-top:0;font-size:1.1rem">Body</h2>
+              <div class="col">
+                <div>
+                  <label for="intro">Intro line (one sentence under the H1)</label>
+                  <input id="intro" type="text" spellcheck="false" value="Safely remove local git branches that have already been merged." />
+                </div>
+                <div>
+                  <label for="when">When to Use <span class="hint" style="display:inline">(use / don't use)</span></label>
+                  <textarea id="when" rows="3" spellcheck="false" style="min-height:auto">Use this skill when the user asks to clean up or delete merged local branches.
+Do not use it for remote branches or for branches that are not yet merged.</textarea>
+                </div>
+                <div>
+                  <label for="quickref">Quick Reference <span class="hint" style="display:inline">(one command shape per line)</span></label>
+                  <textarea id="quickref" rows="3" spellcheck="false" style="min-height:auto">List merged branches: `git branch --merged main`
+Delete one branch: `git branch -d &lt;branch&gt;`
+Config key: `protected_branches` (default: main,develop)</textarea>
+                </div>
+                <div>
+                  <label for="procedure">Procedure <span class="hint" style="display:inline">(one step per line)</span></label>
+                  <textarea id="procedure" rows="6" spellcheck="false" style="min-height:auto">Confirm the working directory is a git repository.
+Run `git branch --merged main` and note the current branch; it is never a deletion candidate.
+Filter out anything matching `protected_branches`.
+Show the user the remaining list and ask for explicit confirmation.
+Delete each confirmed branch with `git branch -d`. A refusal means it is not fully merged — stop and report.</textarea>
+                </div>
+                <div>
+                  <label for="pitfalls">Pitfalls <span class="hint" style="display:inline">(one per line)</span></label>
+                  <textarea id="pitfalls" rows="3" spellcheck="false" style="min-height:auto">Never force a delete here; a refusal means work would be lost.
+In a detached HEAD state, ask the user before treating anything as merged.</textarea>
+                </div>
+                <div>
+                  <label for="verify">Verification <span class="hint" style="display:inline">(how the agent proves it worked)</span></label>
+                  <textarea id="verify" rows="3" spellcheck="false" style="min-height:auto">Run `git branch --merged main` again and confirm none of the deleted names remain, then show the user the shortened list.</textarea>
+                </div>
+              </div>
+              <div class="btns">
+                <button id="example" type="button">Load worked example</button>
+                <button id="reset" type="button">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="panel">
+              <div class="charwrap">
+                <h2 style="margin-top:0;font-size:1.1rem">SKILL.md</h2>
+                <span id="meta" class="count">—</span>
+              </div>
+              <textarea id="out" class="out" readonly spellcheck="false"></textarea>
+              <div class="btns">
+                <button id="copy" class="primary" type="button">Copy SKILL.md</button>
+              </div>
+              <p class="how"><strong>How this is computed:</strong> the page assembles your form values into YAML frontmatter in the documented key order (<code>name</code>, <code>description</code>, <code>version</code>, <code>author</code>, <code>license</code>, <code>platforms</code>, <code>metadata.hermes</code>) followed by the body in the recommended section order — intro, When to Use, Quick Reference, Procedure, Pitfalls, Verification. Quoting is added only where YAML needs it. No AI, no network call.</p>
+              <ul id="checks" class="checks"></ul>
+            </div>
+          </div>
+        </div>
+
+        <h2>Why the section order matters</h2>
+        <p class="lede">Hermes loads skills in three levels: a listing of names and descriptions (Level 0), the full <code>SKILL.md</code> when the agent asks for it (Level 1), and one <code>references/</code> file when more detail is needed (Level 2). Keeping the main file lean and pushing long material into <code>references/</code> keeps every one of those loads cheap. The fixed order is what makes a skill predictable to follow: the agent reads when to use it, then the exact commands, then the steps, then the failure modes, then how to prove the job is done.</p>
+        <p class="how"><strong>How the checks work:</strong> name must match <code>^[a-z0-9][a-z0-9_-]*$</code> (lowercase SLUG, max 64 chars) because the skill name doubles as its directory and slash command. The description length is advisory — the skill loader accepts a sentence, but short descriptions keep the Level 0 listing small, and <code>skill_manage</code> caps the field at 60 characters, so the counter turns amber past that. Every other check is a warning about missing body sections, not a hard rule.</p>
+
+        <h2>Related</h2>
+        <ul class="links">
+          <li><a href="/blog/hermes-agent-skill-development-build-test-and-distribute-your-own-skills/">Hermes Agent Skill Development</a> — the documented frontmatter keys and section order this tool implements.</li>
+          <li><a href="/blog/skills-system/">Skills: Teaching Your Agent to Learn</a> — how skills differ from memory and why progressive disclosure keeps them cheap.</li>
+          <li><a href="/blog/build-self-improving-skills/">Build Self-Improving Skills</a> — writing verification steps the agent can actually re-run.</li>
+          <li><a href="/blog/2026-11-21-hermes-agent-mcp-custom-servers-and-skills/">Custom MCP Servers and Skills</a> — pairing a skill with the tools it depends on.</li>
+          <li><a href="/utilities/">All utilities</a></li>
+        </ul>
+      </div>
+    </main>
+    <Footer />
+    <script>
+      const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+      const val = (id: string) => ($(id).value || '').trim();
+      const lines = (id: string) => val(id).split('\n').map((s) => s.trim()).filter(Boolean);
+
+      const DEFAULTS = {
+        name: 'git-branch-cleanup',
+        version: '0.1.0',
+        author: 'Hermes Tutorials',
+        license: 'MIT',
+        description: 'List merged local git branches, exclude protected names, confirm with the user, then delete them safely.',
+        tags: 'git, maintenance, cleanup',
+        intro: 'Safely remove local git branches that have already been merged.',
+        when: 'Use this skill when the user asks to clean up or delete merged local branches.\nDo not use it for remote branches or for branches that are not yet merged.',
+        quickref: 'List merged branches: `git branch --merged main`\nDelete one branch: `git branch -d <branch>`\nConfig key: `protected_branches` (default: main,develop)',
+        procedure: 'Confirm the working directory is a git repository.\nRun `git branch --merged main` and note the current branch; it is never a deletion candidate.\nFilter out anything matching `protected_branches`.\nShow the user the remaining list and ask for explicit confirmation.\nDelete each confirmed branch with `git branch -d`. A refusal means it is not fully merged — stop and report.',
+        pitfalls: 'Never force a delete here; a refusal means work would be lost.\nIn a detached HEAD state, ask the user before treating anything as merged.',
+        verify: 'Run `git branch --merged main` again and confirm none of the deleted names remain, then show the user the shortened list.',
+      };
+
+      // YAML scalar quoting: only where a bare value would be misread.
+      function yamlStr(s: string): string {
+        if (s === '') return '""';
+        const risky = /^[\s>|*&!%@`\-?:,\[\]{}#]|:\s|\s#|\s$/.test(s) || /^(true|false|null|yes|no|on|off|~)$/i.test(s) || /^-?\d+(\.\d+)?$/.test(s);
+        if (!risky) return s;
+        return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n') + '"';
+      }
+
+      function titleFromSlug(slug: string): string {
+        if (!slug) return '';
+        return slug.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+      }
+
+      function cfgRowsData() {
+        return Array.from(document.querySelectorAll('#cfgRows .cfgrow')).map((row) => {
+          const i = row.querySelectorAll('input');
+          return { key: (i[0] as HTMLInputElement).value.trim(), desc: (i[1] as HTMLInputElement).value.trim(), def: (i[2] as HTMLInputElement).value.trim(), prompt: (i[3] as HTMLInputElement).value.trim() };
+        }).filter((r) => r.key || r.desc || r.prompt);
+      }
+
+      function addCfgRow(v?: { key: string; desc: string; def: string; prompt: string }) {
+        const wrap = document.getElementById('cfgRows')!;
+        const row = document.createElement('div');
+        row.className = 'cfgrow';
+        const mk = (placeholder: string, value: string) => {
+          const el = document.createElement('input');
+          el.type = 'text';
+          el.placeholder = placeholder;
+          el.value = value;
+          el.spellcheck = false;
+          el.addEventListener('input', render);
+          return el;
+        };
+        row.appendChild(mk('protected_branches', v?.key ?? ''));
+        row.appendChild(mk('what it means', v?.desc ?? ''));
+        row.appendChild(mk('default', v?.def ?? ''));
+        row.appendChild(mk('question shown to user', v?.prompt ?? ''));
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = '×';
+        del.title = 'Remove this key';
+        del.addEventListener('click', () => { row.remove(); render(); });
+        row.appendChild(del);
+        wrap.appendChild(row);
+      }
+
+      function build() {
+        const out: string[] = ['---'];
+        const name = val('name');
+        out.push('name: ' + yamlStr(name));
+        out.push('description: ' + yamlStr(val('description')));
+        if (val('version')) out.push('version: ' + yamlStr(val('version')));
+        if (val('author')) out.push('author: ' + yamlStr(val('author')));
+        if (val('license')) out.push('license: ' + yamlStr(val('license')));
+
+        const platforms = Array.from(document.querySelectorAll<HTMLInputElement>('[data-platform]'))
+          .filter((c) => c.checked).map((c) => c.dataset.platform!);
+        if (platforms.length && platforms.length < 3) out.push('platforms: [' + platforms.join(', ') + ']');
+
+        const tags = val('tags').split(',').map((t) => t.trim()).filter(Boolean);
+        const cfgs = cfgRowsData();
+        if (tags.length || cfgs.length) {
+          out.push('metadata:');
+          out.push('  hermes:');
+          if (tags.length) out.push('    tags: [' + tags.map((t) => yamlStr(t)).join(', ') + ']');
+          if (cfgs.length) {
+            out.push('    config:');
+            cfgs.forEach((c) => {
+              out.push('      - key: ' + yamlStr(c.key));
+              if (c.desc) out.push('        description: ' + yamlStr(c.desc));
+              if (c.def) out.push('        default: ' + yamlStr(c.def));
+              if (c.prompt) out.push('        prompt: ' + yamlStr(c.prompt));
+            });
+          }
+        }
+        out.push('---', '');
+
+        out.push('# ' + titleFromSlug(name), '');
+        if (val('intro')) out.push(val('intro'), '');
+
+        const when = lines('when');
+        if (when.length) out.push('## When to Use', '', ...when, '');
+        const quick = lines('quickref');
+        if (quick.length) out.push('## Quick Reference', '', ...quick.map((l) => '- ' + l), '');
+        const proc = lines('procedure');
+        if (proc.length) out.push('## Procedure', '', ...proc.map((l, i) => (i + 1) + '. ' + l), '');
+        const pit = lines('pitfalls');
+        if (pit.length) out.push('## Pitfalls', '', ...pit.map((l) => '- ' + l), '');
+        if (val('verify')) out.push('## Verification', '', val('verify'), '');
+
+        return out.join('\n').replace(/\n{3,}/g, '\n\n');
+      }
+
+      function check(text: string) {
+        const items: { level: 'ok' | 'warn' | 'err'; msg: string }[] = [];
+        const name = val('name');
+        if (!name) items.push({ level: 'err', msg: 'name is empty — it becomes the directory and the slash command.' });
+        else if (!/^[a-z0-9][a-z0-9_-]*$/.test(name)) items.push({ level: 'err', msg: 'name should be lowercase letters, digits, hyphens or underscores.' });
+        else if (name.length > 64) items.push({ level: 'err', msg: 'name is over 64 characters.' });
+        else items.push({ level: 'ok', msg: 'name is a valid slug.' });
+
+        const d = val('description');
+        if (!d) items.push({ level: 'err', msg: 'description is empty — skills are found by their description.' });
+        else if (d.length > 60) items.push({ level: 'warn', msg: 'description is ' + d.length + ' chars; skill_manage caps it at 60. Trim it if you install via the tool.' });
+        else items.push({ level: 'ok', msg: 'description is ' + d.length + '/60 chars.' });
+
+        if (!val('intro')) items.push({ level: 'warn', msg: 'No intro line under the H1.' });
+        if (!lines('when').length) items.push({ level: 'warn', msg: 'No "When to Use" — say both when to use it and when not to.' });
+        if (!lines('procedure').length) items.push({ level: 'warn', msg: 'No Procedure steps.' });
+        if (!val('verify')) items.push({ level: 'warn', msg: 'No Verification — state how the agent proves the result.' });
+        if (!items.some((i) => i.level !== 'ok')) items.push({ level: 'ok', msg: 'Frontmatter and body sections look complete.' });
+        return items;
+      }
+
+      function render() {
+        const text = build();
+        ($('out') as unknown as HTMLTextAreaElement).value = text;
+        const d = val('description');
+        const c = $('descCount');
+        c.textContent = d.length + ' chars';
+        c.className = 'count' + (d.length > 60 ? ' bad' : d.length > 0 ? ' good' : '');
+        const bytes = new TextEncoder().encode(text).length;
+        $('meta').textContent = text.split('\n').length + ' lines · ' + (bytes / 1024).toFixed(1) + ' KB';
+
+        const ul = document.getElementById('checks')!;
+        ul.innerHTML = '';
+        check(text).forEach((it) => {
+          const li = document.createElement('li');
+          li.className = it.level;
+          const ico = document.createElement('span');
+          ico.className = 'ico';
+          ico.textContent = it.level === 'ok' ? '✓' : it.level === 'warn' ? '!' : '×';
+          const sp = document.createElement('span');
+          sp.textContent = it.msg;
+          li.append(ico, sp);
+          ul.appendChild(li);
+        });
+      }
+
+      function reset() {
+        (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).forEach((k) => { $(k).value = DEFAULTS[k]; });
+        document.querySelectorAll<HTMLInputElement>('[data-platform]').forEach((c) => { c.checked = c.dataset.platform !== 'windows'; });
+        document.getElementById('cfgRows')!.innerHTML = '';
+        addCfgRow({ key: 'protected_branches', desc: 'Comma-separated branch names never to delete', def: 'main,develop', prompt: 'Which branches should be treated as protected?' });
+        render();
+      }
+
+      document.querySelectorAll('#name,#version,#author,#license,#description,#tags,#intro,#when,#quickref,#procedure,#pitfalls,#verify')
+        .forEach((el) => el.addEventListener('input', render));
+      document.querySelectorAll('[data-platform]').forEach((el) => el.addEventListener('change', render));
+      $('addCfg').addEventListener('click', () => { addCfgRow(); render(); });
+      $('example').addEventListener('click', reset);
+      $('reset').addEventListener('click', () => {
+        reset();
+        document.getElementById('cfgRows')!.innerHTML = '';
+        render();
+      });
+      $('copy').addEventListener('click', async () => {
+        const ta = $('out') as unknown as HTMLTextAreaElement;
+        const btn = $('copy');
+        try {
+          await navigator.clipboard.writeText(ta.value);
+          btn.textContent = 'Copied ✓';
+        } catch {
+          ta.select();
+          document.execCommand('copy');
+          btn.textContent = 'Copied ✓';
+        }
+        setTimeout(() => { btn.textContent = 'Copy SKILL.md'; }, 1600);
+      });
+
+      reset();
+    </script>
+  </body>
+</html>
