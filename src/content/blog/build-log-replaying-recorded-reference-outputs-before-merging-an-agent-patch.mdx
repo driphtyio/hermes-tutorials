@@ -1,0 +1,188 @@
+---
+title: "Build Log: Replaying Recorded Reference Outputs Before Merging an Agent Patch"
+description: "A build-log guide to a record/replay regression gate for coding agents: record a known-good trajectory, replay it against a patch, and block merge on drift."
+pubDate: "2026-12-03"
+tags: [hermes-agent, build-log, testing, regression-testing, ci-cd]
+lastVerified: "2026-12-03"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/build-log-replaying-recorded-reference-outputs-before-merging-an-agent-patch-1796317383.webp"
+---
+
+Merging an agent patch is a behavioural bet. The diff you review is code, but the behaviour you ship is a trajectory: which tools fire, in what order, with what arguments, at what token cost. Unit tests assert on functions, not on the sequence of model and tool calls a coding agent actually produces. This build log documents a record/replay regression gate: capture a known-good run once, replay it against the candidate patch, and block the merge when the trajectory diverges.
+
+**How This Guide Was Built**
+
+This guide is assembled from official documentation and community reports — we did not run this build ourselves. Every command, flag, and caveat below is drawn from saved official pages for Hermes, traceplay, pytest-agentreplay, promptfoo, and the Chronicle paper. Where the documentation states a limit, this guide repeats the limit rather than smoothing it over. Treat the code blocks as a starting scaffold to adapt, not as a transcript of a verified local run.
+
+## Reference outputs are trajectories, not strings
+
+A reference output for an agent is the ordered record of model calls, tool calls, arguments, results, and token usage — not just the final answer text. A string diff tells you the last message changed; a trajectory diff tells you the agent took a different path to get there.
+
+The [Chronicle paper](https://arxiv.org/html/2609.20625v1) frames the unit as the boundary — where the agent calls the model, calls a tool, or makes a routing decision. Each execution is a crossing, stored as an immutable envelope holding input, output and drift metadata such as model version and sampling params. Crossings are addressed by boundary name plus occurrence (`agent[1]`, `agent[2]`, `agent[3]`). So the gate compares crossings, not strings. A candidate patch can leave the final text identical while changing tool order, arguments, or how many times a boundary is crossed. Those are the regressions a reference-output gate catches.
+
+## What Hermes already records (and why it is enough to start)
+
+Hermes saves every conversation to SQLite with FTS5 full-text search plus full message history, and `hermes sessions export` can emit JSONL, markdown, HTML, qmd, or trace formats — enough to start a replay gate without new instrumentation. The [Hermes documentation](https://hermes-agent.nousresearch.com/docs) covers the session store, the CLI, and the automation surfaces this gate builds on.
+
+The [Hermes session export documentation](https://hermes-agent.nousresearch.com/docs/user-guide/sessions) describes JSONL as one JSON object per line: full session metadata plus every stored message, each with `active`/`compacted` flags. It includes turns archived by compaction and messages removed by rewind/edit. Each record carries a `timings` block with `wall_clock_ms`, `largest_gap_ms`, `role_counts`, `tool_calls_emitted`, and per-message `intervals` — ids, roles, counts and durations only, never prompt text or tool arguments, so it survives `--redact`. `--format trace` is secret-redacted by default; `--no-redact` opts out after manual review; `--upload` sends the trace to a private HF traces dataset.
+
+The [batch processing guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/batch-processing) documents `batch_runner.py` output: `trajectories.jsonl` (merged), `batch_N.jsonl` per batch, `checkpoint.json` after each batch, and `statistics.json` with aggregate tool usage. The [trajectory format](https://hermes-agent.nousresearch.com/docs/developer-guide/trajectory-format) is ShareGPT-compatible JSONL: `trajectory_samples.jsonl` holds `completed=True` entries, `failed_trajectories.jsonl` holds `completed=False`; every gpt turn carries a think block, tool calls are XML-wrapped JSON, and tool results carry `tool_call_id`, `name`, `content`.
+
+[NeMo Relay](https://hermes-agent.nousresearch.com/docs/integrations/nemo-relay) records model requests/responses, retries and fallbacks, token usage and cost, tool calls (name, call ID, arguments, result, timing, status), streaming lifecycle, delegated child sessions, and skill/memory/MCP tool calls. ATOF is individual scope start/end events written incrementally as JSONL; ATIF is a completed trajectory in JSON when the top-level agent scope closes. The docs state: "ATIF is not a recording that can automatically replay every external tool or model call." Treat Relay as tracing and offline analysis, not an automatic replay gate.
+
+[Hermes hooks](https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks) provide the observer payloads a custom recorder needs: `pre_tool_call` (tool_name, args, session_id, tool_call_id, turn_id, api_request_id; can block, approve, or modify arguments), `post_tool_call` (adds result, duration_ms, status, error_type), and `post_api_request` (response, usage, assistant_message, finish_reason). Between session JSONL, batch trajectories, trace format, Relay events, and hooks, Hermes already emits the raw material a reference cassette needs.
+
+## Step 1 — Record: capture a known-good run once
+
+Capture one known-good run and pin the model version, because replay compares a candidate patch against a fixed reference and a reference recorded against an unpinned model is not trustworthy. Record through whichever path matches your agent: an interactive session export, the `batch_runner.py` dataset path, the traceplay recording proxy, or a pytest-agentreplay record run.
+
+The interactive path uses [Hermes session export](https://hermes-agent.nousresearch.com/docs/user-guide/sessions):
+
+```bash
+hermes sessions export reference-run.jsonl --format jsonl --session-id <id> --dry-run
+
+hermes sessions export reference-run.jsonl --format jsonl --session-id <id> --redact
+```
+
+Bulk filters match ENDED sessions; an unfiltered export dumps everything, active sessions included. Prefer `--session-id` for one known-good run.
+
+The batch path uses the [batch processing guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/batch-processing):
+
+```bash
+python batch_runner.py \
+  --dataset_file data/prompts.jsonl \
+  --batch_size 10 \
+  --run_name refund-known-good \
+  --model <model> \
+  --num_workers 4 \
+  --resume
+```
+
+The dataset is JSONL with one JSON object per line carrying a `prompt` field. Output includes `trajectories.jsonl`, `batch_N.jsonl`, `checkpoint.json`, `statistics.json`. `--resume` matches completed prompts by actual text content, not index, and retries failed prompts.
+
+The proxy path uses [traceplay](https://github.com/DorianChn/traceplay): a record proxy on port 8123 writes a JSONL cassette with secrets redacted. Point the agent's `BASE_URL` at the proxy.
+
+The test path uses [pytest-agentreplay](https://pypi.org/project/pytest-agentreplay/):
+
+```bash
+pytest --agentreplay=record
+pytest --agentreplay=replay
+```
+
+Cassettes are canonical JSONL with `format_version=1`, path derived from test module and function name. Adapters exist for PydanticAI, OpenAI SDK, Anthropic SDK, and custom Python tools via `@agentreplay.tool`. Pin the model version: Chronicle stores drift metadata such as model version and sampling params, and Relay records model requests and responses. A reference recorded against an unpinned model is untrustworthy.
+
+## Step 2 — Replay: run the candidate patch against the reference
+
+Replay runs the candidate patch against the recorded reference under isolation so user config, rules, memory, plugins, and MCP servers cannot change the trajectory. Use `--ignore-user-config`, `--ignore-rules`, and `--safe-mode` with an explicit `--model`.
+
+The [Hermes CLI reference](https://hermes-agent.nousresearch.com/docs/reference/cli-commands) defines the isolation set. `--ignore-user-config` ignores `~/.hermes/config.yaml` and uses built-in defaults; credentials in `.env` still load; only non-mutating commands run — chat, acp, config get/show/check, status, doctor without `--fix`, logs, sessions list/browse/export. `--ignore-rules` skips auto-injection of AGENTS.md, SOUL.md, .cursorrules, persistent memory and preloaded skills. `--safe-mode` disables user config, rules/memory injection, user and third-party plugins, shell hooks and MCP servers, and requires an explicit `--model`.
+
+[traceplay](https://github.com/DorianChn/traceplay) replay runs on port 8124, matches requests by hash, returns recorded responses; unmatched requests return 404 with a hint to re-record, and no network calls are made. [pytest-agentreplay](https://pypi.org/project/pytest-agentreplay/) replay runs offline with zero network and zero model API calls; when the decision path changes it raises `DivergenceError` and prints expected vs actual with the diverging step.
+
+[Chronicle](https://arxiv.org/html/2609.20625v1) distinguishes full replay (every boundary served from the record: zero model calls, bit-stable across 20 repetitions) from cut-point replay (a chosen subset runs live with new code, the rest served from the record). Recording adds 23 microseconds per crossing, 0.008% of an assumed 300 ms model call. On 6 recorded failures, cut-point tests fail on faulty code and pass on guarded and benign changes for all 6; in a mutation study of guarded tools, cut-point tests caught every mutant that lets the recorded unsafe action through, while a stub-every-boundary baseline using the same assertion caught none.
+
+Relay does not do this automatically: the docs state ATIF "is not a recording that can automatically replay every external tool or model call."
+
+## The gate: what to compare and what to tolerate
+
+Gate on structural facts — tool order, tool arguments, per-boundary call counts, token budget, forbidden tools — and never on prose wording, because wording drifts on every innocent model or temperature change. Encode the result as an exit-code contract: 0 means the recorded trajectory was preserved, 1 means divergence, and 2 means the harness itself failed; exit 2 is an infra error, never a pass.
+
+[traceplay](https://github.com/DorianChn/traceplay) gives you the contract directly: `traceplay test suite.yaml` with `--format console|json|markdown` exits 0 when all pass, 1 on any failure, and 2 on a usage error. Exit 2 is a usage/infra error, never a pass. Assertions include `tool.called`, `tool.args` (jsonPath, equals), `answer.contains`, `budget.maxTokens`, `forbid.tool`. The gate shell script below encodes the contract so a malformed suite cannot slip through as green:
+
+```bash
+#!/usr/bin/env bash
+set -uo pipefail
+
+traceplay test suite.yaml --format console
+status=$?
+
+case "$status" in
+  0) echo "reference-output gate passed"; exit 0 ;;
+  1) echo "trajectory divergence — block merge" >&2; exit 1 ;;
+  2) echo "traceplay usage/infra error — not a pass" >&2; exit 2 ;;
+  *) echo "unexpected exit code $status" >&2; exit 2 ;;
+esac
+```
+
+[promptfoo](https://www.promptfoo.dev/docs/configuration/expected-outputs/) offers a YAML `assert` list per test. Deterministic types: `equals`, `contains`, `icontains`, `contains-any`, `contains-all`, `is-json` (optional JSON schema), `contains-json`, `javascript`, `python`. Model-assisted: `similar` (embeddings + cosine threshold), `llm-rubric`, `select-best`. Every type can be negated with `not-`. Assertions carry `weight`; a test case's score is the weighted average; an optional `threshold` fails the case below it. Model-assisted assertions are not deterministic and not sufficient alone as a merge-blocking gate.
+
+Run the gate after unit tests and before merge, with pinned model version and isolation flags. If a cut-point subset needs a live model, name the job so reviewers know.
+
+## Failure modes and how the gate lies to you
+
+The gate lies when a check is too coarse or the recording is too broad, and the failure is usually silent. The named traps are count-preserving reordering, unmarked non-deterministic calls, tools that read live state, cassette secrets, over-recording, adaptive cache hits, and stale cassettes; each has a documented limit or documented trap, so treat them as design constraints rather than edge cases.
+
+[Chronicle](https://arxiv.org/html/2609.20625v1) states two limits: the per-name call-count check does not detect a reordering that preserves each name's count, and an unmarked non-deterministic call runs live and escapes the check.
+
+A tool that reads live state is a related trap: replay serves recorded responses, so a database, clock, or remote service can return the old value and the divergence stays invisible. [traceplay](https://github.com/DorianChn/traceplay) redacts secrets into its JSONL cassette, but [NeMo Relay](https://hermes-agent.nousresearch.com/docs/integrations/nemo-relay) documents that `enable_full_payloads = false` reduces repeated model history and does NOT remove prompts, responses, tool arguments or tool results — treat the file as sensitive. `--redact` scrubs secrets from exported content, yet the `timings` block survives it precisely because it carries ids, roles, counts and durations only.
+
+[Hermes session export](https://hermes-agent.nousresearch.com/docs/user-guide/sessions) bulk filters match ENDED sessions; an unfiltered export dumps everything, active sessions included. Scope with `--session-id` or filters.
+
+Under Relay, an `adaptive` plugin can serve cached responses, and "a cache hit can skip the real provider or tool call"; observability redaction does not sanitize response-cache contents. A replay can pass because the cache served the old response, not because the patch is correct. Check `hermes doctor` and `hermes logs --level WARNING`.
+
+A replay can pass on a stale cassette. If the cassette predates a model or tool change, the gate compares against an obsolete reference. Pin the model version, re-record when the boundary contract changes, and review cassettes like code.
+
+## A worked scenario: a refund/refactor-style tool path
+
+A patch refactors the refund path so the agent calls `issue_refund` before `check_refund_policy`, but the final text still says "Refund issued." A string comparison passes and a judge-scored eval can pass too, because the answer reads correctly. The reference-output gate fails the merge because the recorded trajectory expects the policy check before the refund.
+
+Known-good run: `lookup_order` → `check_refund_policy` → `issue_refund`, final answer "Refund issued." The patch changes order to `lookup_order` → `issue_refund` → `check_refund_policy`. A string-only check passes; a judge may pass because the final text is identical. The gate fails because the second boundary crossing is the wrong tool.
+
+A [traceplay](https://github.com/DorianChn/traceplay) suite sketch — the assertion kinds are documented, the exact nesting is not, so verify the structure against the project README before committing it:
+
+```yaml
+suite: refund-agent
+cases:
+  - name: refund path stays ordered
+    cassette: ./cassettes/refund.jsonl
+    assertions:
+      - { kind: tool.called, name: check_refund_policy }
+      - { kind: tool.called, name: issue_refund }
+      - { kind: tool.args, name: issue_refund, jsonPath: $.amount, equals: 42 }
+      - { kind: answer.contains, text: "Refund issued" }
+      - { kind: budget.maxTokens, value: 8000 }
+      - { kind: forbid.tool, name: delete_order }
+```
+
+Note what that sketch does and does not prove: `tool.called` and `forbid.tool` are membership assertions, so they catch a dropped or forbidden call but not a reorder that preserves every name's count. Order needs either an order-aware assertion in your runner or [Chronicle](https://arxiv.org/html/2609.20625v1)-style occurrence addressing — compare `check_refund_policy[1]` before `issue_refund[1]` as separate crossings.
+
+## Reference-output gate vs judge-scored eval vs tracing-only
+
+A reference-output gate blocks merges on structural trajectory divergence; a judge-scored eval scores quality with model-assisted assertions; tracing-only records events for debugging without gating. Use the gate for regressions on known-good paths, the judge for quality, and tracing for observability.
+
+| Dimension | Reference-output gate | Judge-scored eval | Tracing-only |
+|---|---|---|---|
+| Primary signal | Recorded trajectory: tool order, args, per-boundary counts, token budget | Model-assisted score over outputs | Raw events and spans |
+| Determinism | Deterministic assertions (`equals`, `contains`, `is-json`, `javascript`, `python`) | `similar`, `llm-rubric`, `select-best` are model-assisted, not deterministic | Observational; no pass/fail |
+| Merge-blocking | Yes, for structural regressions | Not sufficient alone | No |
+| Catches | Tool order/args/counts, forbidden tools, budget overruns | Prose quality, tone, helpfulness | Nothing automatically |
+| Misses | Prose quality, novel valid paths | Structural regressions | Everything |
+| Cost | Replay offline; full replay uses zero model calls | Judge calls a model | Storage for events |
+| Best use | Regression gate on known-good paths | Quality scoring and ranking | Debugging and observability |
+
+The [Chronicle implementation](https://github.com/theagentplane/chronicle) is public if you want to read the cut-point replay code rather than reimplement it.
+
+The table is the routing rule. If the patch must not change tool order, arguments, counts, or budget, use the reference-output gate; if the question is whether the answer got better, use a [promptfoo](https://www.promptfoo.dev/docs/configuration/expected-outputs/) judge-scored eval with weighted assertions and a threshold; if you only need to see what happened, tracing is enough.
+
+## FAQ
+
+### What exactly is a reference output for an agent?
+
+A reference output is the recorded trajectory: the ordered crossings where the agent calls the model, calls a tool, or makes a routing decision, each stored with input, output, and drift metadata such as model version and sampling params. It is not just the final answer string.
+
+### Can I use `hermes sessions export` as the replay cassette?
+
+`hermes sessions export` gives you JSONL with full session metadata and every stored message, plus a `timings` block with `wall_clock_ms`, `largest_gap_ms`, `role_counts`, `tool_calls_emitted`, and per-message intervals. It is enough to start, but hash-matched replay needs a replay runner such as [traceplay](https://github.com/DorianChn/traceplay) or [pytest-agentreplay](https://pypi.org/project/pytest-agentreplay/).
+
+### Why is exit code 2 from traceplay not a pass?
+
+`traceplay test suite.yaml` exits 0 when all tests pass, 1 on any failure, and 2 on a usage error. Exit 2 means the command or suite was malformed, so the gate did not evaluate the trajectory. Treat it as an infrastructure error and fail the job.
+
+### Does NeMo Relay ATIF replay external tool calls?
+
+No. The [NeMo Relay documentation](https://hermes-agent.nousresearch.com/docs/integrations/nemo-relay) states that ATIF "is not a recording that can automatically replay every external tool or model call." Use Relay for tracing, token/cost accounting, and offline analysis; use a replay runner when you need hash-matched replay or divergence detection.
+
+## The Bottom Line
+
+Use the reference-output gate when a known-good trajectory must not regress: record once, replay offline under isolation, and block the merge on structural divergence. Use a judge-scored eval when the question is quality rather than structure. The one rule: gate on structure, not prose, and treat exit 2 as an infra error.
+
+The gate is worth building when tool order, tool arguments, per-boundary call counts, forbidden tools, or token budget are part of your contract. It is the wrong tool when the patch is supposed to explore a new valid path, or when the only thing that changed is wording. A judge-scored eval with [promptfoo](https://www.promptfoo.dev/docs/configuration/expected-outputs/) handles quality; [tracing](https://hermes-agent.nousresearch.com/docs/integrations/nemo-relay) handles observability. The reference-output gate handles the narrow, high-value question: did the candidate patch preserve the recorded trajectory? Record once, replay against the patch, and let the exit code decide.

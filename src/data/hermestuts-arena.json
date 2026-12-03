@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 93
+    "total_matches": 94
   },
   "model_pool": [
     {
@@ -12,7 +12,7 @@
       "family": "deepseek",
       "role": "builder",
       "status": "active",
-      "matches_played": 26,
+      "matches_played": 27,
       "benchmark_score": 8.4,
       "benchmark_weight": 0.84,
       "reliability": 0.38,
@@ -26,7 +26,7 @@
       "status": "active",
       "context_length": 1048576,
       "fallback": "xiaomi direct first (fastest, tested), then opencode-go, cline-pass, commandcode xiaomi/mimo-v2.6-flash",
-      "matches_played": 4
+      "matches_played": 5
     },
     {
       "model": "glm-5.3-flash",
@@ -36,7 +36,7 @@
       "status": "active",
       "context_length": 1310720,
       "fallback": "zai glm-5.3-flash; cline-pass cline-pass/glm-5.3-flash; commandcode z-ai/glm-5.3-flash",
-      "matches_played": 4
+      "matches_played": 5
     },
     {
       "model": "muse-spark-1.3-contributor",
@@ -46,7 +46,7 @@
       "status": "active",
       "context_length": 128000,
       "fallback": "opencode-go or commandcode by load (tied: og 77s / cc 82s); the other as fallback",
-      "matches_played": 4
+      "matches_played": 5
     },
     {
       "model": "hy3",
@@ -64,7 +64,7 @@
       "role": "builder",
       "status": "active",
       "fallback": "commandcode or opencode-go by load (tied: cc 35s / og 37s; og serves via /responses); the other as fallback",
-      "matches_played": 4
+      "matches_played": 5
     },
     {
       "model": "longcat-2.5-preview-free",
@@ -90,7 +90,7 @@
       "status": "active",
       "provider": "claude-cli",
       "family": "claude",
-      "matches_played": 2
+      "matches_played": 3
     },
     {
       "model": "cline-pass/qwen3.8-max",
@@ -242,7 +242,7 @@
       "status": "active",
       "context_length": 1048576,
       "fallback": "commandcode minimax/minimax-m3.1-flash (bench 2026-10-23: og 164-188s / CC 2-184s, 4/4 clean both providers; CC reasoning floor 32K via _cc_budget_for 'minimax' substring)",
-      "matches_played": 4
+      "matches_played": 5
     },
     {
       "model": "stealth/glyph-cluster:free",
@@ -21576,6 +21576,202 @@
         "3 of 10 lanes DNF (beam-free billing, glyph-cluster curl 56, hy4-flash wire/plan mismatch) - no substitutions made.",
         "MDX build failed once on a raw `<1s` table cell; escaped to &lt;1s."
       ]
+    },
+    {
+      "match_id": "arena-build-log-replaying-recorded-reference-outputs-20261203",
+      "date": "2026-12-03",
+      "topic": "Build Log: Replaying Recorded Reference Outputs Before Merging an Agent Patch",
+      "slug": "build-log-replaying-recorded-reference-outputs-before-merging-an-agent-patch",
+      "type": "content",
+      "category": "build-log",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek-v4.1-flash (custom)",
+      "plan_model": "glm-5.3 (cline-pass)",
+      "brief_contract": true,
+      "research": {
+        "lane": "in-session dossier from 12 firecrawl-saved sources (all HTTP 200)",
+        "sources_dir": "/tmp/arena-run-her214/sources"
+      },
+      "builder_roster": [
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-flash",
+        "glm-5.3-flash",
+        "muse-spark-1.3-contributor",
+        "gpt-6-luna",
+        "claude-haiku-5-5",
+        "beam-free",
+        "stealth/glyph-cluster:free",
+        "hy4-flash",
+        "minimax-m3.1-flash"
+      ],
+      "dnf": [
+        {
+          "model": "beam-free",
+          "provider": "opencode-go",
+          "note": "no draft produced (lane known dead since 2026-11-28, free Beam tier ended)"
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "commandcode",
+          "note": "no draft produced in the dispatch window"
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opencode-go",
+          "note": "produced a draft but missing HERO_IMAGE_PROMPT; ineligible to win"
+        }
+      ],
+      "judge_model": "glm-5.3 (cline-pass) — substitution: TH qwen3.7-flash returned 402 Payment Required and the CC shim 429 after retries",
+      "judge_mode": "two windows: batched 3-draft windows (8 drafts) plus single-draft re-judge of the top 3",
+      "threshold": 7.5,
+      "threshold_met": true,
+      "final_judge_mean": 8.74,
+      "winner": "deepseek-v4.1-flash",
+      "winner_judge_avg": 8.74,
+      "winner_pre_qa_mean": 8.58,
+      "verification_status": "needs_validation",
+      "verification_note": "qa-claim-vote could not run: all extractor providers failed (commandcode 429 weekly limit, opencode-go/zai quota, cline-cli binary absent, opendesign/refuseless empty). Claims were spot-checked by hand against the saved dossier; no contradictions found.",
+      "qa_model": "deepseek-v4-pro (opendesign) — qa-glm53 fell back past commandcode 429 / opencode-go empty / zai quota / cline-cli missing",
+      "qa_verdict": "PASS with no source pack supplied (report truncated by output limit); 3 of 4 listed 'defects' were pack artifacts (arXiv id, Chronicle figures, isolation-flag description) and were verified correct against the saved docs.",
+      "linkcheck": {
+        "unique_external": 12,
+        "ok": 12,
+        "dead": 0
+      },
+      "word_count_body": 2814,
+      "selection_note": "mean across two judge windows: mimo 8.80, glyph 8.74, deepseek 8.74 (tie within noise). deepseek selected on fact coverage and defect-free gate logic: glyph omitted the brief-mandated Chronicle six-failure/mutation evidence, mimo carried a self-contradictory worked scenario and misdescribed forbid.tool.",
+      "deviations": [
+        "judge substituted to glm-5.3/cline-pass because tokenharbor returned 402 and the commandcode qwen shim 429'd",
+        "judge-draft-batch returned 8/8 unparseable for the same provider outage; ranking came from three 3-draft judge calls plus single-draft re-judges",
+        "claim-vote pre-pass unavailable (provider exhaustion)",
+        "repo has no canonical arena recalc script; match appended and leaderboard updated with a purpose-written preserved-wins script"
+      ],
+      "results": [
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "commandcode",
+          "score": 8.9,
+          "scores": {
+            "accuracy": 8.5,
+            "sourcing": 9.5,
+            "quality": 8.5,
+            "practicality": 9.5,
+            "engagement": 8.5
+          },
+          "judge_windows": {
+            "batch": 8.9,
+            "single": 8.58
+          },
+          "strengths": "Deepest verified-fact coverage: Chronicle six-failure and mutation results, traceplay exit-code contract, isolation flags, pytest-agentreplay cassette semantics, promptfoo assertion types.",
+          "weaknesses": "Four H2 lead-ins fell under the 40-word floor pre-edit; traceplay suite sketch needed the documented suite/cases/assertions shape."
+        },
+        {
+          "model": "opencode-go/stealth/glyph-cluster:free",
+          "provider": "commandcode",
+          "score": 9.1,
+          "scores": {
+            "accuracy": 8.5,
+            "sourcing": 9.5,
+            "quality": 9.5,
+            "practicality": 9.5,
+            "engagement": 8.5
+          },
+          "judge_windows": {
+            "batch": 9.1,
+            "single": 8.35
+          },
+          "strengths": "Best structural compliance and copy-paste-ready commands on the first window.",
+          "weaknesses": "Rejected: omitted Chronicle's six-failure and mutation-study evidence, which the brief marked MUST include; the second judge window dropped it to 8.35."
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "score": 9.05,
+          "scores": {
+            "accuracy": 8.75,
+            "sourcing": 9.5,
+            "quality": 9.0,
+            "practicality": 9.0,
+            "engagement": 9.0
+          },
+          "judge_windows": {
+            "batch": 9.05,
+            "single": 8.55
+          },
+          "strengths": "In-bounds length (2,409 body words), densest point-of-claim linking, every content H2 opened with a 40-60 word answer.",
+          "weaknesses": "Rejected: worked refund scenario contradicted itself (a folded-away call still listed as appearing) and forbid.tool was described as a conditional ordering check rather than a ban."
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "commandcode",
+          "score": 8.83,
+          "scores": {
+            "accuracy": 9.0,
+            "sourcing": 9.0,
+            "quality": 9.0,
+            "practicality": 8.5,
+            "engagement": 8.0
+          },
+          "strengths": "Most cautious draft, contradiction-free hedging of paper-only figures.",
+          "weaknesses": "Thinnest practical specificity; omitted Chronicle's six-failure validation."
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "opencode-go",
+          "score": 8.53,
+          "scores": {
+            "accuracy": 8.5,
+            "sourcing": 9.0,
+            "quality": 8.0,
+            "practicality": 8.5,
+            "engagement": 8.5
+          },
+          "strengths": "Production-ready exit-code gate script and a worked scenario matching Chronicle's reordering limit.",
+          "weaknesses": "Several H2 openers missed the 40-60 word rule; a --dry-run example omitted the file positional."
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "score": 8.45,
+          "scores": {
+            "accuracy": 9.0,
+            "sourcing": 9.0,
+            "quality": 7.5,
+            "practicality": 8.0,
+            "engagement": 8.0
+          },
+          "strengths": "Every claim matched ground truth with careful hedging; honest callout that traceplay lacks an ordering assertion.",
+          "weaknesses": "Omitted Chronicle's overhead figures and six-failure evidence; skipped required openers on two H2s."
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "score": 8.15,
+          "scores": {
+            "accuracy": 8.0,
+            "sourcing": 8.5,
+            "quality": 8.5,
+            "practicality": 7.5,
+            "engagement": 8.0
+          },
+          "strengths": "Near-exhaustive correct fact coverage with disciplined structure.",
+          "weaknesses": "Worked scenario claimed the sketch catches a reorder the sketch cannot assert; over-length at 2,849 body words."
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opencode-go",
+          "score": 8.03,
+          "scores": {
+            "accuracy": 8.0,
+            "sourcing": 8.5,
+            "quality": 7.5,
+            "practicality": 8.0,
+            "engagement": 8.0
+          },
+          "strengths": "Error-light fact handling with correctly scoped caveats.",
+          "weaknesses": "Ineligible: missing HERO_IMAGE_PROMPT line; thinner coverage."
+        }
+      ]
     }
   ],
   "leaderboard": [
@@ -21583,10 +21779,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "commandcode",
       "family": "deepseek",
-      "matches": 69,
-      "wins": 17,
+      "matches": 70,
+      "wins": 18,
       "losses": 52,
-      "avgScore": 8.09,
+      "avgScore": 8.1,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -21594,10 +21790,10 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 59,
+      "matches": 60,
       "wins": 11,
-      "losses": 48,
-      "avgScore": 7.95,
+      "losses": 49,
+      "avgScore": 7.96,
       "bestScore": 9.75,
       "rank": 2
     },
@@ -21605,10 +21801,10 @@
       "model": "claude-haiku-5-5",
       "provider": "claude-cli",
       "family": "claude",
-      "matches": 39,
+      "matches": 40,
       "wins": 7,
-      "losses": 32,
-      "avgScore": 7.79,
+      "losses": 33,
+      "avgScore": 7.81,
       "bestScore": 9.37,
       "rank": 3
     },
@@ -21616,10 +21812,10 @@
       "model": "gpt-6-luna",
       "provider": "commandcode",
       "family": "gpt",
-      "matches": 52,
+      "matches": 53,
       "wins": 7,
-      "losses": 45,
-      "avgScore": 7.78,
+      "losses": 46,
+      "avgScore": 7.8,
       "bestScore": 9.73,
       "rank": 4
     },
@@ -21649,32 +21845,32 @@
       "model": "stealth/glyph-cluster:free",
       "provider": "commandcode",
       "family": "stealth",
-      "matches": 30,
+      "matches": 31,
       "wins": 5,
-      "losses": 25,
-      "avgScore": 7.56,
-      "bestScore": 8.67,
+      "losses": 26,
+      "avgScore": 7.61,
+      "bestScore": 9.1,
       "rank": 7
     },
     {
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 37,
+      "matches": 38,
       "wins": 4,
-      "losses": 33,
-      "avgScore": 7.6,
-      "bestScore": 8.57,
+      "losses": 34,
+      "avgScore": 7.64,
+      "bestScore": 9.05,
       "rank": 8
     },
     {
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 54,
+      "matches": 55,
       "wins": 3,
-      "losses": 51,
-      "avgScore": 7.56,
+      "losses": 52,
+      "avgScore": 7.57,
       "bestScore": 9.45,
       "rank": 9
     },
@@ -21682,10 +21878,10 @@
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 34,
+      "matches": 35,
       "wins": 3,
-      "losses": 31,
-      "avgScore": 7.53,
+      "losses": 32,
+      "avgScore": 7.54,
       "bestScore": 8.7,
       "rank": 10
     },
@@ -21910,8 +22106,8 @@
       "rank": 30
     }
   ],
-  "last_updated": "2026-12-02",
-  "total_matches": 92,
+  "last_updated": "2026-12-03T08:00:00-08:00",
+  "total_matches": 94,
   "retired_models": [
     {
       "model": "mimo-v2.5",
