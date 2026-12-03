@@ -186,3 +186,12 @@ No. The [NeMo Relay documentation](https://hermes-agent.nousresearch.com/docs/in
 Use the reference-output gate when a known-good trajectory must not regress: record once, replay offline under isolation, and block the merge on structural divergence. Use a judge-scored eval when the question is quality rather than structure. The one rule: gate on structure, not prose, and treat exit 2 as an infra error.
 
 The gate is worth building when tool order, tool arguments, per-boundary call counts, forbidden tools, or token budget are part of your contract. It is the wrong tool when the patch is supposed to explore a new valid path, or when the only thing that changed is wording. A judge-scored eval with [promptfoo](https://www.promptfoo.dev/docs/configuration/expected-outputs/) handles quality; [tracing](https://hermes-agent.nousresearch.com/docs/integrations/nemo-relay) handles observability. The reference-output gate handles the narrow, high-value question: did the candidate patch preserve the recorded trajectory? Record once, replay against the patch, and let the exit code decide.
+
+{/* crosslinks */}
+
+## 📖 Related Reads
+
+- **[CodeIntel Log](https://codeintel.xyz/)** — code quality, debugging, and software engineering benchmarks
+- **[ToolBrain](https://toolbrain.net/)** — tool reviews, LLM comparisons, and AI workflow guides
+
+*Cross-links automatically generated from Hermes Tutorials.*
