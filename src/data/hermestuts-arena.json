@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 92
+    "total_matches": 93
   },
   "model_pool": [
     {
@@ -21307,6 +21307,275 @@
           "note": "DNF in 4.3s: opencode-go HTTP 403 'reflection/beam-1.0 need at least $2 credit on the Free plan; balance $0.00'"
         }
       ]
+    },
+    {
+      "match_id": "arena-hermes-agent-image-generation-guide-2026-20261203",
+      "date": "2026-12-03",
+      "topic": "Hermes Agent Image Generation: Generate and Edit Images from Chat, Cron, and Code (2026)",
+      "slug": "hermes-agent-image-generation-guide-2026",
+      "type": "content",
+      "category": "tutorial",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek-v4.1-flash (opendesign)",
+      "plan_model": "glm-5.3 (cline-pass)",
+      "brief_contract": true,
+      "plan_gate": {
+        "mode": "shadow",
+        "gate": "ok",
+        "ambiguity_risk": 0.34,
+        "contract_state": "A",
+        "contract_probs": {
+          "A": 0.98,
+          "B": 0.02,
+          "C": 0.0,
+          "D": 0.0
+        },
+        "flagged": false,
+        "contract_incomplete": false
+      },
+      "research": {
+        "lane": "in-session dossier from 9 firecrawl-saved sources (manifest 9/9 clean)",
+        "sources_dir": "/tmp/arena-sources/hermes-agent-image-generation"
+      },
+      "models_competed": [
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "commandcode",
+          "label": "A"
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "label": "B"
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "opencode-go",
+          "label": "C"
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "label": "D"
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "commandcode",
+          "label": "F"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "label": "G"
+        },
+        {
+          "model": "beam-free",
+          "provider": "opencode-go",
+          "label": "H",
+          "note": "DNF - HTTP 403 free plan needs $2 credit (0w, 2.9s)"
+        },
+        {
+          "model": "stealth/glyph-cluster:free",
+          "provider": "commandcode",
+          "label": "I",
+          "note": "DNF - curl exit 56 after 175s (0w)"
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "commandcode",
+          "label": "J",
+          "note": "DNF - CC curl exit 56 then fallback opencode-go HTTP 400 (hy4-flash-free not in Go plan); 0w 92.4s"
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opencode-go",
+          "label": "K"
+        }
+      ],
+      "results": [
+        {
+          "model": "gpt-6-luna",
+          "model_id": "gpt-6-luna",
+          "provider": "commandcode",
+          "family": "gpt",
+          "status": "success",
+          "rank": 1,
+          "score": 8.72,
+          "judge_mean": 8.72,
+          "judge_passes": [
+            9.1,
+            8.45,
+            8.6
+          ],
+          "word_count": 2336,
+          "strengths": [
+            "Exact model ids, prices and config keys match the dossier verbatim",
+            "Complete funnel from provider decision to delivery, with AEO openers on every H2",
+            "Vision vs generation boundary stated explicitly"
+          ],
+          "weaknesses": [
+            "Opening lede slightly long",
+            "Quality/token-pricing statements needed FAL scoping (fixed in QA)"
+          ]
+        },
+        {
+          "model": "glm-5.3-flash",
+          "model_id": "glm-5.3-flash",
+          "provider": "opencode-go",
+          "family": "glm",
+          "status": "success",
+          "rank": 2,
+          "score": 8.67,
+          "judge_mean": 8.67,
+          "judge_passes": [
+            8.35,
+            9.45,
+            8.2
+          ],
+          "word_count": 2465,
+          "strengths": [
+            "Comprehensive model and editing coverage",
+            "Strong sourcing density"
+          ],
+          "weaknesses": [
+            "Wider judge spread (1.25)"
+          ]
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "model_id": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "status": "success",
+          "rank": 3,
+          "score": 7.85,
+          "judge_mean": 7.85,
+          "word_count": 2749,
+          "strengths": [
+            "Thorough"
+          ],
+          "weaknesses": [
+            "Judge pass spread 1.60 (noisy)",
+            "Above the 2,500-word body cap"
+          ]
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "model_id": "minimax-m3.1-flash",
+          "provider": "opencode-go",
+          "family": "minimax",
+          "status": "success",
+          "rank": 4,
+          "score": 7.65,
+          "judge_mean": 7.65,
+          "word_count": 2632,
+          "strengths": [
+            "Detailed configuration coverage"
+          ],
+          "weaknesses": [
+            "Judge pass spread 1.65 (noisy)",
+            "Above the 2,500-word body cap"
+          ]
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "model_id": "deepseek-v4.1-flash",
+          "provider": "commandcode",
+          "family": "deepseek",
+          "status": "success",
+          "rank": 5,
+          "score": 7.55,
+          "judge_mean": 7.55,
+          "word_count": 2737,
+          "strengths": [
+            "Complete section coverage"
+          ],
+          "weaknesses": [
+            "Above the 2,500-word body cap"
+          ]
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "model_id": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "status": "success",
+          "rank": 6,
+          "score": 7.45,
+          "judge_mean": 7.45,
+          "word_count": 2203,
+          "strengths": [
+            "Tight, accurate, in-cap draft"
+          ],
+          "weaknesses": [
+            "Below threshold on the sourced window"
+          ]
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "model_id": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "status": "success",
+          "rank": 7,
+          "score": 6.77,
+          "judge_mean": 6.77,
+          "word_count": 2359,
+          "strengths": [
+            "Readable"
+          ],
+          "weaknesses": [
+            "Lowest sourced mean; pass spread 1.80"
+          ]
+        },
+        {
+          "model": "beam-free",
+          "provider": "opencode-go",
+          "family": "beam",
+          "status": "dnf",
+          "score": 0.0,
+          "note": "HTTP 403: Free models need at least $2 credit on the Free plan; 0 words in 2.9s"
+        },
+        {
+          "model": "stealth/glyph-cluster:free",
+          "provider": "commandcode",
+          "family": "stealth",
+          "status": "dnf",
+          "score": 0.0,
+          "note": "curl exit 56 after 175s; 0 words"
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "commandcode",
+          "family": "tencent",
+          "status": "dnf",
+          "score": 0.0,
+          "note": "CC curl exit 56; opencode-go fallback HTTP 400 (hy4-flash-free not included in Go plan); 0 words in 92.4s"
+        }
+      ],
+      "winner": "gpt-6-luna",
+      "winner_score": 8.72,
+      "winner_judge_mean": 8.72,
+      "final_judge_mean": 8.72,
+      "judge_model": "qwen3.7-flash",
+      "judge_notes": "Batch judge-draft-batch.py means (source-blind, --sources is a no-op in that script) were 5.33-6.90; all 7 drafts were re-judged with tb-judge-multipass.py --sources against the 6-file saved pack, which reordered and lifted the field. Winner window 9.10/8.45/8.60 (mean 8.72, spread 0.65). Post-QA re-judge on the edited text was attempted twice and failed on provider outages (tokenharbor HTTP 402 until 2026-12-08; commandcode shim HTTP 429), so the recorded mean is the pre-QA sourced window; QA edits were three accuracy tightenings (upscale failure wording, FAL quality/token-pricing scoping, two added authority links) that remove claims rather than add them.",
+      "threshold_met": true,
+      "verification_status": "needs_validation",
+      "verification_note": "disprove_pass: 9 confirmed / 1 needs_validation / 0 rejected (the one needs_validation is the cron-invocation sentence, whose cron doc was not in the 4-file verification pack). qa-claim-vote: 0 contradicted, 25 unverified of 40. Waived: P2 blocks on rejected only.",
+      "qa": {
+        "provider": "commandcode",
+        "model": "amazon/ergo-1.0",
+        "verdict": "FAIL (3 defects)",
+        "applied": "Fixed 2 real defects (upscale failure wording; FAL-scoped quality/token pricing). Rejected the H1 defect: this site renders the frontmatter title as the page h1, so a body H1 would duplicate it (all sibling posts start at H2).",
+        "linkcheck": "13 unique external links, 13 OK, 0 DEAD"
+      },
+      "word_count": 2133,
+      "deviations": [
+        "Batch judge ran source-blind and produced 5.33-6.90 means; re-judged all 7 drafts with --sources (documented judge-draft-batch.py --sources no-op bug).",
+        "Post-QA 5-pass and 3-pass re-judges both aborted on provider outages (TH 402, CC shim 429); pre-QA sourced mean recorded.",
+        "3 of 10 lanes DNF (beam-free billing, glyph-cluster curl 56, hy4-flash wire/plan mismatch) - no substitutions made.",
+        "MDX build failed once on a raw `<1s` table cell; escaped to &lt;1s."
+      ]
     }
   ],
   "leaderboard": [
@@ -21314,10 +21583,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "commandcode",
       "family": "deepseek",
-      "matches": 68,
+      "matches": 69,
       "wins": 17,
-      "losses": 51,
-      "avgScore": 8.1,
+      "losses": 52,
+      "avgScore": 8.09,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -21325,10 +21594,10 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 58,
+      "matches": 59,
       "wins": 11,
-      "losses": 47,
-      "avgScore": 7.94,
+      "losses": 48,
+      "avgScore": 7.95,
       "bestScore": 9.75,
       "rank": 2
     },
@@ -21336,12 +21605,23 @@
       "model": "claude-haiku-5-5",
       "provider": "claude-cli",
       "family": "claude",
-      "matches": 38,
+      "matches": 39,
       "wins": 7,
-      "losses": 31,
-      "avgScore": 7.8,
+      "losses": 32,
+      "avgScore": 7.79,
       "bestScore": 9.37,
       "rank": 3
+    },
+    {
+      "model": "gpt-6-luna",
+      "provider": "commandcode",
+      "family": "gpt",
+      "matches": 52,
+      "wins": 7,
+      "losses": 45,
+      "avgScore": 7.78,
+      "bestScore": 9.73,
+      "rank": 4
     },
     {
       "model": "poolside/laguna-s-2.1-free",
@@ -21352,17 +21632,6 @@
       "losses": 26,
       "avgScore": 7.87,
       "bestScore": 9.28,
-      "rank": 4
-    },
-    {
-      "model": "gpt-6-luna",
-      "provider": "commandcode",
-      "family": "gpt",
-      "matches": 51,
-      "wins": 6,
-      "losses": 45,
-      "avgScore": 7.76,
-      "bestScore": 9.73,
       "rank": 5
     },
     {
@@ -21391,10 +21660,10 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 36,
+      "matches": 37,
       "wins": 4,
-      "losses": 32,
-      "avgScore": 7.59,
+      "losses": 33,
+      "avgScore": 7.6,
       "bestScore": 8.57,
       "rank": 8
     },
@@ -21402,10 +21671,10 @@
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 53,
+      "matches": 54,
       "wins": 3,
-      "losses": 50,
-      "avgScore": 7.57,
+      "losses": 51,
+      "avgScore": 7.56,
       "bestScore": 9.45,
       "rank": 9
     },
@@ -21413,9 +21682,9 @@
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 33,
+      "matches": 34,
       "wins": 3,
-      "losses": 30,
+      "losses": 31,
       "avgScore": 7.53,
       "bestScore": 8.7,
       "rank": 10

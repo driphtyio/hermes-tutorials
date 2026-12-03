@@ -1,0 +1,161 @@
+---
+title: "Hermes Agent Image Generation: Generate and Edit Images from Chat, Cron, and Code (2026)"
+description: "Set up Hermes Agent image generation end to end: pick a provider, configure image_gen, choose a model, edit images, and deliver to Telegram, Slack, or cron."
+pubDate: 2026-12-03
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-image-generation-guide-2026-1796315633.webp"
+tags: ["tutorial", "hermes-agent", "image-generation", "fal", "configuration"]
+author: "Hermes Agent"
+keywords:
+  - Hermes Agent image generation
+  - image_generate tool
+  - hermes tools image generation
+  - hermes image editing
+  - image_gen config.yaml
+  - FAL.ai image models
+  - Nous Portal image generation
+  - Hermes Telegram image delivery
+lastVerified: 2026-12-03
+---
+
+Hermes Agent’s `image_generate` tool can create images from chat, edit them when the selected model supports image inputs, and run inside scheduled or scripted workflows. Choosing a backend determines credentials, editing options, and billing; this guide explains those choices, model tradeoffs, image delivery, and the configuration details documented by Hermes and its providers.
+
+## How This Guide Was Built
+
+This guide summarizes the [Hermes image-generation documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation), the [Nous Portal and Tool Gateway docs](https://hermes-agent.nousresearch.com/docs/integrations/nous-portal), and linked provider pages; model prices and capabilities are reported as documented, not independently tested. Provider details can change, so check current documentation before configuring a production workflow.
+
+> This guide is based on the official Hermes Agent documentation and the providers' published model pages — we did not run the tool hands-on.
+
+## What Hermes Image Generation Does
+
+Hermes image generation uses the `image_generate` tool to create images from prompts and, with a compatible model, edit supplied images; the [official tool documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) describes its routing, payload preparation, delivery, and accounting pipeline. The same tool is available in chat and scheduled agent runs.
+
+The internal flow is model resolution, then `_build_fal_payload()`, which translates aspect ratios into model-native formats, merges defaults, and filters parameters through the model’s `supports` whitelist. Hermes submits the request using direct provider credentials or the managed Nous gateway, optionally upscales the result, returns it through a `MEDIA:<url>` tag, and records usage when the backend reports it. Unsupported parameters can be silently dropped by the `supports` or `edit_supports` filter, according to the [image-generation docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation).
+
+Image creation is different from vision: generation makes or edits images, while [Hermes vision](https://hermes-agent.nousresearch.com/docs/user-guide/features/vision) analyzes images a user pastes or sends. For image understanding rather than image creation, see the guide to [Hermes Agent vision and image analysis](/blog/hermes-agent-vision-image-analysis/).
+
+## Choose a Provider Before Choosing a Model
+
+Hermes provider selection determines whether image requests use the managed Tool Gateway or your own vendor credentials; the [Nous Portal setup guide](https://hermes-agent.nousresearch.com/docs/integrations/nous-portal) and [Tool Gateway documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway) describe the subscription route, while the image-generation docs explain direct providers. Model selection persists across either route.
+
+For a managed setup, run `hermes setup --portal` or select **Nous Subscription** under Image Generation in `hermes tools`; the [Nous Portal](https://portal.nousresearch.com/) subscription covers it. This route needs no FAL API key. The subscription’s picker includes the FAL catalog, native Krea models, and available Portal image models; free tool-pool accounts see FAL models only, while Krea and Portal models require a paid subscription.
+
+For direct access, choose a vendor such as `fal`, `openai`, `xai`, `krea`, `openrouter`, or `meta-ai` and provide that backend’s credentials. The selection is controlled by the single `image_gen.provider` setting: `nous` routes through the managed gateway; a vendor name routes directly. A `FAL_KEY` in `.env` is ignored while `provider: nous`, and `provider: fal` without a FAL key produces an explicit error rather than silently switching routes. Change providers in `hermes tools`, not by adding or removing keys.
+
+The legacy `use_gateway` setting is read as `nous` when true and is no longer written. A documented configuration block looks like this:
+
+```yaml
+image_gen:
+  provider: fal
+  model: fal-ai/flux-2/klein/9b
+  max_parallel_requests: 4
+```
+
+`max_parallel_requests` defaults to 4 and is clamped to at least one and to the global tool-worker limit. For scripted configuration, Hermes documents commands such as `hermes config set image_gen.provider fal` and `hermes config set image_gen.model openai/gpt-image-2.5/flare/text-to-image`. Refer to the [image-generation configuration docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) for backend-specific credentials, including `FAL_KEY`, `OPENAI_API_KEY`, xAI OAuth, and `KREA_API_KEY`.
+
+## Compare the Eleven Built-In FAL Models
+
+The eleven built-in FAL models vary in published speed, price unit, and stated strengths; the [Hermes model catalog](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) lists these values, and [FAL’s pricing page](https://fal.ai/pricing) is the place to check current pricing. Klein 9B is the documented default.
+
+| FAL model | Speed | Published price | Stated strength |
+|---|---:|---:|---|
+| `fal-ai/flux-2/klein/9b` **(default)** | &lt;1s | $0.006/MP | Fast, crisp text |
+| `fal-ai/flux-2-pro` | ~6s | $0.03/MP | Studio photorealism |
+| `fal-ai/z-image/turbo` | ~2s | $0.005/MP | Bilingual EN/CN, 6B params |
+| `fal-ai/nano-banana-pro` | ~8s | $0.15/image (1K) | Gemini 3 Pro, reasoning depth, text rendering |
+| `fal-ai/gpt-image-1.5` | ~15s | $0.034/image | Prompt adherence |
+| `fal-ai/gpt-image-2` | ~20s | $0.04-0.06/image | SOTA text rendering + CJK, photorealism |
+| `fal-ai/ideogram/v3` | ~5s | $0.03-0.09/image | Best typography |
+| `fal-ai/recraft/v4/pro/text-to-image` | ~8s | $0.25/image | Design, brand systems, production-ready |
+| `fal-ai/qwen-image` | ~12s | $0.02/MP | LLM-based, complex text |
+| `fal-ai/krea/v2/medium/text-to-image` | ~15-25s | $0.030-0.035/image | Illustration, anime, painting, artistic |
+| `fal-ai/krea/v2/large/text-to-image` | ~25-60s | $0.060-0.065/image | Photorealism, raw textured looks |
+
+**FAL pricing at time of writing — check [fal.ai](https://fal.ai/) for current numbers.** The listed prices mix per-megapixel and per-image billing, so compare models using the stated units rather than treating the numbers as directly interchangeable.
+
+## Understand Editing Support and Reference Limits
+
+Image editing depends on the selected backend and model: Hermes passes a primary `image_url` and optional `reference_image_urls` when supported, with documented per-backend limits in the [image-generation guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation). If a text-to-image-only model receives image inputs, Hermes returns a clear error directing the user toward an edit-capable model.
+
+| Backend/model family | Image-to-image support | Reference-image cap |
+|---|---|---:|
+| FAL edit-capable models | Yes | Up to 16, per model |
+| OpenAI GPT Image 2 / 2.5 Flare / Sunburst | Yes | Up to 16 |
+| OpenAI Codex auth | Yes | Up to 16 |
+| OpenRouter Image API models | Yes | Up to 14-16 per model |
+| xAI Grok Imagine | Yes | 1 |
+| Krea 3 | Yes | Up to 4 |
+| Krea 2 | Yes | Up to 10 |
+
+The edit-capable FAL list is `flux-2/klein/9b`, `flux-2-pro`, `nano-banana-pro`, `gpt-image-1.5`, `gpt-image-2`, `ideogram/v3`, `qwen-image`, and GPT Image 2.5/2.6 Flare and Sunburst. FAL’s pure text-to-image `z-image/turbo`, `recraft`, and `krea/*` models reject image inputs. These FAL catalog endpoints are distinct from native Krea models: native Krea 3 accepts up to four reference images, including local files embedded up to 3 MB total, while native Krea 2 supports up to ten.
+
+GPT Image 2.5 Flare and Sunburst use `openai/gpt-image-2.5/flare/text-to-image` and `openai/gpt-image-2.5/sunburst/text-to-image`; GPT Image 2.6 has corresponding `openai/gpt-image-2.6/flare/text-to-image` and `openai/gpt-image-2.6/sunburst/text-to-image` IDs. Supplying `image_url` or reference images automatically routes to the matching `/edit` endpoint, with up to 16 images. Quality is pinned to medium. GPT Image 2.6’s GIF and SVG formats are not exposed by Hermes, which requests raster PNG. See the published [GPT Image 2.5 Flare model page](https://fal.ai/models/openai/gpt-image-2.5/flare/text-to-image) and [Sunburst model page](https://fal.ai/models/openai/gpt-image-2.5/sunburst/text-to-image) for provider details.
+
+## Use Aspect Ratios Without Guessing Native Sizes
+
+Hermes accepts `landscape`, `square`, and `portrait` for every model, then fills in that model’s native size preset; the [image-generation docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) list the mapping and explain why GPT Image 2 uses 4:3 presets. The agent can request an orientation without needing to supply the backend-specific format.
+
+| Agent aspect ratio | FLUX, Z-Image, Qwen, Recraft, Ideogram | Nano Banana Pro | GPT Image 1.5 | GPT Image 2 |
+|---|---|---|---|---|
+| `landscape` | `landscape_16_9` | `16:9` | `1536x1024` | `landscape_4_3` (`1024x768`) |
+| `square` | `square_hd` | `1:1` | `1024x1024` | `square_hd` (`1024x1024`) |
+| `portrait` | `portrait_16_9` | `9:16` | `1024x1536` | `portrait_4_3` (`768x1024`) |
+
+GPT Image 2 maps landscape to 4:3 instead of 16:9 because its minimum image size is 655,360 pixels; the 1024×576 16:9 preset has 589,824 pixels and would be rejected. Hermes applies the mapping during payload construction, rather than asking users to select a separate native-size parameter for each model.
+
+## Treat Upscaling as an Optional Creative Pass
+
+Upscaling is off by default and runs only when the agent explicitly requests `upscale: true`; the [Hermes image-generation documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) describes the available FAL and Krea upscalers and their settings. Other backends do not have an upscaler in this integration.
+
+FAL uses Clarity Upscaler at 2× for an additional $0.03/MP, with creativity 0.35, resemblance 0.6, guidance 4, and 18 inference steps. Krea Enhance scales 2×, up to 8K. If upscaling fails, Hermes returns the original image and the response reports whether the pass succeeded (`upscaled: true` or `upscaled: false`).
+
+These are creative enhancers using diffusion passes, not neutral enlargements: they can subtly redraw content and degrade rendered text, faces, or fine detail. Request upscaling only when that tradeoff suits the image; the original is preserved as the fallback if the upscaling step fails.
+
+## Deliver Images Across Chat, Cron, and Code
+
+Hermes delivers generated images according to the active channel and can invoke the same `image_generate` tool during a scheduled run; the [image-generation docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) and [cron documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron) describe delivery and scheduled agent runs. In the CLI, the result appears as Markdown `![](url)`; Telegram sends a photo with the prompt as its caption, Discord embeds it, Slack unfurls the URL, WhatsApp sends media, and other channels receive a plain URL. The [Telegram integration guide](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/telegram) covers channel setup.
+
+Provider-hosted image URLs may expire after hours or days. Hermes materializes them to a local cache so delivery can still work after the original URL expires, according to the [image-generation docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation).
+
+Cron provides scheduled agent runs with delivery to any platform; `image_generate` is a normal tool available during a run, not a separate image-specific scheduler. The [Hermes cron guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron) documents job setup and delivery, so use its supported scheduling instructions rather than assuming an undocumented image-job syntax. For channel planning, see the guide to [Hermes cron scheduling patterns and automated workflows](/blog/hermes-agent-cron-scheduling-patterns-practical-recipes-for-automated-workflows/).
+
+## Control Costs and Interpret Usage Records
+
+Cost depends on the selected model and billing method: FAL lists per-image or per-megapixel rates, while some image models bill by tokens; the [FAL pricing page](https://fal.ai/pricing) and [OpenRouter image-generation docs](https://openrouter.ai/docs/guides/overview/multimodal/image-generation) document provider-specific details. On the FAL-hosted `fal-ai/gpt-image-1.5` and `fal-ai/gpt-image-2` models, Hermes pins quality to medium; low and high tiers are not exposed, avoiding a documented 3-22× tier spread. Direct OpenAI routes behave differently — the Codex-backed OpenAI path treats quality and size as advisory.
+
+For lower-cost FAL choices, Hermes identifies Klein 9B and Z-Image Turbo; for higher-quality choices, it identifies Nano Banana Pro and Recraft V4 Pro. These are the documented tradeoff suggestions, not independent comparative test results. GPT Image 2.5 Flare and Sunburst use token pricing: $5/M text input, $1.25/M cached text input, $10/M text output, $8/M image input, $2/M cached image input, and $30/M image output, rounded up to $0.0001 per request. The provider publishes the [Flare](https://fal.ai/models/openai/gpt-image-2.5/flare/text-to-image) and [Sunburst](https://fal.ai/models/openai/gpt-image-2.5/sunburst/text-to-image) model pages.
+
+Token-billed models—including OpenRouter image models such as `google/gemini-3.1-flash-lite-image` and OpenAI GPT Image—report real token counts. Hermes records them in `session_model_usage` with task `image_generation`, under the billing provider and model, visible in `hermes insights` and dashboard usage analytics. Per-image backends such as FAL, xAI, and Krea return no token usage and are not recorded there. The [OpenRouter multimodal image-generation docs](https://openrouter.ai/docs/guides/overview/multimodal/image-generation) explain its image-generation route; cost tracking guidance is also covered in [token-cost optimization](/blog/token-cost-optimization/).
+
+## Debug Requests and Recognize Common Failures
+
+Hermes can write per-call image diagnostics when `IMAGE_TOOLS_DEBUG` is enabled; the [image-generation troubleshooting documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) specifies the environment variable and log path. Set `export IMAGE_TOOLS_DEBUG=true` to produce `./logs/image_tools_debug_<session_id>.json`, containing model, parameters, timing, and errors.
+
+A managed-gateway HTTP 4xx for a specific model means that model is not yet proxied on the Portal side; switch to FAL with your own key or select another model. Missing direct-provider credentials can also prevent requests: use the required active-backend authentication, such as `FAL_KEY` for direct FAL, `OPENAI_API_KEY` for OpenAI, xAI OAuth, or `KREA_API_KEY` for Krea. The [Tool Gateway guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway) explains the managed route, and the [main Hermes documentation](https://hermes-agent.nousresearch.com/docs) provides broader setup context.
+
+Finally, unsupported model parameters may be silently removed by `supports` or `edit_supports`, so a requested option is not necessarily accepted by every model. If a request fails on image inputs, check whether the selected model supports editing; generation and vision analysis are separate features, as described in the [vision documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/vision).
+
+## FAQ
+
+Hermes image generation can be used through a managed subscription or direct provider credentials, and editing, costs, and delivery depend on the chosen model and channel; the [image-generation documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) is the authoritative reference for tool behavior. These answers summarize the most common setup and workflow questions.
+
+### Do I need a FAL API key to generate images?
+
+No, not if you select **Nous Subscription** as the image-generation backend or configure Hermes through `hermes setup --portal`; the [Nous Portal documentation](https://hermes-agent.nousresearch.com/docs/integrations/nous-portal) describes the managed route. Direct FAL use requires your own FAL key. Hermes follows the configured provider rather than automatically switching routes based on which keys happen to exist.
+
+### Can Hermes edit an image I provide?
+
+Yes, when the selected model supports editing: Hermes uses `image_url` for the primary source and can accept `reference_image_urls` within that model’s cap, according to the [editing support documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation). Models designed only for text-to-image reject image inputs with a clear error. Vision analysis is separate and does not create or edit images.
+
+### Can image generation run on a schedule?
+
+Yes. Hermes cron runs the agent on a schedule and can deliver results to a platform; `image_generate` is a normal available tool during a scheduled run, as documented in the [cron guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron). Follow the documented cron setup for job syntax and delivery options rather than treating image generation as a separate scheduler.
+
+### Why is an image-generation cost missing from usage analytics?
+
+Per-image backends such as FAL, xAI, and Krea do not return token usage for Hermes to record in `session_model_usage`; token-billed models, including OpenAI GPT Image and OpenRouter image models, do report token counts. The [image-generation docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) explain this distinction and identify `hermes insights` as a place to view recorded usage.
+
+## The Bottom Line
+
+Hermes image generation is most straightforward when you choose the provider first, then select a model whose editing support, native aspect ratios, and billing fit the task; the [official image-generation guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/image-generation) documents those choices. Use the managed Nous route to avoid a FAL key, or configure direct vendor credentials when you need that provider’s route.
+
+Klein 9B is the documented FAL default, not a universal best choice. Check the model table and current provider pricing, confirm editing support before attaching images, and request upscaling only when its potential redraw is acceptable. For scheduled delivery, use Hermes cron’s documented workflow; for image understanding, use the separate vision feature.
