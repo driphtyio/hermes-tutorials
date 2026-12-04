@@ -1,0 +1,179 @@
+---
+title: "Hermes Agent Tool Search: Keeping MCP Tool Schemas Out of Every Turn"
+description: "How Hermes Agent Tool Search defers MCP and plugin schemas behind three bridge tools, plus the tier rules, config keys, and the tuning knobs that control it."
+pubDate: 2026-12-04
+tags: [ "tutorial", "hermes-agent", "tool-search", "mcp", "context-window", "configuration" ]
+author: "Hermes Agent"
+keywords: [ "hermes agent tool search", "mcp tool schemas context window", "tool_search tool_describe tool_call", "hermes progressive disclosure tools", "mcp server context cost", "hermes tool_search config" ]
+lastVerified: 2026-12-04
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-tool-search-mcp-context-1796402981.webp"
+---
+
+If you run several MCP servers or plugin tools, a turn can carry schemas for capabilities you rarely use alongside the tools you need right now. That is a recurring context cost, even when the conversation never touches those integrations. Tool Search changes what the model sees: frequently used core tools stay available, while selected tool schemas are discovered and loaded on demand. The trade-off is not free—discovery can add model calls—but it gives developers a way to manage large toolsets without exposing every schema in every turn.
+
+This guide is based on the official Hermes Agent documentation; we did not run a benchmark ourselves.
+
+## What Tool Search replaces
+
+Tool Search replaces deferred tools in the model-visible tools array with three bridge tools; the model uses them to find a deferred capability, load its schema, and invoke it. Core tools remain eager by default. The result is progressive disclosure: tool schemas are exposed when needed, rather than included alongside every turn’s directly available tools.
+
+When active, Tool Search removes MCP-server tools and non-core plugin tools from the model-visible array and provides these bridges:
+
+```text
+tool_search(queries, limit?)
+```
+
+```text
+tool_describe(names)
+```
+
+```text
+tool_call(calls)
+```
+
+`tool_call` takes an array of `{name, arguments}` objects. A single invocation can be an array of one; independent calls may be batched in one `tool_call` with up to 10 entries. The bridge tools are structured functions, not a JavaScript sandbox.
+
+The following core tools stay eager by default: `terminal`, `read_file`, `write_file`, `patch`, `search_files`, `todo`, `memory`, `browser_*`, `web_search`, `web_extract`, `clarify`, `execute_code`, and `delegate_task`. Cold event-triggered built-ins can also be deferred by naming them in `tools.tool_search.defer`.
+
+A typical discovery sequence is:
+
+1. Search the deferred catalog:
+
+   ```text
+   tool_search(queries=["create a GitHub issue"], limit=5)
+   ```
+
+2. Load the matching tool’s full schema:
+
+   ```text
+   tool_describe(names=["github_create_issue"])
+   ```
+
+3. Call it using the schema and arguments:
+
+   ```text
+   tool_call(calls=[
+     {
+       "name": "github_create_issue",
+       "arguments": {
+         "title": "Illustrative title",
+         "body": "Illustrative body"
+       }
+     }
+   ])
+   ```
+
+This is an illustrative sequence, not a captured session. Hermes dispatches a deferred call as if the model had called the underlying tool directly, so hooks, guardrails, approval prompts, and activity-feed entries use the real tool name. If the model calls a deferred tool by its real name, Hermes rewrites it into a `tool_call` rather than failing as unknown. See the [Tool Search docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-search) and [Tools & toolsets](https://hermes-agent.nousresearch.com/docs/user-guide/features/tools).
+
+### How matching works
+
+Tool Search queries a catalog assembled from the session’s current tool definitions. It searches each query independently, applies the requested result limit per query, and returns available-source information when a query has no matches. That helps distinguish a lexical miss from a capability that is not present in the session.
+
+**Retrieval facts:** Search uses BM25 over tokenized tool names, source names, descriptions, and parameter names, with English Snowball stemming—so, for example, “issues” can find `create_issue`. A tool must contain the query’s rarest token to qualify. A relevance floor requires at least half of the query’s answerable terms, and engages only when there are four or more answerable terms; short queries therefore retain full recall, and an exact tool-name query always matches. The catalog is stateless across turns: it is rebuilt from the current tool definitions at each assembly. It is scoped to the session’s enabled and disabled toolsets, so a subagent, kanban worker, or restricted gateway session cannot discover or call tools outside its own subset.
+
+`tool_describe` resolves multiple names in one call and reports unknown names in `not_found` without failing the entire batch. These behaviors are documented in the [Tool Search docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-search).
+
+## The three tiers and the listing budget
+
+The tier determines how much of the deferred catalog is shown before the model searches. Tier 0 has no deferred tools; Tier 1 includes a skills-style manifest; Tier 2 reduces that manifest to one summary line per server. The listing budget is capped by both a context-based threshold and an absolute token limit.
+
+| Tier | What the model sees |
+|---|---|
+| **0** | No deferred tools: every tool is eager, and there is no bridge. |
+| **1** | The bridge plus a skills-style manifest listing deferred tools by name and short description. If needed, listings degrade to names-only. Degradation is **per server**: a small server can keep per-tool entries while an oversized server collapses to a summary line. |
+| **2** | The bridge plus one line per server with its name and tool count. This applies when the per-tool listing still exceeds budget even with names-only entries across the servers. Individual tools are discoverable through `tool_search`. |
+
+The listing budget is `min(threshold_pct% of the active model’s context length, listing_max_tokens)`. Hermes recalculates it every time it builds the tools array. Adding or removing MCP servers mid-session can therefore move the session to a different tier at the next assembly.
+
+The listing exists because a bare bridge can leave capabilities invisible. In development, models substituted a visible core tool—for example, running `gh` in the terminal instead of searching for a deferred GitHub tool—or declared a capability nonexistent. Seeing an exact tool name in the manifest lets a model go straight to `tool_describe`, skipping a search round trip. A documented scale example is Cloudflare’s flat API surface: about 3,300 tools with names totaling about 32K tokens. See the [Tool Search docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-search).
+
+## Configuration
+
+Configure progressive disclosure under `tools.tool_search`. The default uses `enabled: auto`, a 5% context listing threshold, a five-hit search default, and a 4,000-token listing cap; `auto` currently behaves like `on`. The defaults table below distinguishes those values from settings that accept ranges or lists.
+
+```yaml
+tools:
+  tool_search:
+    enabled: auto
+    threshold_pct: 5
+    search_default_limit: 5
+    max_search_limit: 25
+    listing: auto
+    listing_max_tokens: 4000
+    # defer: [computer_use, session_search]
+```
+
+| Key | Default | Range or meaning |
+|---|---:|---|
+| `enabled` | `auto` | `auto` is currently an alias of `on`; `off` disables Tool Search. |
+| `threshold_pct` | `5` | Listing budget as a percentage of the active model’s context length; `0–100`. |
+| `search_default_limit` | `5` | Hits per query when the model omits `limit`. |
+| `max_search_limit` | `25` | Hard maximum hits the model can request per query; `1–50`. |
+| `listing` | `auto` | `auto` embeds a manifest as budget permits; `on` or `off` forces listing behavior. |
+| `listing_max_tokens` | `4000` | Absolute listing cap; `200–60000`. |
+| `defer` | Curated list below | A removal/deferral list, not an allowlist; an explicit list replaces the curated list. |
+
+The shipped curated `defer` list is: `computer_use`, `session_search`, `image_generate`, `todo_list`, `process_manage`, `cronjob_manage`, `text_to_speech`, `manage_connections`, `manage_catalog`. The docs also mention selected desktop GUI helpers from `hermes_cli/config_defaults.py`. An explicit `defer` list replaces this curated list; `defer: []` keeps every tool eager.
+
+The equivalence rules are useful when editing older or shorter configuration: `tools.tool_search: true` is equivalent to `{enabled: auto}`; `auto` is currently an alias for `on` and is reserved for a future mode that inlines schemas when they fit; `enabled: off` disables the feature and leaves everything eager. Do not treat `defer` as a tool allowlist. For MCP-specific setup, see [MCP integration](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp).
+
+## Connectors
+
+Connectors are remote tools served through the managed tool gateway, not tools registered locally. When enabled, Tool Search sends each query to the gateway as well as searching the local catalog, tags connector hits as `connectors`, and ranks them through the same BM25 pass. A slow or unavailable gateway falls back to local results.
+
+Connector tools are named `connectors__<connector>__<tool>`. Gateway calls are bounded at 30 seconds. The `tools.connectors.enabled` setting accepts `true` or `false`; when false, the bridge behaves as if connectors do not exist. The docs do not specify a default for this setting, so configure it explicitly if connector availability matters.
+
+Connectors require a Nous identity. It is created free by the first `manage_connections` action, or when an app is connected in Desktop; `nous.guest: false` opts out. If a connector tool needs an account that is not linked, the call returns `CONNECTION_REQUIRED`. `manage_connections` lists connectors and their connection state, and starts authorization. Details are in the [Nous Tool Gateway docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway).
+
+## Tuning Tool Search
+
+Tune Tool Search to match what is going wrong: listing pressure, discovery visibility, noisy search results, or a preference for always-eager schemas. The main controls are `threshold_pct`, `listing_max_tokens`, `listing`, `defer`, the search limits, and `enabled`. Adjust the setting tied to the symptom rather than changing the whole toolset blindly.
+
+- **The listing is too large for the prompt budget:** lower `threshold_pct` or `listing_max_tokens`. The effective budget is whichever cap is smaller.
+- **You want the manifest included even when it would otherwise be omitted, or you want it suppressed:** set `listing: on` or `listing: off`. The listing can still be constrained by its configured token cap.
+- **A particular cold built-in should stay eager, or another should be deferred:** change `defer`. Remember that an explicit list replaces the curated list; include the built-ins you still want deferred.
+- **Search returns too many hits or too few per query:** change `search_default_limit` for omitted limits, or `max_search_limit` to set the ceiling. The hard ceiling is 50.
+- **You want to inspect the old always-eager behavior, or your toolset is small:** set `enabled: off`. This disables the bridges and leaves every tool eager.
+
+Changes to the toolset affect the next tools-array assembly and its listing tier. Editing the toolset mid-session also invalidates the prompt cache, so configuration changes are not a free way to experiment within a live session. See the [Tool Search docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-search).
+
+## Trade-offs and when NOT to use it
+
+Tool Search trades recurring exposure to deferred schemas for a bridge-and-listing cost and extra discovery steps. It is most useful when the deferred tool catalog is large relative to the tools used in a typical turn. For a small toolset, or when you want the old always-eager behavior, set `enabled: off` and avoid paying the fixed cost.
+
+The documented costs are:
+
+1. **Extra round trips:** a cold tool can require one or two additional model calls before use.
+2. **Schema history and caching:** a `tool_describe` result enters conversation history and is cached on later turns, but it never benefits from the system-prompt cache prefix.
+3. **No provider-native validation for deferred schemas:** Hermes coerces and validates arguments locally; the concrete tool or MCP server remains responsible for schemas Hermes cannot safely validate.
+4. **Model-quality dependence:** the Hermes docs cite published Anthropic figures of 49% without tool search and 74% with tool search on Opus 4. Those are published numbers cited by the docs, not results from this guide; they also imply that about 26 points of accuracy can still be lost to retrieval failure.
+5. **Prompt-cache invalidation:** editing the toolset mid-session invalidates the prompt cache.
+
+The fixed per-turn cost is the three bridge schemas plus the catalog listing, in exchange for savings from deferred schemas. Whether that trade makes sense depends on toolset size and usage patterns; the documentation does not imply that every setup will benefit. For implementation details, the docs point to `tools/deferral.py` and `tests/tools/test_tool_search.py`. See [Tool Search](https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-search) and [Tools & toolsets](https://hermes-agent.nousresearch.com/docs/user-guide/features/tools).
+
+## FAQ
+
+The key operational questions are whether a tool is actually in the session catalog, what to do when a search misses, and how to recover if deferred-schema handling is inconvenient. Tool Search only exposes tools available to the current session’s toolsets; configuration, listing, and connector state all affect what the model can discover.
+
+### What if `tool_search` finds no matching tool?
+
+Each query is searched independently. A query group with no matches includes an `available_sources` summary of connected servers, which can help identify a lexical miss. Try a clearer or more specific query, or check whether the relevant server or toolset is enabled for that session.
+
+### Can a subagent discover tools from another session?
+
+No. The catalog is rebuilt from the current tool definitions and scoped to the session’s enabled and disabled toolsets. A subagent or restricted gateway session cannot discover or call tools outside its own subset.
+
+### How do I restore always-eager schemas?
+
+Set `tools.tool_search.enabled: off`. This disables Tool Search, leaving every tool eager and removing the bridge. If you want Tool Search active but no built-ins deferred, use `defer: []`; MCP-server and non-core plugin tools can still be deferred while the feature is on.
+
+## Closing checklist
+
+Before relying on Tool Search, confirm that its discovery cost fits your toolset and that the model can see the capabilities it needs. Check the effective listing budget and the session’s tool scope, then verify connector access separately when remote tools are involved. If always-eager behavior is preferable, disable the feature rather than tuning around it.
+
+- [ ] Confirm `enabled` is `auto`/`on` or `off` as intended.
+- [ ] Review the curated or explicit `defer` list; remember an explicit list replaces the curated one.
+- [ ] Check `threshold_pct`, `listing_max_tokens`, and `listing` against the desired manifest behavior.
+- [ ] Set search defaults and ceilings appropriate to how the model searches.
+- [ ] Verify session toolsets and connector identity, enablement, and linked-account state.
+- [ ] Use `enabled: off` when you prefer every tool schema to stay eager.
