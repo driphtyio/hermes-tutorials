@@ -21898,7 +21898,19 @@
         "canonical judge unavailable (TH 402 billing, CC 429 weekly limit); opendesign substitute used and recorded",
         "batch judge ran source-blind (known --sources no-op in judge-draft-batch.py); top four re-judged with sources via tb-judge-multipass.py",
         "commandcode weekly limit + tokenharbor billing exhaustion caused many lane re-homes; one DNF (beam-free)"
-      ]
+      ],
+      "final_judge_mean": 8.28,
+      "verification_status": "confirmed",
+      "disprove": {
+        "verdict": "confirmed",
+        "claims": 10,
+        "voter": {
+          "model": "glm-5.3",
+          "provider": "zai",
+          "family": "glm"
+        },
+        "note": "10/10 claims confirmed against the saved tool-search docs page; no rejected claims"
+      }
     }
   ],
   "leaderboard": [
