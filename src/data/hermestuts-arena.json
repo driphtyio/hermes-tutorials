@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 96
+    "total_matches": 97
   },
   "model_pool": [
     {
@@ -22058,6 +22058,172 @@
         "claude-haiku-5-5 DNF (opendesign 524 -> tokenharbor 401); no substitution.",
         "arena-finalize.py has no BLOGS entry for hermes-tutorials, so the match was appended and the leaderboard updated in place with the preserved-wins pattern (only participating rows changed)."
       ]
+    },
+    {
+      "match_id": "arena-hermestuts-news_release-20261206",
+      "date": "2026-12-06",
+      "topic": "Hermes Agent v0.23.6 Release Notes: The MCP Protocol Flip, Platform Plugins, and Two Memory Providers Gone",
+      "slug": "hermes-agent-v0236-release-mcp-flip",
+      "type": "release-notes",
+      "category": "release-notes",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek-v4.1-flash (custom)",
+      "plan_model": "glm-5.3 (zai -> vibe load-balance)",
+      "research_model": "mimo-v2.6-pro (commandcode declared -> served by xiaomi)",
+      "brief_contract": true,
+      "research": {
+        "lane": "mimo-v2.6-pro, 2,545-word dossier",
+        "sources_dir": "/home/techgeek/.hermes/cron/runs/hermestuts-news-20261206/sources",
+        "sources": [
+          "https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6",
+          "https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261204T064749Z-v0.23.6",
+          "https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/features/memory",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/messaging/",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/features/cron",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode",
+          "https://hermes-agent.nousresearch.com/docs/developer-guide/stable-releases"
+        ],
+        "note": "9 sources saved via firecrawl --save (v0.23.5 added after QA flagged the baseline column), source-manifest clean, all HTTP 200, none clipped. Premium TH/CC unavailable all run (TH 402 until 2026-12-08, CC 429 until 2026-12-09)."
+      },
+      "builder_roster": [
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-flash",
+        "glm-5.3-flash",
+        "muse-spark-1.3-contributor",
+        "gpt-6-luna",
+        "claude-haiku-5-5",
+        "hy4-flash",
+        "minimax-m3.1-flash"
+      ],
+      "results": [
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "words": 2487,
+          "score": 4.98,
+          "status": "scored",
+          "judge_route": "opendesign/gpt-6-luna (substitute)",
+          "per_pass_scores": [
+            4.9,
+            1.75,
+            6.65,
+            5.4,
+            6.2
+          ]
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "words": 2111,
+          "score": 5.34,
+          "status": "scored",
+          "judge_route": "opendesign/gpt-6-luna (substitute)",
+          "per_pass_scores": [
+            6.25,
+            3.6,
+            7.0,
+            6.75,
+            3.1
+          ]
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "words": 2178,
+          "score": 4.47,
+          "status": "scored",
+          "judge_route": "opendesign/gpt-6-luna (substitute)"
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "words": 2065,
+          "score": 3.8,
+          "status": "scored",
+          "judge_route": "opendesign/gpt-6-luna (substitute)"
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "words": 3080,
+          "score": 3.74,
+          "status": "scored",
+          "judge_route": "opendesign/gpt-6-luna (substitute)"
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "words": 3673,
+          "score": 3.47,
+          "status": "scored",
+          "judge_route": "opendesign/gpt-6-luna (substitute)"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "words": 1826,
+          "score": 3.32,
+          "status": "scored",
+          "judge_route": "opendesign/gpt-6-luna (substitute)"
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "cline-pass",
+          "words": 0,
+          "score": 0.0,
+          "status": "dnf",
+          "error": "HTTP 524 from cline-pass (0 words, 125.8s)"
+        }
+      ],
+      "judge_model": "opendesign/gpt-6-luna (substitute; canonical tokenharbor qwen3.7-flash 402 until 2026-12-08, commandcode 429 until 2026-12-09, no other wire serves qwen3.7-flash)",
+      "judge_notes": "Substitute judge is a builder lane (gpt-6-luna) and is not gate-comparable: calibrated 2.1-3.0 pts below qwen/deepseek on the content rubric. Its windows were BIMODAL on every draft (passes clustered near 1-4 and 6-7; spreads 2.45-4.90), so the means are recorded as a ranking with the offset note, not as a pass/fail. Field ranking by mean: glm-5.3-flash 4.98 > luna 5.34 (higher mean but ineligible: 9 external links, under the 10-source contract) > mimo 4.47 > hy4 3.80 > deepseek 3.74 > muse 3.47 > haiku 3.32; minimax DNF. Winner chosen on contract compliance + fact audit, not on the noisy mean.",
+      "winner": "glm-5.3-flash",
+      "winner_judge_mean": 4.98,
+      "final_judge_mean": 3.68,
+      "winner_pre_qa_mean": 4.98,
+      "shipped_text_judge_mean": 3.68,
+      "shipped_text_per_pass": [
+        6.1,
+        2.95,
+        2.6,
+        3.0,
+        3.75
+      ],
+      "shipped_text_median": 3.0,
+      "threshold_met": false,
+      "threshold_note": "Threshold not met on the substitute-judge scale; shipped best-effort under the 2026-08-09 redo-then-ship policy. Multi-pass passes at accuracy 1.00/2.00 indicate judge-side cutoff penalty on 2026 facts (judge sees no sources), not source errors: claim-vote on the shipped text returned 38 SUPPORTED / 2 CONTRADICTED, and both contradictions are verifier errors (documented below).",
+      "verification_status": "needs_validation",
+      "verification_note": "claim-vote (refuseless/deepseek-v4.1-flash-fast) 38/40 SUPPORTED. The 2 CONTRADICTED are verifier errors: (a) hermes-feishu/hermes-qqbot/hermes-weixin/hermes-dingtalk package names are verbatim in 05-docs-messaging.md lines 560-566; (b) \"the ByteRover and RetainDB memory providers are removed\" is verbatim in the v0.23.6 release body, though 04-docs-memory.md still lists them as \"unsupported Hermes Labs\" catalog plugins — a docs-lag discrepancy the article already flags in prose.",
+      "qa_model": "vibe/zai-glm-5-3 (QA primary claude-sonnet CLI unavailable; commandcode 429, opencode-go empty, zai 429)",
+      "qa_verdict": "fail (4 defects listed; 2 real, 2 pack artifacts)",
+      "qa_defects": [
+        {
+          "defect": "v0.23.5 comparison column numbers not in the supplied source pack",
+          "disposition": "fixed: v0.23.5 release body saved as source 09, numbers verified verbatim, measurement commit a428f5344f77 added to the table"
+        },
+        {
+          "defect": "cron inbox specifics (canonical Bot Chat default, no_agent refusal) unsupported",
+          "disposition": "not a defect: QA source pack truncated 06-docs-cron.md to 19k/123k; both claims are verbatim in the cron docs (lines 435-456)"
+        },
+        {
+          "defect": "hermes-session-reset-policy described as a command",
+          "disposition": "fixed: both occurrences now `hermes plugins install hermes-session-reset-policy`"
+        },
+        {
+          "defect": "Google Drive paraphrase in quotation marks",
+          "disposition": "fixed: reworded without quote marks"
+        }
+      ],
+      "selection_note": "glm-5.3-flash shipped: only draft with all contract items at 2,487 body words (gpt-6-luna had 9 external links vs the 10 required; deepseek 3,080 words and muse 3,673 exceed the repo 2,500-word body cap). All 7 drafts carried HERO_IMAGE_PROMPT. minimax-m3.1-flash DNF (HTTP 524), recorded, not substituted.",
+      "deviations": [
+        "Judge substitute required by provider quota exhaustion; threshold_met false recorded, ranking-only.",
+        "QA ran on vibe glm-5.3 (same family as the winner) because claude-sonnet CLI and every fallback chain failed; QA was additionally run by the orchestrator as a manual read-through.",
+        "post-QA re-judge of the shipped text returned a bimodal 3.68 mean (median 3.00) on unchanged facts; recorded rather than chased with edits."
+      ],
+      "post_path": "src/content/blog/2026-12-06-hermes-agent-v0236-release-mcp-flip.mdx",
+      "post_url": "https://hermes-tutorials.dev/blog/hermes-agent-v0236-release-mcp-flip/"
     }
   ],
   "leaderboard": [
@@ -22065,10 +22231,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "opendesign",
       "family": "deepseek",
-      "matches": 72,
+      "matches": 73,
       "wins": 18,
-      "losses": 54,
-      "avgScore": 8.05,
+      "losses": 55,
+      "avgScore": 7.99,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -22076,10 +22242,10 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 62,
-      "wins": 11,
+      "matches": 63,
+      "wins": 12,
       "losses": 51,
-      "avgScore": 7.91,
+      "avgScore": 7.86,
       "bestScore": 9.75,
       "rank": 2
     },
@@ -22087,10 +22253,10 @@
       "model": "gpt-6-luna",
       "provider": "opendesign",
       "family": "gpt",
-      "matches": 55,
+      "matches": 56,
       "wins": 9,
-      "losses": 46,
-      "avgScore": 7.78,
+      "losses": 47,
+      "avgScore": 7.74,
       "bestScore": 9.73,
       "rank": 3
     },
@@ -22098,10 +22264,10 @@
       "model": "claude-haiku-5-5",
       "provider": "claude-cli",
       "family": "claude",
-      "matches": 41,
+      "matches": 42,
       "wins": 7,
-      "losses": 34,
-      "avgScore": 7.77,
+      "losses": 35,
+      "avgScore": 7.66,
       "bestScore": 9.37,
       "rank": 4
     },
@@ -22142,33 +22308,33 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 40,
+      "matches": 41,
       "wins": 4,
-      "losses": 36,
-      "avgScore": 7.6,
+      "losses": 37,
+      "avgScore": 7.52,
       "bestScore": 9.05,
       "rank": 8
-    },
-    {
-      "model": "muse-spark-1.3-contributor",
-      "provider": "opencode-go",
-      "family": "muse",
-      "matches": 57,
-      "wins": 3,
-      "losses": 54,
-      "avgScore": 7.51,
-      "bestScore": 9.45,
-      "rank": 9
     },
     {
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 37,
+      "matches": 38,
       "wins": 3,
-      "losses": 34,
+      "losses": 35,
       "avgScore": 7.48,
       "bestScore": 8.7,
+      "rank": 9
+    },
+    {
+      "model": "muse-spark-1.3-contributor",
+      "provider": "opencode-go",
+      "family": "muse",
+      "matches": 58,
+      "wins": 3,
+      "losses": 55,
+      "avgScore": 7.44,
+      "bestScore": 9.45,
       "rank": 10
     },
     {
@@ -22186,10 +22352,10 @@
       "model": "hy4-flash",
       "provider": "opendesign",
       "family": "tencent",
-      "matches": 15,
+      "matches": 16,
       "wins": 2,
-      "losses": 13,
-      "avgScore": 7.45,
+      "losses": 14,
+      "avgScore": 7.22,
       "bestScore": 8.47,
       "rank": 12
     },
@@ -22392,8 +22558,8 @@
       "rank": 30
     }
   ],
-  "last_updated": "2026-12-05",
-  "total_matches": 96,
+  "last_updated": "2026-12-06",
+  "total_matches": 97,
   "retired_models": [
     {
       "model": "mimo-v2.5",

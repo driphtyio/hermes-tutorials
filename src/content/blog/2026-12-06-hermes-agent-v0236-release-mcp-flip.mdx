@@ -1,0 +1,181 @@
+---
+title: "Hermes Agent v0.23.6 Release Notes: The MCP Protocol Flip, Platform Plugins, and Two Memory Providers Gone"
+description: "Hermes Agent v0.23.6 moves four chat platforms into plugins and drops two memory providers; the Dec 4 canary previews an MCP protocol rewrite."
+pubDate: 2026-12-06
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-v0236-release-mcp-flip-1796574642.webp"
+tags: ["release-notes", "hermes-agent", "mcp", "plugins", "migration"]
+lastVerified: "2026-12-06"
+---
+
+Two releases, two very different jobs. **Hermes Agent v0.23.6** — the stable tag released December 1, 2026, published 2026-12-02T05:35Z ([release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6)) — is the build most users will install this week, and it carries two changes that touch real configs: four chat platforms moving into plugins, and two memory providers deleted. Four days later, a canary build (published 2026-12-04T08:03Z) previews a rewrite of the MCP subsystem that will shape how server connections work going forward. This post unpacks both: what's in the stable tag, what the canary signals, and exactly what to do now versus what to watch.
+
+## What Shipped This Week: v0.23.6 Stable and the Dec 4 Canary
+
+v0.23.6 is a rollup tag, and the release says so plainly: "This tag rolls up the ~586 PRs merged since v0.23.5 into a stable release for the GitHub release (CLI and installers), the Microsoft Store app, Docker and Hermes Cloud." The same notes defer the details on purpose: "Full curated notes for this window ship with v0.24.0." The raw numbers, measured at commit `a6d60eda2aa6`, are large for a patch window:
+
+| | v0.23.5 (previous stable) | v0.23.6 (stable) | canary.20261204T064749Z-v0.23.6 |
+|---|---|---|---|
+| Release date | Nov 27, 2026 | December 1, 2026 | December 4, 2026 |
+| Published (UTC) | 2026-11-28T03:20Z | 2026-12-02T05:35Z | 2026-12-04T08:03Z |
+| Merged PRs | 338 | 586 | not established by these sources |
+| Non-merge commits | 1,262 | 2,533 | not established by these sources |
+| Changed files | 1,146 | 4,998 | not established by these sources |
+| Lines added | +57,989 | +165,466 | not established by these sources |
+| Lines removed | −5,346 | −103,936 | not established by these sources |
+| Closed issues | 92 | 974 | not established by these sources |
+| Measurement commit | `a428f5344f77` | `a6d60eda2aa6` | not established by these sources |
+| Channel | stable | stable (GitHub release, Microsoft Store, Docker, Hermes Cloud) | canary |
+
+The [December 4 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261204T064749Z-v0.23.6) (`canary.20261204T064749Z-v0.23.6`) publishes no PR/commit/file metrics in these sources, and everything in it is canary-only until it lands in a stable tag. [v0.23.5](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5) appears here only as the comparison baseline — its feature window was already covered on this blog.
+
+## The Two Changes You Must Act On
+
+### Platforms Move Out of Core: Feishu/Lark, QQ Bot, DingTalk, Weixin
+
+Exact wording from the release: "Feishu / Lark, QQ Bot, DingTalk and Weixin now run as plugins instead of in core. Existing homes that use them get the plugin installed automatically; Feishu is installed by default and stays idle until configured."
+
+For existing homes this is close to a no-op: the plugin install is automatic, so there is nothing to run by hand. Two things deserve attention anyway. First, if you don't use Feishu/Lark, note that the plugin ships installed by default and simply idles until configured — leave it or manage it like any other plugin. Second, re-check your platform configuration after updating; a move out of core is exactly when stale assumptions bite. The [messaging docs](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/) list the plugin packages — `hermes-feishu`, `hermes-qqbot`, `hermes-weixin`, `hermes-dingtalk` — and the [plugins feature page](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins) covers managing them.
+
+For evaluators, this is the strategic signal: platform integrations are becoming optional layers rather than core surface area, which keeps the core lean and keeps you in control of what's installed.
+
+### ByteRover and RetainDB Memory Providers Are Gone
+
+The second removal is blunter: "The ByteRover and RetainDB memory providers are removed." If you used either, you need a migration plan. The [memory docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory) still name six external providers: Honcho, Hindsight, Supermemory, Mem0, OpenViking and Holographic. External providers run alongside built-in memory, never replacing it — and built-in memory is unaffected by this removal: `MEMORY.md` (2,200 chars, ~800 tokens) and `USER.md` (1,375 chars, ~500 tokens) in `~/.hermes/memories/`, injected as a frozen snapshot at session start.
+
+What the sources don't establish: whether anything can be exported from ByteRover or RetainDB, or why they were removed. The only hint in the materials is that they're described as "unsupported Hermes Labs ByteRover and RetainDB plugins." Verify what data you still need before you update, then plan the move to a remaining provider.
+
+## The Rest of the Stable Tag: What Else Changed
+
+The v0.23.6 tag bundles a long list of smaller items worth a skim:
+
+- A cron Inbox in Desktop and Web: scheduled-job results land in the profile's Inbox and can be continued in place ([cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron)).
+- `/loop --forever` and `--later`; `/mute` as a per-chat toggle.
+- Status bars and `/usage` now show whether the prompt cache is live or cold, with time left.
+- Home-channel warnings before a Nous Portal sign-in expires.
+- Opt-in Matrix catch-up of messages sent while the gateway was down.
+- Agent-CLI providers pooling several logins per profile; cost multipliers in window-plan model pickers.
+- The WhatsApp Web build pinned in `config.yaml`.
+- Slash-command consolidation: `/verbose` is now the one detail command; several commands folded into their parents.
+- Opt-in typed-graph mode for the llm-wiki skill; faster plugin and package-manager passes; a large batch of new plugin-catalog entries.
+
+## Behavior Changes Hiding in the Fine Print
+
+### Twelve Platforms No Longer Re-Enable on Credentials Alone
+
+Per the docs: "Earlier releases let the mere presence of credentials re-enable twelve platforms (Weixin, WhatsApp Cloud, Home Assistant, Email, SMS, DingTalk, Feishu, WeCom, WeCom callback, BlueBubbles, QQ Bot, Yuanbao) regardless of that key. If you relied on that, the gateway now logs one WARNING per affected platform at startup so it does not just go dark." If any of your platforms were enabled by credentials alone, watch the startup log and re-enable each platform explicitly. The docs don't name the setting that now gates these platforms, so treat credential presence as no longer sufficient anywhere in your config.
+
+### Time-Based Session Resets Now Warn
+
+Gateway conversations do not reset on inactivity — use `/new` or `/reset`. If you depended on time-based resets, `session_reset.mode` (idle/daily/both) now warns at startup; to keep time-based resets, install the catalog plugin that reads the same block: `hermes plugins install hermes-session-reset-policy`.
+
+### The MCP Catalog Is Gone
+
+From the [MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp): "The MCP catalog was removed. Earlier releases shipped a catalog of reviewed MCP servers, installed with `hermes mcp install <name>`." `hermes mcp install`, `hermes mcp catalog` and `hermes mcp picker` now only print the `hermes mcp add` command to use instead. Servers you installed from the catalog keep working unchanged as ordinary `mcp_servers` entries in `config.yaml` — no action needed for anything already running. New servers go in via `hermes mcp add`, covered next.
+
+## The Canary's MCP Flip: What Changes and Why It Matters
+
+Everything in this section is from the [December 4 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261204T064749Z-v0.23.6) — none of it is in a stable release yet, and which stable version it lands in is not established by these sources.
+
+The headline: auto protocol flips to **SDK v2 server/discover-first** with 2026-07-28 404 handling. The policy around it is extracted into a fail-closed `policy.py`, deprecated timing knobs now warn, and the CLI reload path moved to diff reconcile. Alongside the protocol work, the `hermes mcp` CLI is simplified to "6 verbs + `get`/`logout`/`--json`", `--connect-timeout` is removed, and `reload.mcp` switched to diff reconcile.
+
+Under the hood, the cleanup is extensive: MCP auth unified under `tools/mcp/auth`, with state and runtime collapsed into two modules and seven legacy modules deleted; `tools/mcp/reconcile.py` extracted while keeping `discovery.py` under 1,000 lines; `schema_cache` folded into `schema`; `server_run`, `health` and `tool_rows` unified into `tools/mcp/connection` with generation fencing; the OAuth coordinator, dashboard flows and device flow collapsed; and CI's twelve serial lint guards collapsed into one concurrent `scripts/check` step (#163577).
+
+Read together, this is a consolidation pass: fewer modules, stricter failure behavior, and discovery that leads with what the server actually exposes. Worth watching even if you never touch a config flag.
+
+## How to Add MCP Servers Today
+
+This part is documented, current behavior — it works in v0.23.6 today and is the syntax the canary keeps. Servers are plain entries in `config.yaml`:
+
+```yaml
+mcp_servers:
+  filesystem:
+    command: "npx"
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/user/projects"]
+```
+
+```
+hermes mcp add deepwiki --url https://mcp.deepwiki.com/mcp
+hermes mcp add linear --url https://mcp.linear.app/mcp --auth oauth
+hermes mcp add filesystem --command npx --args -y @modelcontextprotocol/server-filesystem /home/user/projects
+```
+
+Details worth memorizing from the [MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp): `--env KEY=VALUE` passes environment variables to a stdio server, and `--args` must come last. `hermes mcp add --preset codex` fills transport details for known servers. If a server can't be reached, Hermes offers to save it disabled so you can fix the problem and run `hermes mcp test <name>` later. To load a newly added server into a running session, start a new session or run `/reload mcp`. For interactive OAuth, `hermes mcp login <server>` is the documented path. The canary notes also reference `hermes mcp list --json`, `hermes mcp get` and `hermes mcp logout`; the full six-verb list is not established by these sources.
+
+## Two Documented MCP Pitfalls (and Fixes)
+
+### Interactive OAuth vs. Config Auto-Reload
+
+Config auto-reload gives MCP connections a 30-second timeout — not enough for interactive OAuth. The documented fix: add the entry, then run `hermes mcp login <server>` from a fresh terminal; it waits the full five minutes, and `oauth.timeout` extends it.
+
+### DCR-less Servers Like Google Drive
+
+Servers without dynamic client registration — Google Drive is the docs' example — reject the registration step with a 400 while still serving `tools/list` without auth, so the docs describe a login that can look successful while every real tool call later times out. The fix: supply your own OAuth client.
+
+### Limits and Defaults Worth Knowing
+
+Vendor `_meta` is surfaced; keys under protocol-reserved prefixes (a `modelcontextprotocol` or `mcp` label followed by another label, e.g. `modelcontextprotocol.io/...`) are dropped, matching the MCP spec's key-name rules. Otherwise:
+
+| Setting | Value |
+|---|---|
+| Max HTTP response / single SSE event | 10 MiB |
+| Legacy SSE (`transport: sse`) per-event cap | 1 MiB, no way to raise it |
+| Sampling `max_tokens_cap` | 4096 |
+| Sampling `timeout` | 30 s |
+| Sampling `max_rpm` | 10 |
+| Sampling `max_tool_rounds` | 5 |
+| Elicitation requirement | mcp Python SDK >= 1.11.0 |
+| Config auto-reload MCP timeout | 30 s |
+| `hermes mcp login` wait | 5 minutes (extendable via `oauth.timeout`) |
+
+Note that elicitation — structured questions via `elicitation/create` — is declined by cron and other unattended sessions, and URL-mode elicitations are declined as unsupported.
+
+## Other Canary Fixes Worth Knowing
+
+- Request-local 404 tracking and waking parked servers on reload; reverse-DNS `io.modelcontextprotocol/*` `_meta` keys stripped.
+- Credential URLs/args redacted in `list --json` and `get`; `transport_identity_digest` made fail-closed for non-view keys.
+- WhatsApp: top-level `<status>` stanzas are now acked, so inbound is no longer held for 50 minutes.
+- Desktop: the dead-session prune no longer deletes fresh new-chat drafts (HADESK-214); sidebar subagent popovers hydrate from the live-work roster.
+- Homes sharing one `auth.json` through symlinks take the same lock; `subagent.roster` includes profile-fenced live child tasks.
+- Bot Mode's group chat UI aligned with the redesigned Portal chat (#163361); the OpenRouter/Nous picker keeps only the newest version of each model line.
+
+Contributors on the canary: @alt-glitch (27 commits), @BearHuddleston (13), @c2h5oh (11), @ghgoodreau (10), plus nine one-commit contributors.
+
+## Migration Checklist
+
+1. **Update per channel.** Microsoft Store app via the Store; CLI via `hermes update` or re-run the installer one-liner; Docker / Hermes Cloud via `nousresearch/hermes-agent:stable` (or `:latest`). Desktop installed from the installer (`.exe`/`.dmg`) sees no change this release — it updates with the next bundled release.
+2. **Confirm platform plugins.** If you use Feishu / Lark, QQ Bot, DingTalk or Weixin, the plugin is installed automatically; re-check platform configuration after the move out of core.
+3. **Scan startup logs.** Watch for one WARNING per affected platform and re-enable explicitly any of the twelve credential-only platforms you relied on.
+4. **Migrate memory providers.** ByteRover/RetainDB users: plan a move to Honcho, Hindsight, Supermemory, Mem0, OpenViking or Holographic. Built-in `MEMORY.md`/`USER.md` in `~/.hermes/memories/` is unaffected.
+5. **Retire catalog habits.** `hermes mcp install` / `catalog` / `picker` now only print the equivalent `hermes mcp add` command; existing servers keep working.
+6. **Add servers the current way.** `hermes mcp add` with `--url`, `--auth oauth`, or `--command`/`--args`; `--env KEY=VALUE` for stdio env; `--args` last; `--preset codex` for known servers.
+7. **Load servers into sessions.** Run `/reload mcp` or start a new session; if a server was saved disabled, fix it and run `hermes mcp test <name>`.
+8. **Handle OAuth properly.** Add the entry first, then `hermes mcp login <server>` from a fresh terminal; `oauth.timeout` extends the five-minute wait. For DCR-less servers like Google Drive, supply your own OAuth client.
+9. **Restore time-based resets if needed.** If you depended on them, install the catalog plugin: `hermes plugins install hermes-session-reset-policy`.
+10. **Check cron delivery targets.** Jobs created from a Desktop/Web chat that isn't the canonical Bot Chat default to `"inbox"` — each run's session files into the profile's Inbox, continuable in place; script-only (`no_agent`) jobs keep their old default and refuse an explicit inbox target.
+11. **Re-learn slash commands.** `/verbose` is the one detail command; several commands were folded into their parents.
+12. **Watch for v0.24.0**, which ships the full curated notes for this window.
+
+## How This Guide Was Built
+
+This post was written entirely from the official [GitHub release notes for v0.23.6](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6), the [December 4 canary release notes](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261204T064749Z-v0.23.6), and the official Hermes Agent documentation: [MCP](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), [memory](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory), [messaging](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/), [cron](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron), [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode), the [developer guide on stable releases](https://hermes-agent.nousresearch.com/docs/developer-guide/stable-releases), and the [docs index](https://hermes-agent.nousresearch.com/docs). We performed no hands-on testing, ran no benchmarks, and performed no upgrades for this article. Every claim above traces to those sources, and anything they leave open is flagged as not established.
+
+## FAQ
+
+**Do I need to do anything for the Feishu/Lark, QQ Bot, DingTalk and Weixin plugin move?**
+No manual install. Existing homes get the plugin installed automatically; Feishu is installed by default and stays idle until configured. Re-check your platform configuration after updating, and manage the plugins via the packages listed in the messaging docs.
+
+**I used ByteRover or RetainDB for memory — what now?**
+Plan a migration to a remaining external provider: Honcho, Hindsight, Supermemory, Mem0, OpenViking or Holographic. Built-in `MEMORY.md`/`USER.md` in `~/.hermes/memories/` is unaffected. Whether data can be exported from either removed provider is not established by the sources.
+
+**What's the right way to add an MCP server after the catalog removal?**
+`hermes mcp add`, with `--url`, `--auth oauth`, or `--command`/`--args` (`--env KEY=VALUE` for stdio env vars, `--args` last, `--preset codex` for known servers). Catalog-installed servers keep working as `mcp_servers` entries in `config.yaml`.
+
+**Is the MCP SDK v2 flip in a stable release yet?**
+No. It appears only in the canary.20261204T064749Z-v0.23.6 build published December 4, and which stable version it will land in is not established by these sources.
+
+**How do I update to v0.23.6?**
+Microsoft Store app via the Store; CLI via `hermes update` or the installer one-liner; Docker / Hermes Cloud via `nousresearch/hermes-agent:stable` (or `:latest`). Desktop installer (`.exe`/`.dmg`) builds see no change this release — they update with the next bundled release.
+
+## The Bottom Line
+
+Update to v0.23.6 now, through your normal channel. For most homes it's a "check your config, not your code" release: the platform-plugins move is automatic for existing users, and the memory-provider removal only bites ByteRover and RetainDB users, who should plan a migration before they need that data. The canary's MCP flip is the strategic story — SDK v2 server/discover-first discovery, fail-closed policy handling, and a smaller, consolidated MCP codebase all point toward a standards-based integration layer, exactly the anti-lock-in direction worth rewarding. Watch the [stable release channel](https://github.com/NousResearch/hermes-agent) for that flip, and watch v0.24.0, which carries the full curated notes for this window.
