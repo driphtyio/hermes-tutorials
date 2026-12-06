@@ -22220,10 +22220,11 @@
       "deviations": [
         "Judge substitute required by provider quota exhaustion; threshold_met false recorded, ranking-only.",
         "QA ran on vibe glm-5.3 (same family as the winner) because claude-sonnet CLI and every fallback chain failed; QA was additionally run by the orchestrator as a manual read-through.",
-        "post-QA re-judge of the shipped text returned a bimodal 3.68 mean (median 3.00) on unchanged facts; recorded rather than chased with edits."
+        "post-QA re-judge of the shipped text returned a bimodal 3.68 mean (median 3.00) on unchanged facts; recorded rather than chased with edits.",
+        "post_url corrected to the dated route the blog actually serves (/blog/<date>-<slug>/); the undated probe 404s."
       ],
       "post_path": "src/content/blog/2026-12-06-hermes-agent-v0236-release-mcp-flip.mdx",
-      "post_url": "https://hermes-tutorials.dev/blog/hermes-agent-v0236-release-mcp-flip/"
+      "post_url": "https://hermes-tutorials.dev/blog/2026-12-06-hermes-agent-v0236-release-mcp-flip/"
     }
   ],
   "leaderboard": [
