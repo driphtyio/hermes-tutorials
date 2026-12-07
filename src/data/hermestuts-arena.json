@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 97
+    "total_matches": 98
   },
   "model_pool": [
     {
@@ -744,13 +744,15 @@
       },
       "glm-5.3-flash": {
         "availability": 100.0,
-        "total_calls": 8,
-        "successes": 8
+        "total_calls": 9,
+        "successes": 9,
+        "status": "active"
       },
       "muse-spark-1.3-contributor": {
         "availability": 100.0,
-        "total_calls": 8,
-        "successes": 8
+        "total_calls": 9,
+        "successes": 9,
+        "status": "active"
       },
       "longcat-2.0": {
         "availability": 100,
@@ -763,18 +765,20 @@
         "successes": 1
       },
       "mimo-v2.6-flash": {
-        "total_calls": 9,
-        "successes": 8,
+        "total_calls": 10,
+        "successes": 9,
         "failures": 0,
-        "availability": 88.9,
-        "last_failure": null
+        "availability": 90.0,
+        "last_failure": null,
+        "status": "active"
       },
       "gpt-6-luna": {
-        "total_calls": 9,
+        "total_calls": 10,
         "successes": 8,
-        "failures": 0,
-        "availability": 88.9,
-        "last_failure": null
+        "failures": 1,
+        "availability": 80.0,
+        "last_failure": null,
+        "status": "active"
       },
       "beam-free": {
         "matches": 1,
@@ -800,18 +804,18 @@
         "best_score": 7.72
       },
       "minimax-m3.1-flash": {
-        "total_calls": 7,
-        "successes": 7,
+        "total_calls": 8,
+        "successes": 8,
         "availability": 100.0,
         "reliability": 1.0,
-        "status": "untested"
+        "status": "active"
       },
       "deepseek-v4.1-flash": {
-        "total_calls": 50,
-        "successes": 45,
-        "availability": 90.0,
+        "total_calls": 51,
+        "successes": 46,
+        "availability": 90.2,
         "reliability": 0.9,
-        "status": "partial"
+        "status": "active"
       },
       "longcat-2.5-preview-free": {
         "total_calls": 23,
@@ -828,12 +832,12 @@
         "status": "partial"
       },
       "claude-haiku-5-5": {
-        "total_calls": 19,
+        "total_calls": 20,
         "successes": 15,
-        "availability": 78.9,
+        "availability": 75.0,
         "reliability": 0.79,
-        "status": "partial",
-        "failures": 1,
+        "status": "active",
+        "failures": 2,
         "last_failure": "2026-12-05: opendesign 524 -> tokenharbor 401"
       },
       "cline-pass/qwen3.8-max": {
@@ -953,11 +957,11 @@
         "status": "untested"
       },
       "hy4-flash": {
-        "total_calls": 7,
-        "successes": 7,
+        "total_calls": 8,
+        "successes": 8,
         "availability": 100.0,
         "reliability": 1.0,
-        "status": "untested"
+        "status": "active"
       }
     },
     "last_updated": "2026-12-04"
@@ -22225,6 +22229,178 @@
       ],
       "post_path": "src/content/blog/2026-12-06-hermes-agent-v0236-release-mcp-flip.mdx",
       "post_url": "https://hermes-tutorials.dev/blog/2026-12-06-hermes-agent-v0236-release-mcp-flip/"
+    },
+    {
+      "match_id": "arena-hermes-agent-personality-soul-md-guide-2026",
+      "date": "2026-12-07",
+      "topic": "Hermes Agent Personality and SOUL.md: Presets, Custom Personalities, and Per-Instance Identity (2026)",
+      "slug": "hermes-agent-personality-soul-md-guide-2026",
+      "type": "content",
+      "category": "features",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek-v4.1-flash (cron job ab2b7a0a375a)",
+      "plan_model": "glm-5.3 (cline-pass declared -> served by vibe)",
+      "research_model": "in-session dossier from firecrawl-saved official docs (research lane not dispatched; 4 sources saved full-page, source-manifest clean)",
+      "brief_contract": true,
+      "plan_gate": {
+        "mode": "shadow",
+        "gate": "ok",
+        "ambiguity_risk": 0.38,
+        "contract_state": "A",
+        "flagged": false
+      },
+      "research": {
+        "lane": "in-session (firecrawl --save x4, HTTP 200, manifest clean)",
+        "sources": [
+          "https://hermes-agent.nousresearch.com/docs/user-guide/features/personality",
+          "https://hermes-agent.nousresearch.com/docs/guides/use-soul-with-hermes",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/features/context-files",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/configuration"
+        ]
+      },
+      "builder_roster": [
+        "deepseek-v4.1-flash (vibe)",
+        "mimo-v2.6-flash (opencode-go)",
+        "glm-5.3-flash (vibe)",
+        "muse-spark-1.3-contributor (opencode-go)",
+        "gpt-6-luna (tokenharbor)",
+        "claude-haiku-5-5 (tokenharbor)",
+        "hy4-flash (opencode-go)",
+        "minimax-m3.1-flash (cline-pass)"
+      ],
+      "results": [
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "words": 2603,
+          "score": 9.07,
+          "status": "winner",
+          "per_pass_scores": [
+            9.35,
+            9.45,
+            8.4
+          ],
+          "spread": 1.05
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "words": 2582,
+          "score": 8.53,
+          "status": "scored",
+          "per_pass_scores": [
+            9.0,
+            8.4,
+            8.2
+          ],
+          "spread": 0.8
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "words": 2531,
+          "score": 8.48,
+          "status": "scored",
+          "per_pass_scores": [
+            7.85,
+            8.35,
+            9.25
+          ],
+          "spread": 1.4
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "cline-pass",
+          "words": 2606,
+          "score": 8.35,
+          "status": "scored",
+          "per_pass_scores": [
+            8.35,
+            8.35,
+            8.35
+          ],
+          "spread": 0.0
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "words": 2174,
+          "score": 8.12,
+          "status": "scored",
+          "per_pass_scores": [
+            8.35,
+            8.1,
+            7.9
+          ],
+          "spread": 0.45
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "words": 2253,
+          "score": 8.03,
+          "status": "scored",
+          "per_pass_scores": [
+            7.6,
+            7.85,
+            8.65
+          ],
+          "spread": 1.05
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "words": 0,
+          "score": 0.0,
+          "status": "dnf",
+          "per_pass_scores": [],
+          "error": "Empty response (TH truncated, finish_reason=length); TH1 402 — no substitution made"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "words": 0,
+          "score": 0.0,
+          "status": "dnf",
+          "per_pass_scores": [],
+          "error": "Empty response (TH truncated, finish_reason=length); TH1 402 — no substitution made"
+        }
+      ],
+      "judge_model": "qwen3.7-flash (tokenharbor, 3-pass multipass, content rubric, source pack)",
+      "judge_notes": "Batch means from tb-judge-multipass.py --passes 3 with the 4 saved doc pages as the source pack (04-configuration truncated at the 200k cap). Winner re-judged on the shipped text in a fresh dir at 5 passes: mean 8.84 (per-pass 8.05/9.30/9.35/8.25/9.25, median 9.25). Judge noise visible: minimax returned an identical 8.35 on all three passes, hy4 ranged 7.85-9.25.",
+      "winner": "deepseek-v4.1-flash",
+      "winner_judge_mean": 9.07,
+      "final_judge_mean": 8.84,
+      "winner_pre_qa_mean": 9.07,
+      "shipped_text_judge_mean": 8.84,
+      "shipped_text_per_pass": [
+        8.05,
+        9.3,
+        9.35,
+        8.25,
+        9.25
+      ],
+      "shipped_text_median": 9.25,
+      "threshold_met": true,
+      "threshold_note": "3-pass batch mean 9.07 and 5-pass shipped-text mean 8.84 both >= 7.5",
+      "verification_status": "needs_validation",
+      "verification_note": "qa-claim-vote.py extractor returned 0 claims (extractor DNF on opendesign/deepseek-v4-flash), so no claim-level verification; QA defects were fixed by hand and documented below",
+      "qa_model": "opendesign/deepseek-v4-flash (qa-glm53 chain fell through commandcode 429 -> opencode-go empty -> zai 429)",
+      "qa_verdict": "FAIL (3 defects, report truncated at model output limit)",
+      "qa_defects": [
+        "example miscount ('Eight lines' -> seven lines, six behavioural) — fixed",
+        "unsupported firsthand output claim ('difference in output is unmistakable') — reworded to the docs' mechanism",
+        "truncation figures over-attributed to SOUL.md specifically — reworded as shared context-file truncation"
+      ],
+      "selection_note": "Winner by 0.54 over muse-spark with the cleanest pass spread of the top three. Post-QA edits added the missing external authority links (5 -> 15 occurrences, 13 unique) and fixed three QA defects; shipped-text re-judge 8.84 kept it in first place.",
+      "deviations": [
+        "DEDUP: blog already had hermes-instructions-soul-agents-personality-2026 (.md, 2026-10-15) covering file placement; this post is scoped to the preset catalogue, custom personalities, prompt stack and scanner/reset behaviour, and cross-links the earlier post in the intro. The earlier post explicitly listed 'built-in preset names not extracted' as an open gap.",
+        "Two lanes DNF'd on tokenharbor (TH1 402 + truncated empty responses). No substitution made — both recorded as DNF.",
+        "Research lane not dispatched (8 hosted docs pages in-session); recorded as in-session dossier.",
+        "Chapter-1 two-layer framing overlaps the Oct-15 companion post by design (orientation), trimmed to one section."
+      ],
+      "post_path": "src/content/blog/hermes-agent-personality-soul-md-guide-2026.mdx",
+      "post_url": "https://hermes-tutorials.dev/blog/hermes-agent-personality-soul-md-guide-2026/"
     }
   ],
   "leaderboard": [
@@ -22232,10 +22408,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "opendesign",
       "family": "deepseek",
-      "matches": 73,
-      "wins": 18,
+      "matches": 74,
+      "wins": 19,
       "losses": 55,
-      "avgScore": 7.99,
+      "avgScore": 8.0,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -22243,9 +22419,9 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 63,
+      "matches": 64,
       "wins": 12,
-      "losses": 51,
+      "losses": 52,
       "avgScore": 7.86,
       "bestScore": 9.75,
       "rank": 2
@@ -22254,7 +22430,7 @@
       "model": "gpt-6-luna",
       "provider": "opendesign",
       "family": "gpt",
-      "matches": 56,
+      "matches": 57,
       "wins": 9,
       "losses": 47,
       "avgScore": 7.74,
@@ -22265,7 +22441,7 @@
       "model": "claude-haiku-5-5",
       "provider": "claude-cli",
       "family": "claude",
-      "matches": 42,
+      "matches": 43,
       "wins": 7,
       "losses": 35,
       "avgScore": 7.66,
@@ -22309,10 +22485,10 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 41,
+      "matches": 42,
       "wins": 4,
-      "losses": 37,
-      "avgScore": 7.52,
+      "losses": 38,
+      "avgScore": 7.53,
       "bestScore": 9.05,
       "rank": 8
     },
@@ -22320,10 +22496,10 @@
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 38,
+      "matches": 39,
       "wins": 3,
-      "losses": 35,
-      "avgScore": 7.48,
+      "losses": 36,
+      "avgScore": 7.5,
       "bestScore": 8.7,
       "rank": 9
     },
@@ -22331,10 +22507,10 @@
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 58,
+      "matches": 59,
       "wins": 3,
-      "losses": 55,
-      "avgScore": 7.44,
+      "losses": 56,
+      "avgScore": 7.46,
       "bestScore": 9.45,
       "rank": 10
     },
@@ -22353,11 +22529,11 @@
       "model": "hy4-flash",
       "provider": "opendesign",
       "family": "tencent",
-      "matches": 16,
+      "matches": 17,
       "wins": 2,
-      "losses": 14,
-      "avgScore": 7.22,
-      "bestScore": 8.47,
+      "losses": 15,
+      "avgScore": 7.29,
+      "bestScore": 8.48,
       "rank": 12
     },
     {
@@ -22559,8 +22735,8 @@
       "rank": 30
     }
   ],
-  "last_updated": "2026-12-06",
-  "total_matches": 97,
+  "last_updated": "2026-12-07",
+  "total_matches": 98,
   "retired_models": [
     {
       "model": "mimo-v2.5",

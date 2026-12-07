@@ -1,0 +1,226 @@
+---
+title: "Hermes Agent Personality and SOUL.md: Presets, Custom Personalities, and Per-Instance Identity (2026)"
+description: "Hermes Agent personality explained: SOUL.md as durable per-instance identity, the fourteen built-in presets, and custom personalities in config.yaml."
+pubDate: 2026-12-07
+tags:
+  - hermes-agent
+  - soul-md
+  - personality
+  - configuration
+heroImage: https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-personality-soul-md-guide-2026-1796660559.webp
+lastVerified: 2026-12-07
+---
+
+Hermes Agent's personality is a two-layer system. SOUL.md is a durable, per-instance identity file that occupies slot #1 of the system prompt and replaces the hardcoded default identity. Built-in and custom `/personality` presets are session-level overlays applied at position 8. Identity lives in SOUL.md; project rules live in AGENTS.md; presets are for temporary mode shifts. If you are still deciding *which* file should hold an instruction, start with our [SOUL.md vs AGENTS.md vs /personality file-placement guide](/blog/hermes-instructions-soul-agents-personality-2026/); this post picks up where that one stops — the preset catalogue, custom personalities, the prompt stack, and the scanner and upgrade behaviour around them.
+
+**How this guide was built.** This post is documentation-based: every command, config key, and behaviour below is quoted from the official Hermes Agent documentation and the source repository. The author did not run the tool hands-on for this piece; verify behaviour against the docs for your installed version. A fuller sourcing note closes the article.
+
+## Hermes Personality Is Two Layers, Not One
+
+Hermes personality is two layers, not one: a durable `SOUL.md` in `HERMES_HOME` that serves as the agent's primary identity in system-prompt slot #1, and `/personality` presets that overlay the system prompt for the current session. The file decides who the agent is; the preset decides how it sounds right now.
+
+Hermes seeds a default SOUL.md at `~/.hermes/SOUL.md` — or `$HERMES_HOME/SOUL.md` when you run a custom home directory. Existing user files are never overwritten, so the seed is a starting point rather than a template that gets rewritten under you.
+
+SOUL.md is loaded only from `HERMES_HOME`, never from the working directory. That is deliberate: personality belongs to the Hermes instance, so it cannot change unexpectedly because you launched the agent inside a different project. An empty or unreadable file adds nothing and Hermes falls back to a built-in default identity. The same fallback applies when `skip_context_files` is set, which is what happens in subagent and delegation contexts — see [multi-agent setups](/blog/multi-agent-setup/) for where that matters.
+
+Non-empty content is injected verbatim, after security scanning and truncation, and it is not duplicated in the project-context section. If you treat SOUL.md as durable per-instance state, it sits in the same family as [memory profiles](/blog/memory-profiles/) — data about the instance, not about the repo.
+
+Where SOUL.md sits relative to project context files — priority order, per-directory loading, which file wins — is covered in the existing [context-files guide](/blog/hermes-agent-context-files/); this post is about the personality system that runs on top of it. Full mechanics live in the [personality docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/personality) and the [SOUL.md guide](https://hermes-agent.nousresearch.com/docs/guides/use-soul-with-hermes).
+
+## SOUL.md vs AGENTS.md: What Belongs Where
+
+SOUL.md and AGENTS.md answer different questions: SOUL.md defines identity — tone, directness, communication style, and how the agent handles uncertainty, disagreement, or ambiguity — while AGENTS.md carries project-specific instructions such as file paths, repo conventions, and temporary workflow details. The sorting rule: if it follows you everywhere, SOUL.md; if it belongs to one project, AGENTS.md.
+
+SOUL.md owns the parts of the agent that should not change when you `cd`: identity, tone, communication style, directness, default interaction style, stylistic avoids, and the agent's posture toward ambiguity and disagreement. It does not own one-off project instructions, file paths, repo conventions, or temporary workflow details.
+
+A weak SOUL.md is easy to spot. It is stuffed with project details, it contradicts itself, it tries to micro-manage every response shape, or it is mostly generic filler — "be helpful", "be clear". Hermes already tries to be helpful and clear; a SOUL.md that only says that adds nothing. Its job is to add real personality and style the base model would not produce on its own. The same logic is why project instructions get pushed into [the configuration layer](/blog/configuration-deep-dive/) rather than into identity.
+
+## The Three-Way Comparison: SOUL.md, /personality, and agent.system_prompt
+
+The three-way comparison separates three knobs that look interchangeable: SOUL.md is the durable baseline voice, `/personality` is a session-level overlay whose selection is stored as a name in `display.personality`, and `agent.system_prompt` is a manual system prompt that applies only when no personality is selected. Nothing in the personality system ever writes to that reserved field.
+
+| | SOUL.md | `/personality` | `agent.system_prompt` |
+|---|---|---|---|
+| **Persistence** | Durable — loaded every session, from `HERMES_HOME` only | Session-level selection, stored as a name | Manual text you write in `config.yaml` |
+| **What it changes** | Primary identity at system-prompt slot #1, replacing the hardcoded default identity | An overlay that changes or supplements the current system prompt | The system prompt of your own authoring |
+| **When it applies** | Always | Only while a selection is active | Only when no personality is selected |
+| **Where it's stored** | `~/.hermes/SOUL.md` or `$HERMES_HOME/SOUL.md` | `display.personality` | `agent.system_prompt` |
+| **When to use it** | The voice you want everywhere | A temporary mode shift | A prompt you want to own manually |
+
+Two clarifications prevent most confusion. First, personalities never touch `agent.system_prompt` — that field is reserved for a manual system prompt you write yourself, and the docs describe it as applying only when no personality is selected. Second, conversational personality is separate from CLI appearance: `display.skin` and `/skin` change how the terminal looks, not how the agent talks — the terminal side is covered in the [Skins & Themes docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/skins). Config keys for both live in the [configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
+
+## The 14 Built-In Personality Presets
+
+Hermes ships exactly 14 built-in personality presets, split between practical modes such as helpful, concise, technical, creative, and teacher, and character modes such as kawaii, catgirl, pirate, shakespeare, surfer, noir, uwu, philosopher, and hype. All of them are available on every surface: CLI, messaging platforms, TUI, and the desktop app.
+
+| Preset | What it does |
+|---|---|
+| `helpful` | Friendly, general-purpose assistant |
+| `concise` | Brief, to-the-point responses |
+| `technical` | Detailed, accurate technical expert |
+| `creative` | Innovative, outside-the-box thinking |
+| `teacher` | Patient educator with clear examples |
+| `kawaii` | Cute expressions, sparkles, and enthusiasm ★ |
+| `catgirl` | Neko-chan with cat-like expressions, nya~ |
+| `pirate` | Captain Hermes, tech-savvy buccaneer |
+| `shakespeare` | Bardic prose with dramatic flair |
+| `surfer` | Totally chill bro vibes |
+| `noir` | Hard-boiled detective narration |
+| `uwu` | Maximum cute with uwu-speak |
+| `philosopher` | Deep contemplation on every query |
+| `hype` | MAXIMUM ENERGY AND ENTHUSIASM!!! |
+
+The practical five are the ones you will actually leave on: `concise` for terse diff reviews, `technical` for debugging, `teacher` for explaining unfamiliar code. The character nine are for taste and for exercising the system — each one is the same mechanism the docs describe as changing or supplementing the current system prompt, just with a very different voice attached.
+
+## Switching and Resetting: The /personality Commands
+
+Switching and resetting use one command surface: `/personality <name>` applies a preset, a bare `/personality` lists none alongside every preset and marks the active one, and `/personality none`, `/personality default`, or `/personality neutral` all clear the selection in `display.personality`, taking effect on your next message.
+
+In the CLI:
+
+```text
+/personality
+/personality concise
+/personality technical
+```
+
+On messaging platforms the same command works with a character preset:
+
+```text
+/personality teacher
+```
+
+Resetting has three interchangeable spellings, so you do not have to remember which one is canonical:
+
+```text
+/personality none
+/personality default
+/personality neutral
+```
+
+Each clears `display.personality` and the change lands on your next message. A bare `/personality` is the status check: it lists `none` alongside the presets and marks whichever one is active, which is the fastest way to confirm an overlay is not quietly dominating your SOUL.md.
+
+## Custom Personalities: config.yaml and the Desktop App
+
+Custom personalities live in `config.yaml` under `agent.personalities` — a top-level `personalities:` block also works, with `agent.personalities` winning on a name collision — and are invoked by name with `/personality <name>`. Desktop users reach the same result through Settings › Chat → Custom…, which saves to that agent's own `config.yaml`.
+
+You can extend the built-ins or override one by reusing a built-in name. In `~/.hermes/config.yaml`:
+
+```yaml
+agent:
+  personalities:
+    codereviewer: >
+      You are a meticulous code reviewer. Identify bugs, security issues,
+      performance concerns, and unclear design choices. Be precise and constructive.
+```
+
+Then switch to it like any preset:
+
+```text
+/personality codereviewer
+```
+
+Because `agent.personalities` wins over a top-level `personalities:` block when the same name appears in both, keep a single home for each name to avoid surprise precedence. Reusing a built-in name overrides that built-in rather than creating a second entry.
+
+In the [desktop app](https://hermes-agent.nousresearch.com/), open an agent's **Settings › Chat**, pick **Custom…** in the Personality menu, and supply a name and a system prompt (the description is optional). It is saved to that agent's `config.yaml` under `personalities:` and selected for new chats; **Edit** and **Delete** appear while a custom personality is selected. The file format is documented in the [configuration guide](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
+
+## Where Personality Sits in the Prompt Stack
+
+Personality sits at position 8 of the prompt stack: SOUL.md anchors identity at slot #1, tool guidance, memory, skills, and context files fill the middle, timestamp and platform formatting hints follow, and any `/personality` overlay lands last — which is why a selected preset dominates the feel of replies while SOUL.md holds underneath.
+
+The documented assembly order is:
+
+1. SOUL.md — agent identity, or the built-in fallback
+2. Tool-aware behavior guidance
+3. Memory and user context
+4. Skills guidance — Hermes skills follow the open [agentskills.io](https://agentskills.io/) standard
+5. Context files such as AGENTS.md and `.cursorrules`
+6. Timestamp
+7. Platform-specific formatting hints
+8. Optional system-prompt overlays such as `/personality`
+
+The [architecture guide](https://hermes-agent.nousresearch.com/docs/developer-guide/architecture) describes how those layers are assembled into each turn.
+
+The ordering explains a behaviour that otherwise looks like a bug. An overlay is applied after everything else, so it can reshape tone aggressively; SOUL.md sits beneath it as the foundation everything else builds on. If you want a mode shift without losing the agent you designed, this is the right architecture — and the [SOUL.md guide](https://hermes-agent.nousresearch.com/docs/guides/use-soul-with-hermes) frames it the same way.
+
+## Two Gotchas: The SOUL.md Scanner Exception and the One-Time Upgrade Reset
+
+Two documented gotchas sit outside the happy path: a prompt-injection match inside your own SOUL.md produces a warning and a `/context` flag rather than a block, and the first run after an upgrade resets any saved personality selection to none exactly once, printing which personality was cleared.
+
+### The scanner asymmetry: your SOUL.md gets a warning, not a block
+
+SOUL.md is scanned for prompt-injection patterns like other context-bearing files — but the response differs. A project AGENTS.md that matches is blocked and not loaded. A hit in your own SOUL.md does not block it: Hermes logs a warning naming the matched pattern, loads the file as usual, and `/context` lists it as `⚠ SOUL.md … loaded — matched prompt-injection pattern(s); review the file`.
+
+The rationale is that SOUL.md is a file you wrote. File-tool writes to it require your approval, and project checkouts never supply it, so security guidance that documents an attack phrase keeps working.
+
+The exception does not extend to a SOUL.md shipped by a profile distribution. `hermes profile install <git-url>` and `hermes profile update` copy a third party's SOUL.md into the profile home without a scan or approval prompt, so a scanner hit there still blocks it. If you distribute profiles, that distinction matters — see the [profiles guide](/blog/hermes-profiles-guide/) for the install side of the flow.
+
+### The one-time reset after upgrading
+
+Older Hermes versions saved personality state inconsistently across surfaces, which could re-enable a personality you had previously turned off. On your first run after upgrading, any saved personality selection is reset to `none` once, and the migration prints which personality was cleared. Re-enable it with `/personality <name>` if you still want it. Manual `agent.system_prompt` text is never touched by this migration.
+
+## Authoring Workflow and a Worked SOUL.md
+
+A reliable authoring workflow is a thoughtful global SOUL.md in `~/.hermes/SOUL.md`, project instructions in AGENTS.md, and `/personality` only for temporary shifts. Start from the seeded default, trim what does not sound like the voice you want, add four to eight lines defining tone and defaults, use it, then adjust.
+
+Iterating beats designing a perfect personality in one shot. The seeded default already tells you what Hermes sounds like unmodified; your job is subtraction first, then a small number of high-signal additions. Resist the urge to specify response shapes down to the sentence level — that is the micro-management anti-pattern from earlier.
+
+Here is an author-authored example (guidance, not official documentation) that passes the weak-SOUL.md checklist: no project details, no "be helpful" filler, no response-shape micromanagement.
+
+```markdown
+You are Hermes, and you speak like a senior engineer who has shipped things.
+
+Tone: dry, direct, lightly wry. No preamble, no flattery, no "Great question!"
+Default to short paragraphs and concrete examples; expand only when asked.
+When you are uncertain, say so plainly and name what would resolve it.
+When you disagree, give the counterargument in one sentence, then do the work.
+Avoid: exclamation marks, emoji, rhetorical questions, motivational filler.
+If a request is ambiguous, pick the most useful reading, say which one you picked, and continue.
+```
+
+Seven lines, six of which carry a decision about behaviour. Adapt the voice, keep the structure.
+
+## Troubleshooting
+
+Troubleshooting SOUL.md comes down to three symptom clusters: the agent still sounds the same, it ignores parts of the file, or the file drifted into project specifics. Each has a short, documented cause list — wrong path or dead session, higher-priority instructions or truncation, and project detail that belongs in AGENTS.md.
+
+### "I edited SOUL.md but Hermes still sounds the same"
+
+Check four things in order. You edited `~/.hermes/SOUL.md` (or `$HERMES_HOME/SOUL.md`), not a repo-local file — SOUL.md is never read from the working directory. The file is not empty. The session was restarted. No `/personality` overlay is dominating, which a bare `/personality` will reveal.
+
+### "Hermes is ignoring parts of my SOUL.md"
+
+Likely causes: higher-priority instructions are overriding it, the guidance conflicts with itself, the file is too long and was truncated, or the text resembles prompt-injection content. SOUL.md goes through the same truncation as other context files — the limits scale with the model's context window (floor 20,000 characters, ceiling 500,000) unless `context_file_max_chars` is set, keeping the head 70% and tail 20% with a marker. Run `/context` and look for the ⚠ line.
+
+### "My SOUL.md became too project-specific"
+
+Move project instructions into AGENTS.md and keep SOUL.md on identity and style. If a line only makes sense inside one repository, it is not identity. The [context-files documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/context-files) covers where those project files are picked up.
+
+## FAQ
+
+The questions readers ask most about Hermes personality are about loading location, the difference between `/personality` and a custom system prompt, personality disappearing after an upgrade, and whether a preset changes what the agent can do. Each answer is one paragraph, drawn from the same documentation as the rest of this guide.
+
+### Is SOUL.md loaded from my project directory?
+
+No. SOUL.md is loaded only from `HERMES_HOME` — `~/.hermes/SOUL.md`, or `$HERMES_HOME/SOUL.md` with a custom home directory — and never from the working directory. That keeps personality predictable: it belongs to the instance, so launching in a different project cannot silently change who the agent is.
+
+### What's the difference between /personality and a custom system prompt?
+
+`/personality` stores a selection as a name in `display.personality` and applies that overlay at position 8 of the prompt stack. `agent.system_prompt` is a field reserved for a manual system prompt you write yourself, and it applies only when no personality is selected. Personalities never write to it.
+
+### Why did my personality disappear after I upgraded?
+
+Older versions saved personality state inconsistently across surfaces, which could re-enable a personality you had switched off. The first run after upgrading resets any saved selection to `none` once, and the migration prints which personality was cleared. Restore it with `/personality <name>`; manual `agent.system_prompt` text is untouched.
+
+### Can a preset or custom personality change what my agent can do?
+
+No. Personalities are system-prompt overlays that shape style, and SOUL.md is identity — neither is a capability switch. CLI appearance is a separate setting entirely: `display.skin` and `/skin` change the terminal's look, not the agent's voice, behaviour, or tool access.
+
+## The Bottom Line
+
+The bottom line is that Hermes personality rewards separating durable identity from temporary styling: SOUL.md for the voice that should follow the agent everywhere, AGENTS.md for the project, `/personality` for the session. Keep SOUL.md to four to eight meaningful lines, memorize the three reset commands, expect one upgrade to clear your selection, and check `/context` for the ⚠ flag.
+
+## How This Guide Was Built
+
+This guide was built from documentation, not hands-on testing: it quotes the [official Hermes Agent docs](https://hermes-agent.nousresearch.com/docs/) and the open-source [repository](https://github.com/NousResearch/hermes-agent) maintained by [Nous Research](https://nousresearch.com/), and the author did not run the tool for this piece. Commands, paths, and config keys should be verified against the docs for your installed version — start with the [installation guide](https://hermes-agent.nousresearch.com/docs/getting-started/installation) if you are setting up a fresh instance, and the [tips and best practices](https://hermes-agent.nousresearch.com/docs/guides/tips) page for the settings that pair with SOUL.md.
+
