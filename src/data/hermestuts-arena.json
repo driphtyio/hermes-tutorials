@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 98
+    "total_matches": 99
   },
   "model_pool": [
     {
@@ -744,14 +744,14 @@
       },
       "glm-5.3-flash": {
         "availability": 100.0,
-        "total_calls": 9,
-        "successes": 9,
+        "total_calls": 10,
+        "successes": 10,
         "status": "active"
       },
       "muse-spark-1.3-contributor": {
         "availability": 100.0,
-        "total_calls": 9,
-        "successes": 9,
+        "total_calls": 10,
+        "successes": 10,
         "status": "active"
       },
       "longcat-2.0": {
@@ -765,16 +765,16 @@
         "successes": 1
       },
       "mimo-v2.6-flash": {
-        "total_calls": 10,
-        "successes": 9,
+        "total_calls": 11,
+        "successes": 10,
         "failures": 0,
         "availability": 90.0,
         "last_failure": null,
         "status": "active"
       },
       "gpt-6-luna": {
-        "total_calls": 10,
-        "successes": 8,
+        "total_calls": 11,
+        "successes": 9,
         "failures": 1,
         "availability": 80.0,
         "last_failure": null,
@@ -804,15 +804,15 @@
         "best_score": 7.72
       },
       "minimax-m3.1-flash": {
-        "total_calls": 8,
-        "successes": 8,
+        "total_calls": 9,
+        "successes": 9,
         "availability": 100.0,
         "reliability": 1.0,
         "status": "active"
       },
       "deepseek-v4.1-flash": {
-        "total_calls": 51,
-        "successes": 46,
+        "total_calls": 52,
+        "successes": 47,
         "availability": 90.2,
         "reliability": 0.9,
         "status": "active"
@@ -832,8 +832,8 @@
         "status": "partial"
       },
       "claude-haiku-5-5": {
-        "total_calls": 20,
-        "successes": 15,
+        "total_calls": 21,
+        "successes": 16,
         "availability": 75.0,
         "reliability": 0.79,
         "status": "active",
@@ -957,8 +957,8 @@
         "status": "untested"
       },
       "hy4-flash": {
-        "total_calls": 8,
-        "successes": 8,
+        "total_calls": 9,
+        "successes": 9,
         "availability": 100.0,
         "reliability": 1.0,
         "status": "active"
@@ -22401,6 +22401,177 @@
       ],
       "post_path": "src/content/blog/hermes-agent-personality-soul-md-guide-2026.mdx",
       "post_url": "https://hermes-tutorials.dev/blog/hermes-agent-personality-soul-md-guide-2026/"
+    },
+    {
+      "match_id": "arena-hermes-usecase-cron-reporting-20261208",
+      "date": "2026-12-08",
+      "topic": "Cron-Driven Reporting: Build an Automated Daily Report Pipeline with Hermes Agent",
+      "slug": "hermes-agent-cron-driven-reporting",
+      "type": "content",
+      "category": "use-case",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek-v4.1-flash (cron job f470e22a-623)",
+      "plan_model": "glm-5.3 (zai)",
+      "research_model": "mimo-v2.6-pro (commandcode declared -> served xiaomi; 2286-word dossier)",
+      "brief_contract": true,
+      "research": {
+        "lane": "mimo-v2.6-pro via commandcode->xiaomi, 2286-word dossier, clean",
+        "sources": [
+          "https://hermesagent.com/docs/user-guide/features/cron",
+          "https://hermesagent.com/docs/guides/automate-with-cron",
+          "https://hermesagent.com/docs/user-guide/messaging",
+          "https://hermesagent.com/docs/user-guide/features/skills",
+          "https://hermesagent.com/docs/user-guide/cli",
+          "https://hermesagent.com/docs/user-guide/configuration"
+        ]
+      },
+      "builder_roster": [
+        "deepseek-v4.1-flash (vibe)",
+        "mimo-v2.6-flash (opencode-go)",
+        "glm-5.3-flash (vibe)",
+        "muse-spark-1.3-contributor (opencode-go)",
+        "gpt-6-luna (tokenharbor)",
+        "claude-haiku-5-5 (tokenharbor)",
+        "hy4-flash (opencode-go)",
+        "minimax-m3.1-flash (cline-pass)"
+      ],
+      "results": [
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "cline-pass",
+          "family": "minimax",
+          "words": 2254,
+          "score": 9.43,
+          "status": "winner",
+          "per_pass_scores": [
+            9.3,
+            9.3,
+            9.7
+          ],
+          "spread": 0.4,
+          "score_pre_qa": 9.43,
+          "shipped_text_per_pass": [
+            9.3,
+            9.3,
+            9.7
+          ]
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "words": 2178,
+          "score": 9.18,
+          "status": "scored",
+          "per_pass_scores": [
+            9.3,
+            9.3,
+            8.95
+          ],
+          "spread": 0.35
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "family": "tencent",
+          "words": 1830,
+          "score": 9.12,
+          "status": "scored",
+          "per_pass_scores": [
+            9.7,
+            8.7,
+            8.95
+          ],
+          "spread": 1.0
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "family": "deepseek",
+          "words": 2493,
+          "score": 9.12,
+          "status": "scored",
+          "per_pass_scores": [
+            9.7,
+            8.7,
+            8.95
+          ],
+          "spread": 1.0
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "words": 2055,
+          "score": 8.92,
+          "status": "scored",
+          "per_pass_scores": [
+            9.3,
+            8.5,
+            8.95
+          ],
+          "spread": 0.8
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "words": 2149,
+          "score": 8.77,
+          "status": "scored",
+          "per_pass_scores": [
+            8.7,
+            9.1,
+            8.5
+          ],
+          "spread": 0.6
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "family": "gpt",
+          "words": 2142,
+          "score": 8.48,
+          "status": "scored",
+          "per_pass_scores": [
+            8.6,
+            8.25,
+            8.6
+          ],
+          "spread": 0.35
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "family": "glm",
+          "words": 2403,
+          "score": 7.85,
+          "status": "scored",
+          "per_pass_scores": [
+            8.15,
+            8.1,
+            7.3
+          ],
+          "spread": 0.85
+        }
+      ],
+      "winner": "minimax-m3.1-flash",
+      "judge_model": "qwen3.7-flash (tokenharbor multipass, 3 passes, sources pack, mean>=7.5)",
+      "final_judge_mean": 9.43,
+      "winner_judge_mean": 9.43,
+      "winner_pre_qa_mean": 9.38,
+      "threshold_met": true,
+      "verification_status": "shipped-text 3-pass multipass with sources (9.30/9.30/9.70, spread 0.40); QA PASS after 2 rounds (5 then 3 defects fixed, all source-grounded)",
+      "qa": "PASS (claude-cli unavailable -> qa-glm53 fallback glm-5.3 via vibe/opencode-go; round1 FAIL 5 defects -> fixed; round2 PASS with 3 honesty-tightening defects -> fixed)",
+      "hero_image": "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/cron-driven-reporting-1796747073.webp",
+      "post_url": "https://hermes-tutorials.dev/blog/2026-12-08-hermes-agent-cron-driven-reporting/",
+      "deviations": [
+        "judge-draft-batch --sources is a no-op: batch means 6.05-7.70 (source-blind); re-judged all 8 with tb-judge-multipass --sources -> 7.85-9.38 (field reordered).",
+        "Winner is minimax-m3.1-flash at shipped-text 9.43; all 8 lanes >=7.5.",
+        "Two official docs sources conflict on natural-language schedules (automation guide: \"daily at 9am is not supported\"; cron reference: natural-language forms supported via croniter) -> all jobs use cron expressions and the conflict is documented in the post.",
+        "QA first pass (glm-5.3 via vibe) flagged a stale \"deliver: not specified\" claim; the automation guide documents --deliver, so wiring was corrected.",
+        "qa-report.md written into src/content/blog by qa-glm53 and moved out before build (known quirk)."
+      ]
     }
   ],
   "leaderboard": [
@@ -22408,10 +22579,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "opendesign",
       "family": "deepseek",
-      "matches": 74,
+      "matches": 75,
       "wins": 19,
-      "losses": 55,
-      "avgScore": 8.0,
+      "losses": 56,
+      "avgScore": 8.01,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -22419,9 +22590,9 @@
       "model": "glm-5.3-flash",
       "provider": "opencode-go",
       "family": "glm",
-      "matches": 64,
+      "matches": 65,
       "wins": 12,
-      "losses": 52,
+      "losses": 53,
       "avgScore": 7.86,
       "bestScore": 9.75,
       "rank": 2
@@ -22430,10 +22601,10 @@
       "model": "gpt-6-luna",
       "provider": "opendesign",
       "family": "gpt",
-      "matches": 57,
+      "matches": 58,
       "wins": 9,
-      "losses": 47,
-      "avgScore": 7.74,
+      "losses": 48,
+      "avgScore": 7.75,
       "bestScore": 9.73,
       "rank": 3
     },
@@ -22441,10 +22612,10 @@
       "model": "claude-haiku-5-5",
       "provider": "claude-cli",
       "family": "claude",
-      "matches": 43,
+      "matches": 44,
       "wins": 7,
-      "losses": 35,
-      "avgScore": 7.66,
+      "losses": 36,
+      "avgScore": 7.69,
       "bestScore": 9.37,
       "rank": 4
     },
@@ -22485,10 +22656,10 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 42,
+      "matches": 43,
       "wins": 4,
-      "losses": 38,
-      "avgScore": 7.53,
+      "losses": 39,
+      "avgScore": 7.56,
       "bestScore": 9.05,
       "rank": 8
     },
@@ -22496,21 +22667,21 @@
       "model": "minimax-m3.1-flash",
       "provider": "opencode-go",
       "family": "minimax",
-      "matches": 39,
-      "wins": 3,
+      "matches": 40,
+      "wins": 4,
       "losses": 36,
-      "avgScore": 7.5,
-      "bestScore": 8.7,
+      "avgScore": 7.55,
+      "bestScore": 9.43,
       "rank": 9
     },
     {
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 59,
+      "matches": 60,
       "wins": 3,
-      "losses": 56,
-      "avgScore": 7.46,
+      "losses": 57,
+      "avgScore": 7.48,
       "bestScore": 9.45,
       "rank": 10
     },
@@ -22529,11 +22700,11 @@
       "model": "hy4-flash",
       "provider": "opendesign",
       "family": "tencent",
-      "matches": 17,
+      "matches": 18,
       "wins": 2,
-      "losses": 15,
-      "avgScore": 7.29,
-      "bestScore": 8.48,
+      "losses": 16,
+      "avgScore": 7.39,
+      "bestScore": 9.12,
       "rank": 12
     },
     {
@@ -22735,8 +22906,8 @@
       "rank": 30
     }
   ],
-  "last_updated": "2026-12-07",
-  "total_matches": 98,
+  "last_updated": "2026-12-08",
+  "total_matches": 99,
   "retired_models": [
     {
       "model": "mimo-v2.5",
