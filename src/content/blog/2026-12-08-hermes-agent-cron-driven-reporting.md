@@ -216,3 +216,12 @@ Hermes cron suits scheduled reporting because the pieces you actually need live 
 ## How This Guide Was Built
 
 This guide is assembled from the official Hermes Agent documentation — the six pages linked inline above — and is **not** hands-on tested. Every command, flag, config key, path, and marker is quoted verbatim from those pages; the three job definitions combine the documentation's own gate and chaining examples into the reference pipeline described above. Where the documentation doesn't specify behaviour — delivery retry policy, output retention, or whether `no_agent` outputs can be chained — it is flagged as unspecified rather than guessed.
+
+<!-- crosslinks -->
+
+## 📖 Related Reads
+
+- **[ToolBrain](https://toolbrain.net/)** — tool reviews, LLM comparisons, and AI workflow guides
+- **[NoCode Insider](https://nocodeinsider.com/)** — AI workflow automation with no-code tools, agents, and APIs
+
+*Cross-links automatically generated from Hermes Tutorials.*
