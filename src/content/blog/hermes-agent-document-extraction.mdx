@@ -1,0 +1,133 @@
+---
+title: "Hermes Agent Document Extraction: How read_file Reads PDFs, Office Files, Notebooks, and SQLite (2026)"
+description: "How Hermes Agent's read_file turns PDFs, Office files, notebooks and SQLite into Markdown, plus the scanned-page coverage warning and two recovery paths."
+pubDate: 2026-12-10
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-document-extraction-1796921719.webp"
+tags: ["hermes-agent", "document-extraction", "pdf", "sqlite", "ocr", "tutorial"]
+lastVerified: "2026-12-10"
+---
+
+The official [documentation's extraction page](https://hermesagent.com/docs/user-guide/features/document-extraction) opens its scanned-PDF warning with a stark example: “198 of 311 pages in this PDF yielded no text.” It then labels gaps such as pages 42-77 after “Antigua Maintenance Corp Bylaws” and pages 92-213 after “... Covenants, Codes and Regulations.” The practical message is the warning's own instruction: decide which gaps you actually need; do NOT OCR or render everything.
+
+## How This Guide Was Built
+
+This guide is based on the official Hermes Agent documentation at hermesagent.com/docs — including [document extraction](https://hermesagent.com/docs/user-guide/features/document-extraction), [tools](https://hermesagent.com/docs/user-guide/features/tools), [vision](https://hermesagent.com/docs/user-guide/features/vision), [deliverable mode](https://hermesagent.com/docs/user-guide/features/deliverable-mode), the [docs index](https://hermesagent.com/docs), and [llms.txt](https://hermesagent.com/docs/llms.txt) — plus [marker's GitHub page](https://github.com/datalab-to/marker) and the [pdftotext PyPI page](https://pypi.org/project/pdftotext/); nothing was run hands-on. This article does not add benchmarks, field tests, or setup reports.
+
+## What read_file Converts Out of the Box
+
+The `read_file` tool automatically converts common document formats to readable text, so the agent can inspect a PDF or spreadsheet the same way it reads source code, according to the [extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction). That conversion is a text-layer ladder, not universal OCR.
+
+| Tier | Availability | Formats | What it means |
+|---|---|---|---|
+| Stdlib | Always | `.ipynb`, `.docx`, `.xlsx`, `.db`, `.sqlite`, `.sqlite3` | Built-in converters for notebooks, Word, Excel, and SQLite. |
+| anydoc | Auto-installed on first use | `.pdf`; legacy Office `.doc`, `.ppt`, `.xls`, `.pptx` and variants; OpenDocument `.odt`, `.ods`, `.odp`; rich text/eBooks `.rtf`, `.epub` | Optional converter for PDFs and a wider document set. |
+
+The docs footnote reads: “The optional converter is the `firecrawl-anydoc` package, installed lazily where installs are permitted (`security.allow_lazy_installs` in `config.yaml`). Without it, the three stdlib formats still work; other formats fall back to the binary-file guard.” That footnote wording conflicts with the table's four built-in rows: read the table as the format list, since the "three" has never been reconciled with it.
+
+Conversion output is Markdown, paginated through `read_file`'s normal `offset`/`limit` window — so a long document arrives in chunks you page through, not as one giant blob.
+
+## SQLite Previews, Not Dumps
+
+SQLite previews are schema overviews, not dumps: `read_file` shows each table's `CREATE` statement, row count and first five rows, plus indexes, views and triggers, and opens the database read-only with `mode=ro&immutable=1` ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)). Read-only plus immutable means a live database another process holds open is still readable without taking a lock. For anything beyond the preview, query it from the terminal with `sqlite3`. A `.db` that is not SQLite (the magic bytes do not match) is refused with the real reason.
+
+## Text Details and Refusals
+
+Text details and refusals change what you actually see: Markdown output uses `read_file`'s `offset`/`limit` window, phonetic guides are annotations, long notebook outputs are truncated, conflict markers are counted, and documented size caps plus the denylist gate extraction ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction), [Tools doc](https://hermesagent.com/docs/user-guide/features/tools)).
+
+- East Asian phonetic guides (XLSX `rPh`, DOCX ruby text) annotate cell or run text and are not extracted values: a cell holding 東京 with guide トウキョウ reads as 東京 ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+- Notebook cell outputs longer than 20,000 characters are truncated; the marker carries a `jq` command naming the notebook's full, shell-quoted path, so the omitted output can be pulled from the original file when you need the whole thing.
+- When the returned range contains balanced `<<<<<<<` / `>>>>>>>` marker lines, the result carries `conflict_blocks: N` and a hint to resolve them before editing; a lone marker inside a string or test fixture is not counted ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+- The [Tools doc](https://hermesagent.com/docs/user-guide/features/tools) says `read_file` detects UTF-16 by BOM or byte-pattern heuristic, either endianness, common for Windows Notepad files and PowerShell `>` redirects; it transcodes to UTF-8 with a disclosed hint, and edits via `patch`/`write_file` re-encode as UTF-8.
+- The [extraction doc](https://hermesagent.com/docs/user-guide/features/document-extraction) says documents over 50 MB are refused to keep tool turns bounded; separately, the [Tools doc](https://hermesagent.com/docs/user-guide/features/tools) says `read_file` refuses files over 10 MB and genuinely binary files. Those are two different limits stated on two different pages, so a document well under the 50 MB extraction cap could still be refused by the general `read_file` guard first.
+- Hermes's read denylist applies before extraction, so protected stores under `HERMES_HOME` stay unreadable ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+## Scanned PDFs and the Coverage Warning
+
+Scanned PDFs expose the coverage warning because PDF conversion reads the text layer only: image-only pages silently convert to nothing, leaving section headers with empty bodies — that is the telltale, and it turns a silent extraction failure into something you can see ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+Scanned pages are common in legal documents, resale packages, signed contracts, and faxes. The docs give two measures for when the warning fires — over 20% of the document, or 10+ pages absolute — and when it does, `read_file` prepends it to the extraction.
+
+Each unreadable gap is labeled with the last text extracted before it, usually a section divider, and the warning says: “Decide which gaps you actually need — do NOT OCR or render everything.”
+
+Detection uses poppler's `pdftotext` for per-page text counts; the [PyPI package](https://pypi.org/project/pdftotext/) wraps the poppler library that utility comes from, so it can read the same text layer Hermes counts if you need per-page strings of your own. If poppler is not installed, extraction still works and the coverage check is silently skipped ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+The docs add that the agent handles the warning on its own by offering to render or OCR missing pages; human readers should treat “header with an empty body” as a scanned section, not a missing one ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+## Decision Procedure: What to Do Differently
+
+The decision procedure is to read first, clear the lazy-install gate, inspect any coverage warning, triage unreadable gaps, render a few pages or OCR many pages, use `sqlite3` beyond SQLite previews, and respect size and denylist refusals before acting ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+1. Read with `read_file`; expect Markdown through the normal `offset`/`limit` window.
+2. If the format needs anydoc, pass the lazy-install gate: `firecrawl-anydoc` with `security.allow_lazy_installs` in `config.yaml`; otherwise expect binary-file guard.
+3. If a coverage warning appears, read the labeled gaps and the stated thresholds; do not render or OCR the whole document.
+4. Triage by asking which gaps matter; a header with an empty body signals a scanned section.
+5. For a few pages, render and inspect with `vision_analyze`; for many pages, use bulk OCR through the `ocr-and-documents` skill.
+6. For SQLite beyond the preview, query from the terminal with `sqlite3`.
+7. Finally, respect the extraction doc's 50 MB cap, the Tools doc's 10 MB/binary refusal, and the denylist before `HERMES_HOME` stores.
+
+After reading, change your default from “extract everything” to “read, inspect coverage, and recover only selected gaps.”
+
+## Recovery Path 1: Render a Few Pages and Use Vision
+
+Recovery path 1 for a few pages is render and look: the docs give `pdftoppm` at 150 DPI for pages 92-94, then `vision_analyze` on each image, with zero extra dependencies beyond poppler required for detection ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction), [vision docs](https://hermesagent.com/docs/user-guide/features/vision)). This path targets only the gap you chose.
+
+```bash
+pdftoppm -jpeg -r 150 -f 92 -l 94 document.pdf $TMPDIR/page
+```
+
+Render the pages to images, then read each one: that command writes JPEG page images at 150 DPI for the range you name, and `vision_analyze` reads each image. Inspect the output directory (the prefix you passed) for the generated page images ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+Vision images are sent to the model as base64-encoded content blocks, so any vision-capable model can process them; portal subscribers get vision-capable models in the same catalog with no extra credentials ([vision docs](https://hermesagent.com/docs/user-guide/features/vision)).
+
+Images attach via Ctrl+V/Cmd+V or the explicit `/paste` fallback, appear as a `[📎 Image #1]` badge, and are saved to `~/.hermes/images/` as PNG files with timestamped filenames. If the clipboard holds only an image, use `/paste`; terminals cannot send binary image bytes directly. Linux X11 needs `xclip` (`apt install xclip`); Wayland needs `wl-paste` (`apt install wl-clipboard`) ([vision docs](https://hermesagent.com/docs/user-guide/features/vision)).
+
+## Recovery Path 2: Bulk OCR With Marker
+
+Bulk OCR is the other end of the ladder: the docs say the `ocr-and-documents` skill covers marker-pdf, with 90+ languages, equations and tables, and a ~3-5 GB install, while marker itself converts many document types to markdown, JSON, chunks, or HTML ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction), [marker GitHub](https://github.com/datalab-to/marker)).
+
+| Path | Dependencies | Install footprint | Page-count fit | License posture | Best-for |
+|---|---|---|---|---|---|
+| Render + vision | `pdftoppm` via poppler and `vision_analyze` | Zero extra dependencies, with poppler required for detection itself | Few pages | No marker license applies here | Selected gaps after coverage warning |
+| Bulk OCR with marker | `ocr-and-documents` skill using marker-pdf; marker uses Surya OCR | ~3-5 GB install; `pip install marker-pdf` | Many pages | Code is Apache 2.0 and free to use including commercially; the model weights use a modified AI Pubs Open Rail-M license — free for research, personal use and startups under $5M funding/revenue ([marker GitHub](https://github.com/datalab-to/marker)) | Complex documents with equations, tables, forms, many languages |
+
+Marker converts PDF, image, PPTX, DOCX, XLSX, HTML and EPUB files in all languages to markdown, JSON, chunks or HTML; it handles tables, forms and equations, removes headers/footers/other artifacts, formats tables and code blocks, and works in any language — though its own limitations section warns that very complex layouts with nested tables and forms may not work ([marker GitHub](https://github.com/datalab-to/marker)). The docs page does not show the `ocr-and-documents` skill's command line, so the way to run it is whatever that skill documents on your install.
+
+Keep the boundary clear: PDF extraction reads text layer only; OCR is a recovery path, never the converter ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+## Remote Backends, Tool Grouping, and Deliverables
+
+A document inside a Docker, Modal, or SSH sandbox reads exactly like a local one, because Hermes moves the bytes across the backend boundary and converts them host-side; the tool grouping and the Deliverable Mode boundary are separate concerns ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction), [Tools doc](https://hermesagent.com/docs/user-guide/features/tools), [Deliverable Mode](https://hermesagent.com/docs/user-guide/features/deliverable-mode)). The conversion is never described as happening inside the sandbox.
+
+The [Tools doc](https://hermesagent.com/docs/user-guide/features/tools) groups “Terminal & Files | `terminal`, `process`, `read_file`, `patch`” and “Media | `vision_analyze`, `image_generate`, `text_to_speech`”.
+
+[Deliverable Mode](https://hermesagent.com/docs/user-guide/features/deliverable-mode) covers how the agent ships generated charts, PDFs, spreadsheets, and other files as native attachments in messaging platforms.
+
+## FAQ
+
+The five answers below go through OCR, the lazy install, choosing between render and OCR, the SQLite preview, and the limits that stop extraction before it starts ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)).
+
+### Does PDF extraction perform OCR?
+
+No. The [extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction) say PDF conversion reads the text layer only, so scanned image pages contain no text layer and silently convert to nothing. OCR belongs to the recovery path for many pages, not to `read_file` conversion itself; a header with an empty body is the telltale sign.
+
+### What happens when anydoc is not installed?
+
+Without `firecrawl-anydoc`, the [extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction) say other formats fall back to the binary-file guard while the stdlib formats still work. So a PDF that is refused outright, rather than converted to empty text, is usually a lazy-install gate problem rather than a corrupt file.
+
+### When should I render pages instead of running OCR?
+
+Render when the coverage warning identifies only a few pages you actually need; the [docs](https://hermesagent.com/docs/user-guide/features/document-extraction) give a `pdftoppm` command for pages 92-94 and then `vision_analyze`, which avoids the multi-gigabyte OCR install for a handful of gaps.
+
+### How should I handle a large SQLite database?
+
+Use `read_file` for the documented preview: each table's `CREATE` statement, row count, first five rows, indexes, views and triggers, opened with `mode=ro&immutable=1` ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)). For anything beyond that preview, query the database from the terminal with `sqlite3`. That keeps inspection bounded and avoids treating the preview as a dump.
+
+### What limits can stop extraction before conversion?
+
+Three documented gates can stop work before conversion: the [extraction page](https://hermesagent.com/docs/user-guide/features/document-extraction) refuses documents over 50 MB, the [Tools page](https://hermesagent.com/docs/user-guide/features/tools) says `read_file` refuses files over 10 MB and genuinely binary files, and Hermes's read denylist applies before extraction so protected stores under `HERMES_HOME` stay unreadable.
+
+## The Bottom Line
+
+After reading this, the mental model to keep is a conversion ladder rather than a single "read the document" step: stdlib formats always convert, optional formats depend on lazy `firecrawl-anydoc`, PDFs read text only, and recovery means render a few gaps or bulk OCR many gaps ([extraction docs](https://hermesagent.com/docs/user-guide/features/document-extraction)). Change your workflow accordingly: inspect coverage, target gaps, and use terminal tools for deeper SQLite work.
+
+New installs use the documented [install script](https://hermesagent.com/install.sh) on Linux/macOS/WSL2; the repository is [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent). When work produces charts, PDFs, spreadsheets, or other files, [Deliverable Mode](https://hermesagent.com/docs/user-guide/features/deliverable-mode) is the documented attachment path.
