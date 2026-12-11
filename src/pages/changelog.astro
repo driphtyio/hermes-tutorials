@@ -21,9 +21,12 @@ function renderNotes(md: string): string {
     .replace(/\(?\s*#\d{3,6}\s*\)?/g, '');
 }
 
-// Full release notes are rendered for recent releases only; older entries keep their summary
-// and links. The complete history is unchanged in src/data/changelog.ts and on GitHub.
-const FULL_NOTES_RELEASES = 12;
+// Full release notes are rendered for releases from the last 90 days; older entries keep their
+// summary and links. The complete history is unchanged in src/data/changelog.ts and on GitHub.
+// A date rule rather than a release count: this project ships several releases per week, so a
+// count-based window collapses to days and cannot be described as "recent" to a reader.
+const NOTES_DAYS = 90;
+const NOTES_CUTOFF = new Date(Date.now() - NOTES_DAYS * 86400 * 1000).toISOString().slice(0, 10);
 
 const total = changelog.length;
 const codenamed = changelog.filter(e => e.codename).length;
@@ -39,7 +42,7 @@ for (const e of changelog) {
 }
 const months = [...byMonth.keys()].sort((a, b) => b.localeCompare(a));
 
-const description = `Every Hermes Agent release — ${total} tagged versions from ${span}, with codenames, summaries, and full notes for the ${FULL_NOTES_RELEASES} most recent.`;
+const description = `Every Hermes Agent release — ${total} tagged versions from ${span}, with codenames, summaries, and full notes for releases from the last ${NOTES_DAYS} days.`;
 ---
 
 <!doctype html>
@@ -114,7 +117,7 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
       <div class="cl-wrap">
         <div class="page-header">
           <h1>Hermes Agent Changelog</h1>
-          <p class="subtitle">Every tagged release of Hermes Agent — {total} versions, {codenamed} with codenames. The {FULL_NOTES_RELEASES} most recent include full release notes; every version links to its complete notes on GitHub.</p>
+          <p class="subtitle">Every tagged release of Hermes Agent — {total} versions, {codenamed} with codenames. Releases from the last {NOTES_DAYS} days include full notes; every version links to its complete notes on GitHub.</p>
         </div>
 
         <div class="stats-bar">
@@ -142,7 +145,7 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
           <div>
             <h3 class="month-h">{new Date(mo + '-02').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h3>
             {byMonth.get(mo)!.map(e => {
-              const full = changelog.indexOf(e) < FULL_NOTES_RELEASES;
+              const full = e.date >= NOTES_CUTOFF;
               return (
               <details class="rel">
                 <summary>
