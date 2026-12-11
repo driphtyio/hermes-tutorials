@@ -528,6 +528,10 @@ const breadcrumbSchema = {
       .prose {
         font-size: 1.0625rem;
         line-height: 1.75;
+        /* Reading measure: at 1440px this column measured 111-118 characters per line.
+           Cap it at 68ch so prose stays in the 45-75 range. The hero and article shell
+           keep their full width. */
+        max-width: 68ch;
       }
       .prose h2 {
         font-size: 1.75rem;

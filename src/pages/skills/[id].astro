@@ -28,6 +28,10 @@ const relatedSkills = skills
 			description={skill.description.slice(0, 160)}
 		/>
 		<style>
+			/* Reading measure: this template had no width constraint and measured 149
+			   characters per line at 1440px. global.css sets `main { margin: 0 auto }`
+			   without a max-width, so the column ran the full viewport. */
+			main { max-width: 68ch; }
 			.skill-header { display: flex; align-items: flex-start; gap: 1em; flex-wrap: wrap; margin-bottom: 2em; }
 			.skill-meta { display: flex; gap: 0.6em; flex-wrap: wrap; align-items: center; margin-bottom: 1.5em; }
 			.meta-badge {
