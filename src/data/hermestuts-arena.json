@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 101
+    "total_matches": 102
   },
   "model_pool": [
     {
@@ -22932,6 +22932,202 @@
         "Winner body H1 stripped (the post template renders the frontmatter title as h1). HERO_IMAGE_PROMPT stripped before writing.",
         "gpt-6-luna, glm-5.3-flash, deepseek-v4.1-flash and muse-spark drafts all exceeded the 2,500-word body ceiling; they were ranked on their scores but recorded as over-cap rather than trimmed, because a trim + re-judge cycle costs ~0.10-0.55 and the in-bounds winner already led."
       ]
+    },
+    {
+      "match_id": "arena-hermes-skills-202-word-prompt-20261210",
+      "date": "2026-12-10",
+      "topic": "Build Log: Running Hermes Skills Against a 202-Word System Prompt",
+      "slug": "build-log-running-hermes-skills-against-a-202-word-system-prompt",
+      "type": "build-log",
+      "category": "build-log",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek/deepseek-v4.1-flash (cron job 52bfa00a7253)",
+      "plan_model": "glm-5.3 (vibe, load-balanced to zai; 3,064-word plan, both MUST lists present)",
+      "research_model": "in-session (13 firecrawl-saved sources, manifest clean)",
+      "brief_contract": true,
+      "plan_gate": {
+        "mode": "shadow",
+        "ambiguity_risk": 0.35,
+        "contract_state": "A",
+        "flagged": false
+      },
+      "research": {
+        "lane": "in-session dossier from 13 firecrawl-saved sources (prompt.md, agent.py raw+rendered, arXiv abstract+HTML, README, Hermes skills docs x2, creating-skills guide, ruozhuo rewrite, issue #94)",
+        "sources": [
+          "https://github.com/microsoft/FreeHand",
+          "https://github.com/microsoft/FreeHand/blob/main/src/freehand/prompt.md",
+          "https://github.com/microsoft/FreeHand/blob/main/src/freehand/runtime/agent.py",
+          "https://arxiv.org/abs/2612.02442",
+          "https://arxiv.org/html/2612.02442v2",
+          "https://hermes-agent.nousresearch.com/docs/user-guide/features/skills",
+          "https://hermes-agent.nousresearch.com/docs/developer-guide/creating-skills",
+          "https://agentskills.io/specification"
+        ],
+        "fetch_status": "13 pages via firecrawl-research.py --save; source-manifest.py exit 0, 0 clipped, 0 empty"
+      },
+      "builder_roster": [
+        "deepseek-v4.1-flash (vibe)",
+        "mimo-v2.6-flash (opencode-go)",
+        "glm-5.3-flash (vibe)",
+        "muse-spark-1.3-contributor (opencode-go)",
+        "gpt-6-luna (tokenharbor)",
+        "claude-haiku-5-5 (tokenharbor)",
+        "hy4-flash (opencode-go)",
+        "minimax-m3.1-flash (cline-pass)"
+      ],
+      "winner": "muse-spark-1.3-contributor",
+      "judge_model": "qwen3.7-flash (tokenharbor multipass; 3-pass source-blind field, 3-pass source-aware field, 5-pass re-judge of the top four in fresh dirs, 5-pass final on the shipped text)",
+      "final_judge_mean": 8.88,
+      "winner_judge_mean": 8.88,
+      "winner_batch_3pass_mean": 8.57,
+      "winner_5pass_rejudge_mean": 8.88,
+      "threshold_met": true,
+      "verification_status": "needs_validation",
+      "verification_note": "No disprove_pass run. Claim-vote pre-pass (3 votes, 40 claims, 82 KB pack): 37 supported, 1 contradicted (fixed: 'every setting tested' -> 'all 11 frontier-model settings'), 2 unverified and definitional ('single-file skill', 'stdlib has no YAML parser'). QA converged 6 -> 5 -> 0 defects over 3 rounds.",
+      "qa": {
+        "model": "glm-5.3 (vibe rounds 1 and 3; opencode-go round 2)",
+        "verdict": "PASS",
+        "mode": "static-only with the full 82 KB source pack (no truncation)",
+        "rounds": 3,
+        "defects_by_round": [
+          6,
+          5,
+          0
+        ],
+        "defects_fixed": [
+          "methodology said 'verified by wc -w' while the intro disclaimed measuring - reworded to 'the figure is wc -w on the source file'",
+          "results sentence scoped all 11 settings to Terminal-Bench 4 - Gemini 4 Carbon named as TB4-only, five domains restored",
+          "limits said 'the paper covers only frontier models' - corrected to headline wins on frontier models with lower-tier comparisons TB4-limited",
+          "runtime details (120 s default, 1-86400 range, compaction module, transcript revert) were recomputed from agent.py and the source pack extended with the verbatim DEFAULTS/tool_bash blocks instead of hedging the prose",
+          "approval-gate framing tightened to the documented skills.write_approval gate (skill writes, not commands)",
+          "hermes skills install -> hermes skills publish plus tap add (the documented distribution path)",
+          "agentskills.io attribution moved from the GitHub repo to the skills docs",
+          "four mechanical H2-restating openers and two stray 'today' removed; FAQ 'no variable expansion' -> 'no Hermes-style variable substitution'"
+        ],
+        "note": "QA reads the pack, so an incomplete pack manufactures defects: 3 of round 1's 6 were pack artifacts, fixed by extending the pack with verbatim source blocks rather than softening the draft."
+      },
+      "linkcheck": "arena-linkcheck.py: 9 unique external links, OK 9, DEAD 0, BLOCKED 0",
+      "results": [
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "words": 2365,
+          "score": 8.88,
+          "status": "complete",
+          "batch_3pass": 8.57,
+          "per_pass_scores_final": [
+            8.5,
+            8.9,
+            9.7,
+            8.15,
+            9.15
+          ],
+          "spread": 1.55,
+          "strengths": [
+            "Highest source-aware 5-pass mean (8.88); complete five-breakage treatment; correct YAML flow-list mechanism"
+          ],
+          "weaknesses": [
+            "Two heading-echo openers on the pre-QA text (fixed); trimmed to 2,477 body words"
+          ]
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "cline-pass",
+          "family": "minimax",
+          "words": 2586,
+          "score": 7.8,
+          "status": "complete",
+          "batch_3pass": 8.62,
+          "per_pass_scores_final": [
+            7.85,
+            7.1,
+            7.35,
+            8.2,
+            8.5
+          ],
+          "spread": 1.4
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "words": 3115,
+          "score": 8.3,
+          "status": "complete",
+          "batch_3pass": 8.53,
+          "per_pass_scores_final": [
+            7.85,
+            8.6,
+            9.15,
+            8.15,
+            7.75
+          ],
+          "spread": 1.4
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "family": "tencent",
+          "words": 2480,
+          "score": 7.31,
+          "status": "complete",
+          "batch_3pass": 8.37,
+          "per_pass_scores_final": [
+            7.4,
+            7.95,
+            7.25,
+            7.05,
+            6.9
+          ],
+          "spread": 1.05
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "family": "glm",
+          "words": 2904,
+          "score": 8.32,
+          "status": "complete",
+          "batch_3pass": 8.32
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "family": "deepseek",
+          "words": 3506,
+          "score": 8.27,
+          "status": "complete",
+          "batch_3pass": 8.27
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "family": "gpt",
+          "words": 2971,
+          "score": 7.9,
+          "status": "complete",
+          "batch_3pass": 7.9
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "words": 2910,
+          "score": 7.73,
+          "status": "complete",
+          "batch_3pass": 7.73
+        }
+      ],
+      "selection_note": "The source-aware 5-pass window on the top four ranked muse-spark 8.88 (spread 1.55), mimo 8.30, minimax 7.80, hy4 7.31; the 3-pass source-aware batch had ranked minimax 8.62 / muse 8.57 / mimo 8.53, so the top four were re-judged at 5 passes rather than trusting the batch. muse-spark shipped: highest mean, the most complete five-breakage treatment, and the only draft that named the YAML flow-list mechanism correctly. The shipped text re-judged at 8.88 after six QA edits and a 46-word trim to 2,477 body words.",
+      "deviations": [
+        "judge-draft-batch.py --sources is a no-op in the code, so every field was judged with a per-draft wrapper around tb-judge-multipass.py --sources (3-pass source-blind, 3-pass source-aware, then 5-pass re-judges of the top four in fresh directories).",
+        "The plan lane's first dispatch on glm-5.3/zai failed with a vibe CLI tool-permission error; re-dispatched on vibe, served by zai at 3,064 words.",
+        "mimo-v2.6-flash exceeded the runner's 600 s per-lane timeout in the first builder wave; mimo and muse were re-dispatched in a second wave. All 8 lanes produced a draft.",
+        "gpt-6-luna returned empty_response on its first attempt and completed on retry.",
+        "Body length 2,477 words after a 46-word trim (2,500 ceiling).",
+        "The verbatim 202-word prompt contains literal {transcript_path} / {image_part} tokens that MDX evaluates as JSX; escaped as \\{...\\} in the .mdx so the quote renders verbatim without breaking the build."
+      ]
     }
   ],
   "leaderboard": [
@@ -23267,7 +23463,7 @@
     }
   ],
   "last_updated": "2026-12-10",
-  "total_matches": 101,
+  "total_matches": 102,
   "retired_models": [
     {
       "model": "mimo-v2.5",

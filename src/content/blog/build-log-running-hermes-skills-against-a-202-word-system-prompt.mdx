@@ -1,0 +1,113 @@
+---
+title: "Build Log: Running Hermes Skills Against a 202-Word System Prompt"
+description: "A documented rebuild of Freehand's 202-word bash-only loop, then a port of two Hermes skills into it — and the five host guarantees that break."
+pubDate: "2026-12-10"
+tags: [hermes-agent, build-log, freehand, skills, agent-harness]
+lastVerified: "2026-12-10"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/build-log-running-hermes-skills-against-a-202-word-system-prompt-1796923867.webp"
+---
+
+Microsoft's Freehand harness fits on an index card: a 202-word system prompt, one `bash` tool, and a transcript the model can rewrite. Compare that with Codex CLI's ~15.1K-token static prefix that repeats every turn and the contrast is stark. The thesis of this build log is direct: the model needs almost no prompt; the operator needs the layer around it that finds skills, expands paths, enforces safety, and tracks cost.
+
+## How This Guide Was Built
+This guide synthesizes official documentation, source code and community reports — not experiments we conducted ourselves. We did not run the build or measure any number; every figure is attributed to its published source, either the [Freehand paper](https://arxiv.org/abs/2612.02442) or the [Hermes Agent skills documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills). Port steps describe what the documentation specifies, not a session that was executed.
+
+## The 202-Word Prompt Is the Whole Harness
+The prompt is 202 words and nothing else — the figure is `wc -w` on the source file, reproduced from the [Freehand repository](https://github.com/microsoft/FreeHand). That tiny file replaces thousands of tokens of tool schemas and instructions, leaving loop control, memory management and tool strategy entirely to the model itself each turn.
+Freehand is MIT-licensed, published as `freehand-ai` on PyPI for Python 3.10+ on macOS and Linux, and its philosophy is verbatim: "give the model a shell, its own memory, and a meter, and let it decide everything else." The full prompt, from [prompt.md](https://github.com/microsoft/FreeHand/blob/main/src/freehand/prompt.md), reads:
+
+> You are a coding agent. You run inside a minimal framework: one loop that sends this conversation to you, executes the tools you call, and appends their results. Nothing else is decided for you. How you approach the task, how you use your context, and so on are all yours to manage. We do not restrict how you complete the task; your goal is to complete it as efficiently and accurately as possible, giving it your best effort. Tool: bash. Your editable context is stored in \{transcript_path\}. The framework writes it after every turn. You can edit it to remove, shorten or reorganize anything; if the file changes, your version is what gets sent next. Good context management should reduce overhead and remove irrelevant information from the context so you can stay more focused and do better work. To view an image, add it as \{image_part\} to \{transcript_path\}; you will see it on the next turn. After each turn the framework appends one line with the turn number, the current context size, tokens and cost so far, and elapsed time. When the task is done, reply without calling a tool: that reply ends the task, so say what was produced and where.
+
+Each sentence has a job. The opening defines the loop and nothing else. The tool sentence declares bash as the only action. The transcript sentences make memory editable. The image sentence routes vision through that same file. The meter sentence promises cost feedback. The final rule makes termination explicit: replying without a tool call ends the task.
+
+## Tool, Transcript and Meter
+Beyond the prompt, the runtime is three mechanisms defined in the [agent source](https://github.com/microsoft/FreeHand/blob/main/src/freehand/runtime/agent.py): one bash tool that acts, an editable transcript file that holds memory, and a status line that reports cost. Together they let the model manage execution, context and spending itself rather than delegating any of the three to the harness.
+### The bash tool
+The schema exposes `command` and an optional `timeout_s`. It runs `bash -lc <command>` in the workdir and returns combined stdout plus stderr with the exit code. The runtime's own defaults list sets `bash_timeout_s` to 120 and `tool_output_max_chars` to 40000, and the tool description says the process group is killed after `timeout_s` seconds. Oversized output is truncated, with the full output written to a file.
+
+```
+{"type":"function","name":"bash","parameters":{"type":"object",
+"properties":{"command":{"type":"string"},
+"timeout_s":{"type":"integer"}},
+"required":["command"],"additionalProperties":false}}
+```
+
+### The editable transcript
+After each turn the runtime serializes the active message array into `transcript.json`, in the native format of the API in use. Before the next call it checks whether the file changed; if the model edited it through bash, the edited array is what gets sent. Images have no tool: the model base64-encodes through bash, inserts a native image block, sees it next turn, then prunes it the same way.
+### The meter
+After every turn comes one line in this shape:
+
+```
+[harness] turn 12 | context 48,210 tokens | total in 512,004 (cached 401,880) out 9,312 | $0.84 | 6.2 min elapsed
+```
+
+Those numbers illustrate shape only, not a measurement. Fields are turn index, active context size, cumulative input with cached share, cumulative output, cost and elapsed minutes. The model is expected to curate its own context instead of obeying a threshold. Automatic compaction from `runtime/compaction.py` is off by default — the [Freehand repository's README](https://github.com/microsoft/FreeHand) says so — leaving only a last-resort summary for the case where the context would no longer fit the model window.
+
+## What Half a Kilo-Token Buys You
+Table 1 in the [Freehand paper](https://arxiv.org/abs/2612.02442) prices that freedom: a 5.2K–15.1K-token static prefix bought back every turn. Replacing dozens of built-in tools with bash-first cuts 93% to 98% of that repeated overhead, leaving more context for task content rather than harness instructions.
+The paper defines static prefix as default instructions plus enabled tool schemas:
+
+| Harness | Static prefix | Built-in tools |
+|---|---|---:|
+| Codex CLI | ~15.1K tokens | 23 |
+| Gemini CLI | ~9.5K tokens | 16 |
+| Claude Code | ~8.5K tokens | 22 |
+| DeepSeek Harness | ~6.5K tokens | 34 |
+| OpenCode | ~5.2K tokens | 10 |
+| Pi | ~1.2K tokens | 4 |
+| Freehand | ~0.35K tokens | 1 |
+
+Removing that prefix every turn explains the reported input-token savings: the harness bets that shell composition replaces specialized tools.
+
+## What the Paper Reports
+The [Freehand paper](https://arxiv.org/abs/2612.02442) reports wins across 11 model-benchmark settings in five domains, and every figure in this section is the authors'. Freehand beat the first-party harness in all 11 frontier-model settings — yet the same paper states that with lower-tier models the order reverses and the first-party harnesses win again.
+According to the paper, across five domains and 11 model-benchmark settings with three frontier families — GPT-6-astra, Claude Opus 5.5 and Gemini 4 Carbon, the last of which appears only on Terminal-Bench 4 — Freehand beat each model's first-party harness in all 11 settings: +5.1 points on average at 45% lower mean cost per task, $3.89 versus $7.14. It was fastest on average, with each other harness taking 17–62% longer in side-by-side reruns. It also beat OpenCode, Pi, DeepSeek Harness and bash-only mini-swe-agent v2.4.6, the latter by +3.5 points at 23% lower cost, $3.34 versus $4.33. Cumulative input fell 44%–91% versus first-party harnesses. Fixed 30-second polling turned one wait into 334 calls at over ten times the cost of self-set timeouts. The counterpoint matters: with lower-tier models the first-party harnesses win again.
+
+## Porting Two Hermes Skills Into a Shell-Only Loop
+Moving two Hermes skills into a shell-only loop re-expresses documented host behaviour as explicit shell steps, per the [Hermes skills guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills). A single-file skill ports as copied text plus manual file reads, while a scripts-based skill also requires path substitution, dependency checks and explicit invocation commands.
+Skills live in `~/.hermes/skills/` as the "primary directory and source of truth." Port one single-file skill — a directory whose only payload is `SKILL.md` — and one that ships a helper in `scripts/`, which the [creating skills guide](https://hermes-agent.nousresearch.com/docs/developer-guide/creating-skills) recommends over asking the model to write a parser inline every time. For the single-file skill, the documented procedure is to copy the directory, read SKILL.md frontmatter for `name`, `description` and `version`, then reference the body by path rather than pasting it into the prompt. For a skill with `scripts/` helpers, the procedure adds resolving `${HERMES_SKILL_DIR}` manually, checking for stdlib Python and curl per the [creating skills guide](https://hermes-agent.nousresearch.com/docs/developer-guide/creating-skills), making scripts executable, and invoking them by absolute path. Testing follows the documented `hermes chat --toolsets skills -q "Use the X skill to do Y"`.
+
+## Five Things That Break When the Host Stops Doing the Work
+When the host stops doing the work, five specific guarantees break: discovery, parsing, path expansion, conditional activation and safety, each documented in [Hermes documentation](https://hermes-agent.nousresearch.com/docs). Every one of them turns into manual model labour under a 202-word prompt, paid for in filesystem calls and defensive shell commands on every run.
+### Discovery becomes filesystem work
+Hermes provides progressive disclosure where `skill_view(name)` returns SKILL.md and `skill_view(name, path)` returns one reference. Freehand has no index, so the model must `ls ~/.hermes/skills/`, `cat` frontmatter, then select bodies. Workaround: maintain a generated index file listing names and descriptions refreshed by script.
+### Frontmatter defeats naive parsing
+SKILL.md frontmatter is YAML with `metadata.hermes` nesting and `[a, b]` flow lists. Python stdlib has no YAML parser, so line splitting misreads quoting and nesting. Fetching PyYAML breaks stdlib-only portability. Workaround: keep ported frontmatter flat or vendor a tiny parser for the subset used.
+### `${HERMES_SKILL_DIR}` no longer expands
+Hermes substitutes `${HERMES_SKILL_DIR}` and `${HERMES_SESSION_ID}` into the SKILL.md body when the skill loads, so a helper runs by absolute path with no path math. Freehand performs two substitutions only — \{transcript_path\} and \{image_part\} — so the token reaches the model literally and the command fails on a path that does not exist. Workaround: never leave the token in a command the model types. Pre-substitute the absolute workdir path when you copy the skill in, or make each helper self-locating with `cd "$(dirname "${BASH_SOURCE[0]}")"` and reference it by a stable relative path, per the [Hermes skills guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills).
+### Conditional activation goes inert
+`requires_toolsets`, `requires_tools` and `fallback_for_tools` (with `fallback_for_toolsets`) hide or reveal skills before the model sees them. With no host, a workaround skill for a missing tool always shows. Workaround: gate manually by probing for commands and reading a local capability file before loading the body.
+### No approval gate and no sandbox
+This is the safety regression. Hermes can stage every `skill_manage` write behind `skills.write_approval` and passes declared secrets into sandboxed tools; Freehand states the model's commands run with your permissions and nothing asks first. A destructive helper runs unprompted. Workaround: run only in a container or VM, per the [Freehand repository](https://github.com/microsoft/FreeHand), with explicit review of scripts before execution.
+
+## What Hermes Does That 202 Words Cannot Express
+A set of host rules in the [Hermes skills guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills) earns its tokens precisely because no prompt of 202 words can express it. Progressive disclosure, context warnings, security scanning, secret passthrough and approval gates stay invisible until missing, when every skill load becomes slower, riskier and more verbose.
+Reference files cost nothing until needed because the agent loads them on demand, keeping query cost proportional to the answer. The `skill_manage` linter warns near 24k characters because the full file stays in context. Hub installs scan for exfiltration, injection and destructive commands with builtin to community trust levels. Secrets declared as `required_environment_variables` live in `~/.hermes/.env`, stay hidden from the model, and are passed into sandboxed tools when the skill loads. The `skills.write_approval` gate stages every skill write for review, friction the 202-word loop does not have at all. Hermes remains compatible with the [agentskills.io open standard](https://agentskills.io/specification), as its [skills documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills) states and the [repository](https://github.com/NousResearch/hermes-agent) carries the implementation.
+
+## When to Use Which Loop
+Model capability and task risk decide which loop to use, not prompt length alone — the framing the [Freehand paper](https://arxiv.org/abs/2612.02442) itself supplies. Frontier models on trusted code with cost pressure suit the 202-word loop, while regulated secrets, untrusted helpers and large skill libraries still justify Hermes host controls.
+| Situation | 202-word loop | Hermes host |
+|---|---|---|
+| Single trusted coding task, cost-sensitive | Best fit: minimal prefix, self-managed context | Overhead without benefit |
+| Many skills, frequent lookup | Manual `ls` and pasting | Best fit: indexed discovery, on-demand loading |
+| Secrets or untrusted scripts | Container only, no gate | Best fit: passthrough, scanning, approvals |
+| Weak model or strict compliance | Host decisions missing | Best fit: presets and guardrails earn tokens |
+
+## Limits of This Exercise
+Three limits bound this exercise — scope, maturity and validation — and the [paper and docs](https://arxiv.org/abs/2612.02442) state each of them openly. The paper's headline wins cover frontier models across five domains, its lower-tier comparisons are limited to Terminal-Bench 4, Freehand is alpha software with no sandbox, and no ported skill described here has been validated by anyone as working correctly.
+The paper's scope does not transfer to Hermes Agent or to any other stack, and the two skills ported here are exemplary rather than named: the procedure is the deliverable, not a worked example from a shipped skill. Freehand leaves memory, timeouts and safety to the model, which pays off only when the model decides well. Behaviour may also differ across providers and transcript schemas. Consult primary sources before building, including [Hermes documentation](https://hermes-agent.nousresearch.com/docs).
+
+## FAQ
+The four questions below are the ones readers actually ask about running Hermes skills under Freehand, answered only from documented behaviour in the [Hermes docs index](https://hermes-agent.nousresearch.com/docs). Each answer restates a sourced fact and points back to the official repository or specification.
+### Can Freehand run Hermes skills directly?
+No, Freehand has no `skills_list` or `skill_view` and performs none of Hermes's skill-variable substitution, so documented Hermes behaviours must be rebuilt in shell. You list `~/.hermes/skills/`, read SKILL.md frontmatter manually and paste bodies into context, following the [Hermes skills guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills) rather than relying on host discovery.
+### Why does YAML frontmatter break in a bash-only loop?
+Python stdlib has no YAML parser, so `[a, b]` flow lists, quoted strings and nested `metadata.hermes` blocks defeat line splitting. Pulling in PyYAML restores parsing but breaks stdlib-only portability from the [creating skills guide](https://hermes-agent.nousresearch.com/docs/developer-guide/creating-skills), so authors either vendor minimal parsing or keep frontmatter deliberately flat.
+### Do I lose safety controls without Hermes host checks?
+Yes, you lose the `skills.write_approval` gate, the secret passthrough and the hub install scanner that Hermes documents. Freehand notes commands run with your permissions and nothing asks first, so consult the [Freehand repository](https://github.com/microsoft/FreeHand) and run untrusted helpers only inside a container or VM with strict timeouts.
+### When should I keep Hermes instead of switching loops?
+Keep Hermes when you need progressive disclosure, secret passthrough, conditional activation or scanned installs across many skills, as described in [Hermes documentation](https://hermes-agent.nousresearch.com/docs). Choose the 202-word loop for single-task, trusted-code work with a capable model where host overhead would otherwise dominate cost and context every turn.
+
+## The Bottom Line
+The 202-word loop proves the model needs little prompting and proves the operator still needs tooling, per the [Freehand repository](https://github.com/microsoft/FreeHand). Use Freehand where frontier capability and cost control dominate, and keep Hermes host services where discovery, safety and secrets management justify the extra tokens they cost every turn.
+Freehand removes prefix cost and lets a capable model manage time, memory and tools. Hermes spends tokens to make skills discoverable, portable and safer through documented host services. The practical pattern is both: prototype in the minimal loop, then ship skills where the host does the work the prompt cannot express.
