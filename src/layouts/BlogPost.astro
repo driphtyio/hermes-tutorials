@@ -546,6 +546,9 @@ const breadcrumbSchema = {
       .prose > :global(h5),
       .prose > :global(h6) {
         max-width: 68ch;
+        /* Centre the reading column inside the wider article shell so the narrower text
+           does not leave all the slack on one side; code blocks then break out evenly. */
+        margin-inline: auto;
       }
       .prose > :global(pre),
       .prose > :global(table),
