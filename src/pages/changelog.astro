@@ -13,8 +13,17 @@ function renderNotes(md: string): string {
     .replace(/<\/?(script|iframe|object|embed|style|link|meta|form)\b[^>]*>/gi, '')
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(href|src)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"')
-    .replace(/<a /g, '<a rel="noopener" ');
+    .replace(/<a /g, '<a rel="noopener" ')
+    // PR/issue references are stripped: ~7,000 of them turned this page into a 124k-word
+    // token soup that ranked for junk queries (e.g. "tencent29490" = provider name +
+    // PR #29490). Each release still links to its GitHub notes in the link row.
+    .replace(/<a [^>]*href="https:\/\/github\.com\/[^"]*\/(?:pull|issues)\/\d+"[^>]*>[^<]*<\/a>/gi, '')
+    .replace(/\(?\s*#\d{3,6}\s*\)?/g, '');
 }
+
+// Full release notes are rendered for recent releases only; older entries keep their summary
+// and links. The complete history is unchanged in src/data/changelog.ts and on GitHub.
+const FULL_NOTES_RELEASES = 12;
 
 const total = changelog.length;
 const codenamed = changelog.filter(e => e.codename).length;
@@ -30,7 +39,7 @@ for (const e of changelog) {
 }
 const months = [...byMonth.keys()].sort((a, b) => b.localeCompare(a));
 
-const description = `Every Hermes Agent release — ${total} tagged versions from ${span}, with codenames and the full release notes.`;
+const description = `Every Hermes Agent release — ${total} tagged versions from ${span}, with codenames, summaries, and full notes for the ${FULL_NOTES_RELEASES} most recent.`;
 ---
 
 <!doctype html>
@@ -105,7 +114,7 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
       <div class="cl-wrap">
         <div class="page-header">
           <h1>Hermes Agent Changelog</h1>
-          <p class="subtitle">Every tagged release of Hermes Agent — {total} versions, {codenamed} with codenames — with the complete release notes for each version.</p>
+          <p class="subtitle">Every tagged release of Hermes Agent — {total} versions, {codenamed} with codenames. The {FULL_NOTES_RELEASES} most recent include full release notes; every version links to its complete notes on GitHub.</p>
         </div>
 
         <div class="stats-bar">
@@ -132,7 +141,9 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
         {months.map(mo => (
           <div>
             <h3 class="month-h">{new Date(mo + '-02').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h3>
-            {byMonth.get(mo)!.map(e => (
+            {byMonth.get(mo)!.map(e => {
+              const full = changelog.indexOf(e) < FULL_NOTES_RELEASES;
+              return (
               <details class="rel">
                 <summary>
                   <span class="r-arrow">▶</span>
@@ -142,7 +153,9 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
                 </summary>
                 <div class="rel-body">
                   {e.summary && <p class="r-summary" set:html={e.summary} />}
-                  <div class="r-notes" set:html={renderNotes(e.body)} />
+                  {full
+                    ? <div class="r-notes" set:html={renderNotes(e.body)} />
+                    : <p class="r-more"><a href={e.url}>Full release notes for {e.version} on GitHub ↗</a></p>}
                   <div class="link-row">
                     <span class="lr-label">Links</span>
                     <a href={e.url}>GitHub release notes ↗</a>
@@ -151,7 +164,8 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
                   </div>
                 </div>
               </details>
-            ))}
+              );
+            })}
           </div>
         ))}
       </div>
