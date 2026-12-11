@@ -530,10 +530,27 @@ const breadcrumbSchema = {
       .prose {
         font-size: 1.0625rem;
         line-height: 1.75;
-        /* Reading measure: at 1440px this column measured 111-118 characters per line.
-           Cap it at 68ch so prose stays in the 45-75 range. The hero and article shell
-           keep their full width. */
+      }
+      /* Reading measure: cap the text children at 68ch rather than the container, so code
+         blocks and tables can use the full article width (they need more than prose does).
+         Measured 2026-12-11: prose was 111-118 chars at 1440px before this. */
+      .prose > p,
+      .prose > ul,
+      .prose > ol,
+      .prose > dl,
+      .prose > blockquote,
+      .prose > h2,
+      .prose > h3,
+      .prose > h4,
+      .prose > h5,
+      .prose > h6 {
         max-width: 68ch;
+      }
+      .prose > pre,
+      .prose > table,
+      .prose > figure {
+        max-width: 100%;
+        overflow-x: auto;
       }
       .prose h2 {
         font-size: 1.75rem;
