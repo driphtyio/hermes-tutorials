@@ -522,6 +522,8 @@ const breadcrumbSchema = {
         color: var(--text-muted);
         line-height: 1.6;
         margin: 0;
+        /* Same reading measure as .prose: this line sits outside it and measured 111 chars. */
+        max-width: 68ch;
       }
 
       /* ---------- Prose ---------- */
