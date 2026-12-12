@@ -348,6 +348,12 @@ const breadcrumbSchema = {
         font-size: 0.875rem;
         color: var(--text-muted);
       }
+      /* Measured 16px tall on 2026-12-11: pad the hit area, keep the type size. */
+      .breadcrumbs a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+      }
       .breadcrumbs a {
         color: var(--text-muted);
         text-decoration: none;
@@ -507,6 +513,13 @@ const breadcrumbSchema = {
         color: var(--accent);
         text-decoration: none;
         font-size: 0.8125rem;
+        /* WCAG 2.2 2.5.8: a chip is a standalone control, not a word inside a sentence.
+           22px tall measured on 2026-12-11; the hit area is padded without enlarging type. */
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+        padding: 1px 4px;
+        margin: -1px -4px;
         transition: opacity 0.2s ease;
       }
       .tag-link:hover {
@@ -576,6 +589,9 @@ const breadcrumbSchema = {
       .prose h3 .permalink {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        min-height: 24px;
         margin-left: 8px;
         color: var(--text-muted);
         opacity: 0;
@@ -657,6 +673,8 @@ const breadcrumbSchema = {
         border-radius: 4px;
         cursor: pointer;
         transition: color 0.2s ease, border-color 0.2s ease;
+        min-height: 24px;
+        min-width: 24px;
       }
       .prose .copy-btn:hover {
         color: var(--accent);
