@@ -2,13 +2,15 @@
 title: "Hermes Commands Quick Reference"
 description: "Complete Hermes CLI reference — every command, subcommand, flag, and slash command organized by category with examples. Searchable, bookmarkable."
 pubDate: "2026-05-15"
-updatedDate: "2026-09-10"
+updatedDate: "2026-12-11"
 tags: ["cli", "reference", "commands", "cheatsheet"]
 keywords: [hermes commands list, hermes CLI reference, hermes cheat sheet, hermes chat commands, hermes gateway commands, hermes session commands, hermes config commands, hermes slash commands]
-lastVerified: "2026-07-26"
+lastVerified: "2026-12-11"
 ---
 
-> **TLDR:** Hermes has 50+ CLI commands organized into 11 categories — this hermes CLI reference and hermes cheat sheet covers them all.
+> **TLDR:** Hermes ships 68 top-level CLI command families — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
+
+Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-11 (v1.0.2). For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
 
 ## Key Takeaways
 
@@ -168,6 +170,133 @@ hermes version                 # Show version
 hermes insights                # Usage analytics
 ```
 
+## Desktop, Webapp and Backend
+
+Added in the v1.0 line — the desktop workspace, its browser view, and the headless backend behind it.
+
+```bash
+hermes webapp                  # Open the Desktop workspace in a browser, served by the gateway
+hermes serve                   # Start the headless backend (powers desktop app and remote backends)
+hermes desktop                 # Launch the desktop app
+hermes dashboard               # Legacy web dashboard (deprecated — prefer webapp/desktop)
+```
+
+## Status, Usage and Debugging
+
+```bash
+hermes status                  # Agent, auth, and platform status
+hermes usage                   # Rate-limit windows without starting a session (--json for scripts)
+hermes logs                    # View, tail, filter agent/gateway/error logs
+hermes debug                   # Package logs and system info for support
+hermes dump                    # Copy-pasteable setup summary
+hermes prompt-size             # Byte breakdown of system prompt + tool schemas
+hermes completion              # Shell completion scripts (bash/zsh/fish)
+```
+
+`hermes prompt-size` is the one to reach for when a session feels slow or expensive: it prints the
+byte cost of the skills index, memory, and profile before you send a single message.
+
+## Agents, Machines and Connectors
+
+```bash
+hermes profile list            # Every agent on this machine
+hermes profile create NAME     # New agent with its own home directory
+hermes profile use NAME        # Set the default agent
+hermes pairing                 # Approve or revoke messaging pairing codes
+hermes peer                    # Register peer gateways on other machines (peer dm <peer>)
+hermes connectors              # List, connect, rename, disconnect hosted connector accounts
+hermes cloud                   # List Hermes Cloud agents; move this instance into one
+```
+
+## Plugins, Skills and Extensions
+
+```bash
+hermes plugins install NAME     # From the plugin catalog
+hermes plugins enable NAME
+hermes plugins disable NAME
+hermes plugins list
+hermes curator                  # Background skill maintenance: status, run, pause, pin
+hermes bundles                  # Group skills under one /<name> slash command
+hermes hooks                    # Inspect, approve, remove shell hooks from config.yaml
+hermes moa                      # Named Mixture of Agents presets, selectable as models
+hermes lsp                      # Language Server Protocol integration for edit diagnostics
+hermes skin                     # List, switch, tweak display skins
+hermes pets                     # Petdex mascots
+```
+
+## Secrets, Security and Egress
+
+```bash
+hermes secrets                  # External secret sources (Bitwarden Secrets Manager)
+hermes egress                   # Credential-injection firewall for remote sandboxes (iron-proxy)
+hermes approvals                # Mine approval history into allowlist proposals
+hermes security                 # Security configuration helpers
+hermes auth add                 # Add a credential to the pool
+hermes auth list                # List pooled credentials
+```
+
+`hermes egress` is disabled by default. It is the outbound counterpart to Docker network isolation:
+the sandbox reaches allowlisted hosts and credentials are injected at the proxy, never in the container.
+
+## Workspaces, Checkpoints and Backups
+
+```bash
+hermes project                  # Named multi-folder workspaces (groups desktop sessions)
+hermes kanban                   # Multi-agent board: tasks, links, dispatcher
+hermes checkpoints              # Inspect/prune ~/.hermes/checkpoints (the /rollback store)
+hermes backup                   # Back up the Hermes home directory to a zip
+hermes import                   # Restore a Hermes backup
+hermes migrate                  # Move over from another agent (migrate grok-bot, claude-code, …)
+hermes import-agent             # Import an OpenClaw/Claude Code/Codex/Cursor setup
+```
+
+## Models and Routing
+
+```bash
+hermes model                    # Interactive model picker
+hermes fallback                 # Fallback providers tried when the primary errors
+hermes proxy                    # Local OpenAI-compatible proxy that attaches OAuth credentials
+hermes portal                   # Nous Portal status, subscription, Tool Gateway routing
+hermes computer-use             # Install/check the cua-driver backend
+hermes acp                      # Run Hermes as an ACP server for editors
+```
+
+## Platform and utility commands
+
+```bash
+hermes send "text"             # One-shot message to a configured platform (Telegram, Slack, …)
+hermes pause                   # Global emergency stop: no cron, kanban or gateway turns start
+hermes resume                  # Undo hermes pause
+hermes slack                   # Generate the Slack app manifest with every command as a slash
+hermes whatsapp                # Configure and pair the WhatsApp bridge
+hermes whatsapp-cloud          # Meta WhatsApp Business Cloud API adapter
+hermes clipboard image         # Write this machine's clipboard image to a file (--json for scripts)
+hermes console                 # Safe Hermes command console
+hermes journey                 # Timeline of learned skills and memories (aliases: learning, memory-graph)
+hermes claw                    # OpenClaw migration (migrate, cleanup) — same as import-agent openclaw
+hermes codex-runtime           # Regenerate the Hermes block in ~/.codex/config.toml
+```
+
+`hermes pause` is worth knowing about before you need it: it is the only switch that stops scheduled
+work, kanban dispatch, and gateway turns at once.
+
+## Renamed and folded commands
+
+Several commands moved in the v1.0 line. The old names still work where noted, but new scripts should
+use the current one.
+
+| Old | Now |
+|---|---|
+| `hermes login` / `hermes logout` | `hermes auth` (login/logout deprecated) |
+| `/platform`, `/gateway` | `/platforms` |
+| `/export`, `/import` | `/backup export`, `/backup import` |
+| `/reload-mcp`, `/reload-skills` | `/reload mcp`, `/reload skills` |
+| `/subgoal` | `/goal add` |
+| `/proactive` | `/loop` |
+| `/topup` | `/billing topup` |
+| `/commands` | `/help` |
+| `/heartbeat` | `/loop` (`/loop 10m X --later --forever`) |
+
 ## In-Session Slash Commands
 
 Type these during an interactive chat session:
@@ -199,6 +328,34 @@ Type these during an interactive chat session:
 | `/status` | Session info |
 | `/usage` | Token usage |
 | `/platforms` | Gateway connection status |
+| `/loop 10m <prompt>` | Re-run a prompt on an interval (`--later`, `--forever`) — replaced `/heartbeat` |
+| `/mcp` | MCP server picker; enable/disable plugin MCP servers |
+| `/reload` | Reload config, MCP servers or skills (`/reload mcp`, `/reload skills`) |
+| `/backup export` / `/backup import` | Export or restore the agent |
+| `/curator status` | Skill maintenance: staleness, pinning, archival |
+| `/bundles` | List skill bundles (`/<name>` aliases that preload several skills) |
+| `/plan` | Enter plan mode before executing |
+| `/inbox` | Scheduled-job results and pending work |
+| `/kanban` | Multi-agent task board |
+| `/whoami` | Your slash-command access level (admin or user) |
+| `/deny` | Reject a pending dangerous command |
+| `/clear` | Clear the screen and start a new session |
+| `/history` | Conversation history (respects `/timestamps`) |
+| `/personality [name]` | Set a personality; `/personality none` clears the overlay |
+| `/skin` | Show or change the display theme |
+| `/toolsets` | List available toolsets |
+| `/version` | Version, build, and environment info |
+| `/insights` | Usage and cost analytics, last 30 days |
+| `/update` | Update Hermes to the latest version |
+| `/login` | Sign in with a Nous account (off-turn; consent link in session) |
+| `/paste` | Attach a clipboard image |
+| `/profile` | Active agent name and home directory |
+| `/sethome` | Mark this chat as the platform home channel for deliveries |
+| `/restart` | Drain active runs, then restart the gateway |
+| `/redraw` | Force a UI repaint after terminal drift (tmux resize, artifacts) |
+
+Slash commands are also gated per user on messaging platforms: admins get every registered command,
+regular users get only what `user_allowed_commands` lists, plus `/help` and `/whoami`.
 
 ## FAQ
 
@@ -215,3 +372,6 @@ Yes — use `hermes profile alias NAME` to create wrapper scripts for common inv
 
 - **[Plugins Guide](/blog/hermes-plugins/)** — extend Hermes with plugins
 - **[Running Multiple Agents](/blog/multi-agent-setup/)** — parallel agents and worktree mode
+- **[Memory and Profiles](/blog/memory-profiles/)** — what `hermes memory` and `hermes profile` actually control
+- **[Gateway Setup](/blog/gateway-setup/)** — the messaging side of these commands
+- **[Troubleshooting](/blog/troubleshooting/)** — what to run when a command fails
