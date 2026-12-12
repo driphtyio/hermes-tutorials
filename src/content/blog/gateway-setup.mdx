@@ -11,7 +11,7 @@ The gateway is a single background process that connects Hermes to messaging pla
 
 This page covers configuration as the current CLI actually does it — the setup wizard, where credentials land, which flag actually enables a channel, what needs a restart, and the full list of platforms with what each one supports.
 
-> **Correction, 2026-12-11:** earlier versions of this page told you to run `hermes gateway add <platform> --token …`. **That command does not exist.** The gateway has no per-platform `add` verb; credentials are written by `hermes gateway setup`, and channels are turned on in `config.yaml`.
+> **Correction, 2026-12-11:** earlier versions of this page told you there was a `hermes gateway add` command for registering a platform. **That verb does not exist.** The gateway has no per-platform `add`; credentials are written by `hermes gateway setup`, and channels are turned on in `config.yaml`.
 
 ## The channel list is much larger than it looks
 
@@ -104,6 +104,8 @@ Voice = TTS replies and/or voice-message transcription. Threads and reactions ar
 | SimpleX | ✅ | ✅ | ✅ | — | — |
 
 If you need threads, voice and files together, the short list is Discord, Slack, Matrix, and Feishu/Lark.
+
+Not in the table above: **ntfy** (push notifications, no media), **IRC**, **Raft**, **Buzz**, and **WeCom Callback** — thin or notification-only channels that appear in the official matrix without media capabilities.
 
 ## Credentials by platform
 
