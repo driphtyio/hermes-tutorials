@@ -82,8 +82,9 @@ hermes sessions refresh-prompts # Rebuild stored prompts after editing SOUL.md o
 backup first and repairs a malformed schema (`table messages_fts already exists`). Stop the gateway
 before repairing, and preview with `HERMES_HOME="$HOME/.hermes" hermes sessions repair --check-only`.
 The three `repair-*` variants are dry-run by default and need `--apply`; stop the gateway first,
-because a running gateway holds the old state in memory. `refresh-prompts` is different — it works
-with the gateway running and just asks continuing sessions to rebuild their system prompt.
+because a running gateway holds the old state in memory. `refresh-prompts` is different: it records a
+refresh request in `state.db`, and each session rebuilds its system prompt from the current sources on its
+next turn, so the conversation, session id and tool list are preserved.
 
 ## Tools & Skills
 
@@ -223,9 +224,9 @@ byte cost of the skills index, memory, and profile before you send a single mess
 `hermes debug share` is what to send when asking for help. By default it uploads an allowlisted
 summary — versions, install kind, platform names, which `config.yaml` keys are set (names only),
 and warning/error counts — to a public paste (paste.rs, falling back to dpaste.com) and never any
-log lines or message text. `--nous` sends the full redacted bundle to private Nous diagnostics
-storage (viewer link expires after 14 days); `--local` prints it instead of uploading; `--expire`
-sets the dpaste.com fallback retention in days.
+log lines or message text. `--nous` is different: it sends the full redacted logs to private Nous
+diagnostics storage, and the viewer link expires after 14 days. `--local` prints it instead of uploading;
+`--expire` sets the dpaste.com fallback retention in days.
 
 ## Agents, Machines and Connectors
 
