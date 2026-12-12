@@ -38,7 +38,7 @@ Verified against the official [CLI Commands Reference](https://hermesagent.com/d
 ## Configuration
 
 ```bash
-hermes config                  # View current config
+hermes config                  # Show, edit, migrate, and query configuration files
 hermes config edit             # Open config.yaml in $EDITOR
 hermes config set key val      # Set a value (e.g., model.default "claude")
 hermes config path             # Print config file path
@@ -61,6 +61,7 @@ hermes logout                  # Clear stored auth
 ## Sessions
 
 ```bash
+hermes sessions                # Browse, export, prune, rename, and delete sessions
 hermes sessions list           # Recent sessions
 hermes sessions browse         # Interactive picker
 hermes sessions rename ID T    # Rename a session
@@ -73,11 +74,12 @@ hermes sessions stats          # Storage statistics
 ## Tools & Skills
 
 ```bash
-hermes tools                   # Interactive tool toggling
+hermes tools                   # Configure enabled tools per platform (interactive)
 hermes tools list              # Show all tools and their status
 hermes tools enable web        # Enable a toolset
 hermes tools disable browser   # Disable a toolset
 
+hermes skills                  # Browse, install, publish, audit, configure skills
 hermes skills list             # Installed skills
 hermes skills search QUERY     # Search the skills hub
 hermes skills install NAME     # Install a skill from the hub
@@ -93,6 +95,7 @@ hermes skills config           # Enable/disable per platform
 ## Gateway (Messaging)
 
 ```bash
+hermes gateway                 # Run or manage the messaging gateway service
 hermes gateway run             # Start gateway foreground
 hermes gateway install         # Install as systemd service
 hermes gateway start           # Start the service
@@ -133,6 +136,7 @@ hermes profile alias NAME      # Create wrapper scripts
 ## MCP Servers
 
 ```bash
+hermes mcp                     # Manage MCP server configurations
 hermes mcp list                # Configured servers
 hermes mcp add NAME            # Add server (--url or --command)
 hermes mcp remove NAME         # Remove a server
@@ -144,6 +148,7 @@ hermes mcp serve               # Run Hermes as an MCP server
 ## Auth & Credentials
 
 ```bash
+hermes auth                    # Manage credentials (add, list, remove, reset, status, logout)
 hermes auth add                # Add API key to credential pool
 hermes auth list PROVIDER      # List pooled keys
 hermes auth remove P INDEX     # Remove a key
@@ -153,6 +158,7 @@ hermes auth reset PROVIDER     # Clear exhaustion status
 ## Webhooks
 
 ```bash
+hermes webhook                 # Manage dynamic webhook subscriptions
 hermes webhook subscribe N     # Create route at /webhooks/<name>
 hermes webhook list            # List subscriptions
 hermes webhook remove NAME     # Remove a subscription
@@ -162,7 +168,7 @@ hermes webhook test NAME       # Send test POST
 ## Maintenance
 
 ```bash
-hermes doctor                  # Check dependencies and config
+hermes doctor                  # Diagnose config and dependency issues
 hermes doctor --fix            # Auto-fix common issues
 hermes update                  # Update Hermes to latest
 hermes uninstall               # Uninstall Hermes
@@ -211,6 +217,7 @@ hermes cloud                   # List Hermes Cloud agents; move this instance in
 ## Plugins, Skills and Extensions
 
 ```bash
+hermes plugins                  # Manage plugins (install, enable, disable, remove)
 hermes plugins install NAME     # From the plugin catalog
 hermes plugins enable NAME
 hermes plugins disable NAME
