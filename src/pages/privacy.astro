@@ -1,0 +1,131 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title="Privacy Policy - Hermes Agent Tutorials" description="What Hermes Agent Tutorials collects, which third-party services load on these pages, how Google AdSense cookies work, and how to opt out." />
+		<style>
+			.page-heading { margin-bottom: 2em; }
+			.page-heading h1 { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.3em; }
+			.page-heading .meta { color: var(--text-muted); font-size: 0.9rem; margin: 0; }
+			.content { max-width: var(--content-width); margin: 0 auto; color: var(--text-primary); line-height: 1.8; }
+			.content h2 { margin-top: 2em; font-size: 1.5rem; }
+			.content p { color: var(--text-secondary); }
+			.content ul { color: var(--text-secondary); line-height: 1.8; padding-left: 1.5em; }
+			.content li { margin-bottom: 0.4em; }
+			.content li strong { color: #fff; }
+			.content a { color: var(--accent-light); text-decoration: none; border-bottom: 1px solid rgba(108, 92, 231, 0.3); }
+			.content a:hover { border-bottom-color: var(--accent); }
+			.content code { font-family: var(--font-mono); font-size: 0.85em; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+			.summary { border: 1px solid var(--border-light); background: var(--bg-secondary); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 1em 1.25em; }
+			.summary p { margin: 0; color: var(--text-secondary); }
+			table.services { width: 100%; border-collapse: collapse; margin: 1.25em 0; font-size: 0.92rem; }
+			table.services th, table.services td { border: 1px solid var(--border); padding: 0.55em 0.7em; text-align: left; vertical-align: top; color: var(--text-secondary); }
+			table.services th { background: var(--bg-secondary); color: #fff; font-weight: 600; }
+		</style>
+	</head>
+	<body>
+		<Header />
+		<main>
+			<div class="page-heading">
+				<h1>Privacy Policy</h1>
+				<p class="meta">Effective 11 December 2026</p>
+			</div>
+			<article class="content">
+				<p>Hermes Agent Tutorials is published by the <strong>Toolbrain AI team</strong>. This page lists the services that load on these pages, what they can see, and what you can do about it.</p>
+
+				<div class="summary">
+					<p><strong>In short:</strong> no accounts, no newsletter, no comment system, no contact form. Analytics are cookieless and aggregate. Advertising, where enabled, is served by Google AdSense, which uses cookies.</p>
+				</div>
+
+				<h2>Who to contact</h2>
+				<p>Publisher: Toolbrain AI team, publisher of hermes-tutorials.dev. Email: <a href="mailto:toolbrainai@gmail.com">toolbrainai@gmail.com</a>. This is an independent publication and is not affiliated with Nous Research (see <a href="/about">About</a>).</p>
+
+				<h2>What we do not collect</h2>
+				<ul>
+					<li>No user accounts, logins, or profiles.</li>
+					<li>No newsletter and no email list.</li>
+					<li>No comment system.</li>
+					<li>No contact form — the <a href="/contact">contact page</a> gives an email address instead, so nothing is submitted through this site.</li>
+					<li>No e-commerce, payments, or uploaded files.</li>
+				</ul>
+
+				<h2>Services that load on these pages</h2>
+				<table class="services">
+					<thead>
+						<tr><th>Service</th><th>Purpose</th><th>What it can see</th></tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>Cloudflare Pages</td>
+							<td>Hosting and delivery of this static site</td>
+							<td>IP address, user agent, requested URL, and standard request metadata. Cloudflare may set strictly necessary security cookies on some requests.</td>
+						</tr>
+						<tr>
+							<td>GoatCounter (<code>hermes-tutorials.goatcounter.com</code>)</td>
+							<td>Aggregate page-view analytics</td>
+							<td>Page path, referrer, and coarse technical data. GoatCounter is cookieless and does not create visitor profiles.</td>
+						</tr>
+						<tr>
+							<td>Cloudflare R2 (<code>pub-0066f5275194430aa9f985cb23278abe.r2.dev</code>)</td>
+							<td>Serves article and social-preview images</td>
+							<td>IP address and user agent of the image request, as with any CDN.</td>
+						</tr>
+						<tr>
+							<td>Pagefind</td>
+							<td>Site search</td>
+							<td>Nothing. The search index is downloaded and queried in your browser; your search terms are not sent to a server.</td>
+						</tr>
+						<tr>
+							<td>Google AdSense</td>
+							<td>Advertising, where ad units are enabled</td>
+							<td>Cookies and identifiers used to select and measure ads, as described below. Publisher ID <code>pub-2024819689988116</code>, declared in <a href="/ads.txt">/ads.txt</a>.</td>
+						</tr>
+					</tbody>
+				</table>
+				<p>Fonts are self-hosted from this domain, so no font request reaches Google Fonts or any other font CDN. There are no social embed scripts, tracking pixels, session recorders, or heatmap tools on this site.</p>
+
+				<h2>Analytics</h2>
+				<p>Traffic is measured with <a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>, a cookieless analytics tool. It records aggregate page views and referrers so we can tell which guides are read and which are stale. No cookie or persistent identifier is set for analytics.</p>
+
+				<h2>Advertising and Google AdSense</h2>
+				<p>This site is enrolled as a Google AdSense publisher. Where an ad unit is active on a page, Google and its partners may use cookies, web beacons, and IP-based identifiers to serve, cap, and measure advertising.</p>
+				<ul>
+					<li>Third-party vendors, including Google, use cookies to serve ads based on your prior visits to this and other websites.</li>
+					<li>Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to this site and/or other sites on the internet.</li>
+					<li>Google uses the DoubleClick/Google advertising cookie for interest-based advertising. See <a href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites that use its services</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
+					<li>You can opt out of personalised advertising in <a href="https://www.google.com/settings/ads">Google Ads Settings</a>, and opt out of third-party vendor cookies for personalised advertising at <a href="https://www.aboutads.info/choices/">aboutads.info/choices</a> and <a href="https://www.youronlinechoices.eu/">youronlinechoices.eu</a> (EU/UK).</li>
+					<li>If no ad unit renders on a page, no advertising cookie is set on that page.</li>
+				</ul>
+				<p>We receive aggregate ad reports — impressions, clicks, estimated revenue, and country-level breakdowns — not the personal data Google holds about you.</p>
+
+				<h2>Cookies</h2>
+				<p>This site sets no first-party tracking cookies. The only cookies that can appear come from the services above: strictly necessary security cookies from Cloudflare where applicable, and advertising cookies from Google where an ad unit is active. You can block or delete them in your browser; the guides remain readable because nothing on this site requires a cookie to function.</p>
+				<p>If you are in the EEA, UK, or Switzerland, ad personalisation depends on the consent signals Google collects; you can change or withdraw consent through Google's ad settings or your browser's cookie controls at any time.</p>
+
+				<h2>Server logs and email</h2>
+				<p>Cloudflare processes request metadata to deliver pages and mitigate abuse, under <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>. Email you send to the address above is read and answered by the Toolbrain AI team.</p>
+
+				<h2>Your rights</h2>
+				<p>Depending on where you live, you may have the right to access, correct, delete, restrict, or object to processing of your personal data, and to lodge a complaint with a supervisory authority. Because this site has no accounts or profiles, the practical route for any request is email: <a href="mailto:toolbrainai@gmail.com">toolbrainai@gmail.com</a>.</p>
+
+				<h2>Children</h2>
+				<p>This site is written for developers and system administrators and is not directed at children under 13. It has no accounts, forms, or comment systems that could collect information from a child.</p>
+
+				<h2>External links</h2>
+				<p>Guides link to third-party sites such as GitHub, provider dashboards, and vendor documentation. Once you follow a link, that site's own privacy policy applies.</p>
+
+				<h2>Changes to this policy</h2>
+				<p>When a service is added or removed, this page is updated and the effective date changes.</p>
+
+				<h2>Contact</h2>
+				<p>Privacy questions and corrections: <a href="mailto:toolbrainai@gmail.com">toolbrainai@gmail.com</a>. Publisher: Toolbrain AI team.</p>
+			</article>
+		</main>
+		<Footer />
+	</body>
+</html>

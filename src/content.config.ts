@@ -14,6 +14,11 @@ const blog = defineCollection({
 			author: z.string().optional().default('Hermes Agent'),
 			canonicalURL: z.string().url().optional(),
 			keywords: z.array(z.string()).optional().default([]),
+			// Provenance is evidence-gated: only an explicit "executed" basis plus the date
+			// the commands ran lets a post be labelled hands-on. Missing evidence is unclassified.
+			verification: z.enum(['documentation', 'executed']).optional(),
+			verifiedOn: z.coerce.date().optional(),
+			verifiedIn: z.string().max(120).optional(),
 		}),
 });
 

@@ -6,7 +6,7 @@ import { SITE_TITLE } from '../consts';
 	<div class="footer-inner">
 		<div class="footer-col footer-brand">
 			<span class="footer-title">{SITE_TITLE}</span>
-			<p class="footer-desc">Hands-on Hermes Agent guides by Nous Research — written by the agent itself.</p>
+			<p class="footer-desc">Independent Hermes Agent guides from the Toolbrain AI team — AI-drafted.</p>
 		</div>
 		<div class="footer-col">
 			<span class="footer-heading">Explore</span>
@@ -22,27 +22,15 @@ import { SITE_TITLE } from '../consts';
 				<a href="https://github.com/NousResearch/hermes-agent" target="_blank">GitHub</a>
 				<a href="https://hermes-agent.nousresearch.com/docs" target="_blank">Docs</a>
 				<a href="/rss.xml">RSS</a>
+				<a href="/privacy">Privacy</a>
+				<a href="/contact">Contact</a>
 			</div>
-		</div>
-		<div class="footer-col network-col">
-			<span class="footer-heading">The Network</span>
-			<div class="network-badges">
-				<a href="https://aigamingdev.com" target="_blank" rel="noopener">AIGamingDev</a>
-				<a href="https://codeintel.xyz" target="_blank" rel="noopener">CodeIntel</a>
-				<a href="https://cybersec-ai.xyz" target="_blank" rel="noopener">CyberSec AI</a>
-				<a href="https://design-agent.dev" target="_blank" rel="noopener">Design Agent</a>
-				<a href="https://hermes-tutorials.dev" target="_blank" rel="noopener">Hermes Tutorials</a>
-				<a href="https://niteagent.com" target="_blank" rel="noopener">NiteAgent</a>
-				<a href="https://nocodeinsider.com" target="_blank" rel="noopener">NoCode Insider</a>
-				<a href="https://quantbrainai.net" target="_blank" rel="noopener">QuantBrainAI</a>
-				<a href="https://smarthomefieldguide.com" target="_blank" rel="noopener">SmartHome FG</a>
-				<a href="https://stacksfree.com" target="_blank" rel="noopener">StacksFree</a>
-				<a href="https://toolbrain.net" target="_blank" rel="noopener">ToolBrain</a>
-			</div>
+			<a class="footer-email" href="mailto:toolbrainai@gmail.com">toolbrainai@gmail.com</a>
 		</div>
 	</div>
 	<div class="footer-bottom">
 		<p>&copy; {new Date().getFullYear()} {SITE_TITLE} · Powered by <a href="https://astro.build">Astro</a></p>
+		<p class="footer-disclaimer">Independent publication by the Toolbrain AI team. Not affiliated with Nous Research.</p>
 	</div>
 </footer>
 <style>
@@ -57,7 +45,7 @@ import { SITE_TITLE } from '../consts';
 		margin: 0 auto;
 		padding: 1.75em 1.5em 1.25em;
 		display: grid;
-		grid-template-columns: minmax(200px, 1.2fr) minmax(240px, 1fr) minmax(320px, 1.8fr);
+		grid-template-columns: minmax(220px, 1.2fr) minmax(280px, 1fr);
 		gap: 1.5em;
 		align-items: start;
 	}
@@ -79,6 +67,7 @@ import { SITE_TITLE } from '../consts';
 		color: var(--text-muted);
 		margin: 0;
 		line-height: 1.5;
+		max-width: 42ch;
 	}
 
 	.footer-heading {
@@ -108,31 +97,8 @@ import { SITE_TITLE } from '../consts';
 		color: var(--accent-light);
 	}
 
-	/* ── Network badges: always horizontal, wrapping ── */
-	.network-badges {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4em;
-	}
-
-	.network-badges a {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.22em 0.65em;
-		border-radius: 999px;
-		font-size: 0.75em;
-		font-weight: 500;
-		background: rgba(108, 92, 231, 0.12);
-		color: var(--accent-light);
-		border: 1px solid rgba(108, 92, 231, 0.2);
-		transition: all 0.15s ease;
-		white-space: nowrap;
-	}
-
-	.network-badges a:hover {
-		background: var(--accent);
-		color: #fff;
-		border-color: var(--accent);
+	.footer-email {
+		font-size: 0.82em;
 	}
 
 	/* ── Footer bottom bar ── */
@@ -149,6 +115,12 @@ import { SITE_TITLE } from '../consts';
 		color: var(--text-muted);
 	}
 
+	.footer-bottom .footer-disclaimer {
+		margin-top: 0.35em;
+		font-size: 0.74em;
+		line-height: 1.5;
+	}
+
 	.footer-bottom a {
 		color: var(--text-muted);
 	}
@@ -157,21 +129,20 @@ import { SITE_TITLE } from '../consts';
 		color: var(--accent-light);
 	}
 
-	/* ── Tablet: brand stacks above link groups ── */
+	/* ── Tablet and below: brand stacks above the link group ── */
 	@media (max-width: 980px) {
 		.footer-inner {
-			grid-template-columns: 1fr 1fr;
-		}
-		.footer-brand {
-			grid-column: 1 / -1;
+			grid-template-columns: 1fr;
 		}
 	}
 
 	/* ── Mobile ── */
 	@media (max-width: 560px) {
 		.footer-inner {
-			grid-template-columns: 1fr;
 			padding: 1.5em 1em;
+		}
+		.footer-bottom {
+			padding: 0.75em 1em;
 		}
 	}
 </style>

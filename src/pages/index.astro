@@ -7,9 +7,9 @@ import { getCollection } from 'astro:content';
 import FormattedDate from '../components/FormattedDate.astro';
 import { changelog } from '../data/changelog';
 import releaseStats from '../data/release-stats.json';
-import { counts, countsText } from '../data/counts';
+import { countsText } from '../data/counts';
 
-const siteURL = Astro.site?.toString() || 'https://your-site.pages.dev';
+const siteURL = Astro.site?.toString() || 'https://hermes-tutorials.dev';
 
 const websiteSchema = {
 	'@context': 'https://schema.org',
@@ -19,438 +19,846 @@ const websiteSchema = {
 	url: siteURL,
 	publisher: {
 		'@type': 'Organization',
-		name: SITE_TITLE,
+		name: 'Toolbrain AI team',
 		logo: { '@type': 'ImageObject', url: new URL('/favicon.svg', Astro.site).toString() },
 	},
 };
 
-const posts = (await getCollection('blog'))
-	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
-	.slice(0, 3);
+// ── SEO (F1): title ≠ h1 string, description carries a live count + audience term ──
+const pageTitle = 'Hermes Agent Tutorials — install, gateway, first session';
+const pageDescription = `Beginner-friendly Hermes Agent tutorials: install, first session, gateway setup, plus ${countsText.tools} and ${countsText.plugins} documented.`;
 
-// ── Minimal inline SVG icons (stroke-based, 20×20, accent-colored) ──
-const icon = (d) =>
-	`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-
-const featureIcons = [
-	icon('<polygon points="6 3 20 12 6 21 6 3"/>'),                                              // Getting Started
-	icon('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'), // Desktop & Webapp
-	icon('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'),           // Commands
-	icon('<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>'), // Providers
-	icon('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),        // Gateway
-	icon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>'), // Memory
-	icon('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>'), // Multi-Agent
-	icon('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'),                          // Automation
-	icon('<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'), // Skills
-	icon('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'), // Plugins
-	icon('<circle cx="12" cy="12" r="3"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>'), // Tools
-	icon('<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>'), // Troubleshooting
-];
-
-const refIcon = (d) =>
-	`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-
-const refIcons = [
-	refIcon('<path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>'),
-	refIcon('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="12" y1="8" x2="16" y2="8"/><line x1="12" y1="12" x2="16" y2="12"/>'),
-	refIcon('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>'),
-	refIcon('<rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>'),
-	refIcon('<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'),
-	refIcon('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>'),
-];
-
-// ── Feature cards data (updated 2026-10-02: verified counts from src/data/*.ts, v0.21.5 context) ──
-const features = [
-	{ label: 'Getting Started', desc: 'Install v1.0 in 60 seconds and run your first Hermes session.', href: '/blog/getting-started/' },
-	{ label: 'Desktop & Webapp', desc: 'The v1.0 workspace: what the rail does and how sign-in works.', href: '/blog/hermes-desktop-webapp-guide/' },
-	{ label: 'Commands', desc: 'Complete CLI reference — every command and flag.', href: '/blog/commands-reference/' },
-	{ label: 'Providers', desc: `${countsText.providers} — OpenRouter, local models, credential pools.`, href: '/blog/provider-setup/' },
-	{ label: 'Gateway', desc: 'Run Hermes on Telegram, Discord, Slack, iMessage, and WhatsApp.', href: '/blog/gateway-setup/' },
-	{ label: 'Memory', desc: 'Profiles, persistent context, and session search.', href: '/blog/memory-profiles/' },
-	{ label: 'Multi-Agent', desc: 'Parallel delegation, worktree mode, kanban dispatch.', href: '/blog/multi-agent-setup/' },
-	{ label: 'Automation', desc: 'Cron, loops, webhooks, MCP, hooks, and the guardrails that exist.', href: '/blog/advanced-automation/' },
-	{ label: 'Skills', desc: 'Build, bundle, and discover reusable agent skills.', href: '/skills/' },
-	{ label: 'Plugins', desc: `Browse ${countsText.plugins} — searchable and filterable.`, href: '/plugins/' },
-	{ label: 'Tools', desc: `Complete reference for all ${counts.toolsets} across the tool catalog.`, href: '/tools/' },
-	{ label: 'Troubleshooting', desc: 'Fix common issues with hermes doctor and /diagnose.', href: '/blog/troubleshooting/' },
-];
-
-// ── What's new strip: release + stars come from src/data (refreshed by scripts/gen-changelog.py via the release-watch cron) ──
+// ── Release facts. Single source: changelog[0] + release-stats.json (R7, N4) ──
 const latestRelease = changelog[0];
 const starsK = Math.floor(releaseStats.stars / 1000);
-const whatsNew = [
-	{ label: `${latestRelease.version} — latest release`, href: '/changelog/' },
-	...(latestRelease.prs ? [{ label: `${latestRelease.prs} PRs merged in ${latestRelease.version}`, href: '/changelog/' }] : []),
-	{ label: `${countsText.skills} documented`, href: '/skills/' },
-	{ label: `${starsK}k★ on GitHub`, href: 'https://github.com/nousresearch/hermes-agent' },
+const releaseChip = latestRelease.prs
+	? `${latestRelease.version} — latest release · ${latestRelease.prs} PRs`
+	: `${latestRelease.version} — latest release`;
+
+// ── Minimal stroke icons, no raster, no network (M1.4, E4) ──
+const icon = (d: string) =>
+	`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+
+// ── Six guide cards, ordered by GSC 90-day clicks descending (M3.1, R11) ──
+const guides = [
+	{
+		title: 'Getting Started',
+		desc: 'Install the CLI, run a first session, and see the output each step should produce.',
+		href: '/blog/getting-started/',
+		icon: icon('<polygon points="6 3 20 12 6 21 6 3"/>'),
+	},
+	{
+		title: 'Gateway — messaging setup',
+		desc: 'Connect one chat account — Telegram, Discord, Slack, iMessage or WhatsApp — and message your agent from that app.',
+		href: '/blog/gateway-setup/',
+		icon: icon('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
+	},
+	{
+		title: 'Desktop & web app',
+		desc: 'What the desktop workspace puts on screen, and how sign-in works.',
+		href: '/blog/hermes-desktop-webapp-guide/',
+		icon: icon('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'),
+	},
+	{
+		title: 'Commands reference',
+		desc: 'Every CLI command and flag in one page you can search.',
+		href: '/blog/commands-reference/',
+		icon: icon('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'),
+	},
+	{
+		title: 'Providers — setup guide',
+		desc: `Choose a model provider and store its credentials; covers the ${countsText.providers} in the catalog.`,
+		href: '/blog/provider-setup/',
+		icon: icon('<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>'),
+	},
+	{
+		title: 'Memory & profiles',
+		desc: 'Persistent context, named profiles, and searching earlier sessions.',
+		href: '/blog/memory-profiles/',
+		icon: icon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>'),
+	},
 ];
 
-// ── Reference catalogs data (no emoji ── using SVG icons in template) ──
-const refCatalogs = [
-	{ name: 'Plugin Marketplace', desc: `${countsText.plugins} — search, filter, install.`, href: '/plugins/' },
-	{ name: 'Tools Reference', desc: `${counts.tools} toolsets — capabilities, pitfalls, config.`, href: '/tools/' },
-	{ name: 'Messaging Gateway', desc: 'Telegram, Discord, Slack, iMessage, and more.', href: '/gateway/' },
-	{ name: 'Hosting', desc: 'Self-host, desktop app, Docker, and cloud deployments.', href: '/hosting/' },
-	{ name: 'Providers', desc: `${countsText.providers} — OpenRouter, local, Anthropic, OpenAI.`, href: '/providers/' },
-	{ name: 'Skills System', desc: 'Build, share, and discover reusable agent skills.', href: '/skills/' },
+// ── Problem-first cards: symptom → guide → observable result (M3.4) ──
+const problems = [
+	{
+		symptom: 'The CLI is installed, but nothing responds',
+		guide: 'Troubleshooting',
+		href: '/blog/troubleshooting/',
+		result: 'The doctor command names the check that failed, and the guide says which log or setting to read next.',
+	},
+	{
+		symptom: 'One agent cannot keep up with the work',
+		guide: 'Multi-agent setup',
+		href: '/blog/multi-agent-setup/',
+		result: 'A second agent works in its own worktree while your main session stays usable.',
+	},
+	{
+		symptom: 'You repeat the same setup by hand every day',
+		guide: 'Automation: cron, hooks, MCP',
+		href: '/blog/advanced-automation/',
+		result: 'A scheduled job or hook runs the repeatable part, and you review its output instead of retyping commands.',
+	},
 ];
+
+// ── Interactive utilities, hrefs verbatim (M3.6) ──
+const utilities = [
+	{
+		title: 'Cron expression builder',
+		desc: 'Set the minute, hour, and day fields, then read the schedule back in plain words before you paste it into a job.',
+		href: '/utilities/cron-expression-builder',
+	},
+	{
+		title: 'SKILL.md generator',
+		desc: 'Fill in a name, a trigger, and the steps, then copy the SKILL.md skeleton it writes for you.',
+		href: '/utilities/skill-md-generator',
+	},
+	{
+		title: 'Token cost estimator',
+		desc: 'Enter a prompt size and a model to see how the per-run cost arithmetic works.',
+		href: '/utilities/token-cost-estimator',
+	},
+];
+
+// ── Practical exercises: task + checkable outcome, no timing/accuracy claims (M3.5, N5) ──
+const exercises = [
+	{
+		title: 'Read the diagnostic report',
+		task: 'Run the doctor command from the setup block and write down every warning it prints.',
+		check: 'You can name each warning and which guide covers it.',
+	},
+	{
+		title: 'Keep one command and its real output',
+		task: 'Run a single command from the Getting Started guide and paste it, with its output, into a scratch file.',
+		check: 'That file holds a command and the output it produced on your machine.',
+	},
+	{
+		title: 'Write one skill file',
+		task: 'Draft a skill with the SKILL.md generator, save it, and reopen it in your editor.',
+		check: 'A saved SKILL.md opens with a name, a trigger, and numbered steps.',
+	},
+	{
+		title: 'Say when a schedule fires',
+		task: 'Build a cron expression with the builder, then compare the preview with the time you intended.',
+		check: 'You can state the schedule in one sentence without reading the expression.',
+	},
+];
+
+// ── One reference hub, grouped; each catalog href appears once (M3.2, B5) ──
+const refGroups = [
+	{
+		heading: 'Catalogs',
+		links: [
+			{ label: 'Plugins', meta: countsText.plugins, href: '/plugins/' },
+			{ label: 'Skills', meta: countsText.skills, href: '/skills/' },
+			{ label: 'Tools', meta: countsText.toolsets, href: '/tools/' },
+		],
+	},
+	{
+		heading: 'Running Hermes',
+		links: [
+			{ label: 'Providers — catalog', meta: countsText.providers, href: '/providers/' },
+			{ label: 'Gateway — all channels', meta: 'per-channel setup', href: '/gateway/' },
+			{ label: 'Hosting', meta: 'self-host, Docker, cloud', href: '/hosting/' },
+		],
+	},
+];
+
+// ── Latest rail (M1.3, M4.3, A5, R10) ──
+// Posts already linked as cards above are filtered out so page hrefs stay unique (R3);
+// within the newest eligible posts, kind=guide is preferred, then date desc.
+const typeLabel = (entry: any): string => {
+	const data: any = entry?.data ?? {};
+	const raw = data.kind ?? data.type ?? data.category;
+	if (typeof raw === 'string' && raw.trim() !== '') {
+		const t = raw.trim();
+		return t.charAt(0).toUpperCase() + t.slice(1);
+	}
+	return 'Tutorial';
+};
+const isGuide = (entry: any) => typeLabel(entry).toLowerCase() === 'guide';
+
+const featured = new Set(guides.map((g) => g.href).concat(problems.map((p) => p.href)));
+
+const allPosts = [...(await getCollection('blog'))].sort(
+	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+const eligible = allPosts.filter((post) => !featured.has(`/blog/${post.id}/`));
+const newest = eligible.slice(0, 9);
+const railPosts = newest
+	.slice()
+	.sort(
+		(a, b) =>
+			Number(isGuide(b)) - Number(isGuide(a)) || b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+	)
+	.slice(0, 3)
+	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const railGuideCount = railPosts.filter((post) => isGuide(post)).length;
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+		<BaseHead title={pageTitle} description={pageDescription} />
 		<script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} />
 		<style is:inline>
-			/* ── Widescreen container scaling ── */
+			/* ─────────────────────────────────────────────────────────────
+			   Inline critical CSS for the homepage only.
+			   Scoped-reset contract: .home-wrap / .home-wrap main stays as
+			   the original page reset. Tokens come from the global sheet.
+			   ───────────────────────────────────────────────────────────── */
 			.home-wrap {
-				width: min(calc(100% - 2rem), var(--home-max-w, 860px));
+				width: min(calc(100% - 2rem), var(--home-max-w, 880px));
 				margin: 0 auto;
-				padding: 2em 1em;
+				padding: 1.5em 1em 3em;
 			}
 			.home-wrap main {
 				all: unset;
 				display: block;
 			}
 
+			/* Skip link — first focusable element in <body> (R6) */
+			.skip-link {
+				position: absolute;
+				left: 1rem;
+				top: -4.5rem;
+				z-index: 99;
+				padding: 0.65rem 1.1rem;
+				background: var(--accent, #6c5ce7);
+				color: #fff;
+				font-weight: 600;
+				font-size: 0.9rem;
+				border-radius: 0 0 10px 10px;
+				text-decoration: none;
+				transition: top 0.15s ease;
+			}
+			.skip-link:focus {
+				top: 0.5rem;
+				background: #171427;
+			}
+
 			/* ── Hero ── */
 			.hero {
 				text-align: center;
-				padding: 3em 0 2.5em;
+				padding: 2.5em 0 1.5em;
 			}
 			.hero h1 {
-				font-size: clamp(2.6rem, 5vw, 4.5rem);
+				font-size: clamp(2.3rem, 4.4vw, 4rem);
 				font-weight: 700;
 				letter-spacing: -0.04em;
 				line-height: 1.05;
-				margin: 0 0 0.35em;
-				background: linear-gradient(135deg, #fff 30%, var(--accent-light) 60%, #74b9ff 100%);
+				margin: 0 0 0.4em;
+				color: #fff;
+				background: linear-gradient(135deg, #fff 30%, var(--accent-light) 62%, #74b9ff 100%);
 				-webkit-background-clip: text;
-				-webkit-text-fill-color: transparent;
 				background-clip: text;
+				-webkit-text-fill-color: transparent;
 			}
-			.hero .subtitle {
-				font-size: clamp(1em, 1.4vw, 1.2em);
+			.lede {
+				max-width: 44rem;
+				margin: 0 auto 1.4em;
 				color: var(--text-secondary);
-				max-width: 640px;
-				margin: 0 auto 1.5em;
+				font-size: clamp(1rem, 1.2vw, 1.15rem);
 				line-height: 1.65;
 			}
-
-			/* ── Feature cards (site map grid) ── */
-			.section-title {
-				font-size: clamp(1.375rem, 2vw, 1.75rem); /* contract: headline 22 mobile, display-md 28 desktop */
-				font-weight: 600;
-				color: var(--text-secondary);
-				margin: 0 0 16px;
-				letter-spacing: 0;
-			}
-			.features {
-				display: grid;
-				grid-template-columns: repeat(3, 1fr);
-				gap: 1px;
-				margin: 32px 0;
-				border: 1px solid var(--border);
+			.install {
+				display: block;
+				width: min(100%, 32rem);
+				margin: 0 auto 0.6em;
+				padding: 1em 1.1em;
+				text-align: left;
+				overflow-x: auto;
+				border: 1px solid var(--border-light);
 				border-radius: var(--radius-lg, 12px);
-				overflow: hidden;
-				background: var(--border);
-			}
-			.feature-card {
-				padding: 1.25em 1.25em;
 				background: var(--surface-1);
-				text-decoration: none;
-				color: inherit;
-				transition: all 0.15s ease;
-				display: flex;
-				align-items: flex-start;
-				gap: 0.7em;
 			}
-			.feature-card:hover {
-				background: var(--surface-2);
+			.install code {
+				display: block;
+				font-size: 0.95em;
+				line-height: 1.9;
+				white-space: pre;
+				color: #f2f2f5;
 			}
-			.feature-card .feat-icon {
-				flex-shrink: 0;
-				width: 34px;
-				height: 34px;
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				border-radius: 8px;
-				background: var(--accent-glow);
-				color: var(--accent-light);
-			}
-			.feature-card .feat-body {
-				min-width: 0;
-			}
-			.feature-card h3 {
-				margin: 0;
-				font-size: 1.02em;
-				font-weight: 600;
-				color: #fff;
-				letter-spacing: -0.01em;
-				line-height: 1.3;
-			}
-			.feature-card p {
-				margin: 0.15em 0 0;
-				font-size: 0.78em;
-				color: var(--text-muted);
-				line-height: 1.45;
-			}
-
-			/* ── Reference catalogs ── */
-			.ref-grid {
-				display: grid;
-				grid-template-columns: repeat(2, 1fr);
-				gap: 0.65em;
-				margin: 8px 0 32px;
-			}
-			.ref-card {
-				display: flex;
-				align-items: center;
-				gap: 0.7em;
-				padding: 0.85em 1em;
-				border: 1px solid var(--border);
-				border-radius: var(--radius-md, 8px);
-				background: var(--surface-1);
-				text-decoration: none;
-				color: inherit;
-				transition: all 0.15s ease;
-			}
-			.ref-card:hover {
-				border-color: var(--accent);
-				background: var(--surface-2);
-			}
-			.ref-card .ref-icon {
-				flex-shrink: 0;
-				width: 36px;
-				height: 36px;
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				border-radius: 8px;
-				background: var(--accent-glow);
-				color: var(--accent-light);
-			}
-			.ref-card .ref-body {
-				min-width: 0;
-			}
-			.ref-card .ref-body h3 {
-				margin: 0;
-				font-size: 1em;
-				font-weight: 600;
-				color: #fff;
-			}
-			.ref-card .ref-body p {
-				margin: 0.1em 0 0;
-				font-size: 0.75em;
-				color: var(--text-muted);
-				line-height: 1.4;
-			}
-
-			/* ── Recent posts ── */
-			.posts-section {
-				margin: 32px 0 24px;
-			}
-			.posts-grid {
-				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-				gap: 0.75em;
-			}
-			.post-card {
-				border: 1px solid var(--border);
-				border-radius: var(--radius-lg, 12px);
-				padding: 1.15em 1.15em 1em;
-				background: var(--surface-1);
-				text-decoration: none;
-				color: inherit;
-				transition: all 0.15s ease;
-				display: flex;
-				flex-direction: column;
-			}
-			.post-card:hover {
-				border-color: var(--border-light);
-				background: var(--surface-2);
-			}
-			.post-card .post-meta {
-				display: flex;
-				gap: 0.6em;
-				align-items: center;
-				margin-bottom: 0.4em;
-				font-size: 0.72em;
+			.install-note {
+				margin: 0 0 1.3em;
+				font-size: 0.85em;
 				color: var(--text-muted);
 			}
-			.post-card .post-meta time {
-				color: var(--accent-light);
-				font-weight: 500;
-			}
-			.post-card h3 {
-				margin: 0 0 0.3em;
-				font-size: 1.05em;
-				font-weight: 600;
-				color: #fff;
-				line-height: 1.3;
-			}
-			.post-card p {
-				margin: 0;
-				font-size: 0.8em;
-				color: var(--text-secondary);
-				line-height: 1.5;
-				display: -webkit-box;
-				-webkit-line-clamp: 2;
-				-webkit-box-orient: vertical;
-				overflow: hidden;
-			}
-
-			/* ── View all ── */
-			.view-all {
-				text-align: center;
-				margin: 1.5em 0 0.5em;
-			}
-			.view-all a {
-				display: inline-flex;
-				align-items: center;
-				gap: 0.35em;
-				font-size: 0.9em;
-				font-weight: 600;
-				color: var(--accent-light);
-				padding: 0.5em 1.2em;
-				border: 1px solid var(--accent-glow);
-				border-radius: 999px;
-				transition: all 0.15s ease;
-			}
-			.view-all a:hover {
-				color: #fff;
-				background: var(--accent-glow);
-				border-color: var(--accent);
-			}
-
-			/* ── Responsive breakpoints ── */
-
-			/* Tablet */
-			@media (max-width: 860px) {
-				.features { grid-template-columns: repeat(2, 1fr); }
-				.posts-grid { grid-template-columns: 1fr; }
-			}
-			@media (max-width: 540px) {
-				.features { grid-template-columns: 1fr; }
-				.ref-grid { grid-template-columns: 1fr; }
-				.hero { padding: 2em 0 1.5em; }
-				.hero h1 { font-size: 2.2rem; }
-			}
-
-			/* Widescreen: 1200px+ */
-			@media (min-width: 1200px) {
-				.home-wrap { --home-max-w: 1100px; }
-				.features { grid-template-columns: repeat(4, 1fr); }
-				.feature-card { padding: 1.15em; }
-			}
-
-			/* Widescreen: 1440px+ */
-			@media (min-width: 1440px) {
-				.home-wrap { --home-max-w: 1320px; padding: 2.5em 1.5em; }
-				.features { grid-template-columns: repeat(4, 1fr); }
-				.feature-card { padding: 1.25em 1.15em; }
-				.ref-grid { grid-template-columns: repeat(3, 1fr); }
-			}
-
-			/* Widescreen: 1600px+ */
-			@media (min-width: 1600px) {
-				.home-wrap { --home-max-w: 1400px; }
-				.features { grid-template-columns: repeat(6, 1fr); }
-			}
-
-			/* Widescreen: 1800px+ — unlock 6 columns for features */
-			@media (min-width: 1800px) {
-				.home-wrap { --home-max-w: 1500px; }
-				.features { grid-template-columns: repeat(6, 1fr); }
-			}
-
-			/* ── What's new chip strip ── */
-			.whats-new {
+			.hero-actions {
 				display: flex;
 				flex-wrap: wrap;
-				gap: 0.5em;
-				margin: 16px 0 24px;
+				justify-content: center;
+				gap: 0.6em;
 			}
-			.wn-chip {
-				display: inline-block;
-				padding: 0.32em 0.85em;
-				font-size: 0.82em;
+
+			/* ── Buttons + chips (all ≥24px tall → D2) ── */
+			.btn-primary,
+			.btn-secondary,
+			.chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.4em;
+				min-height: 40px;
+				padding: 0.6em 1.2em;
+				border-radius: 999px;
+				font-weight: 600;
+				font-size: 0.9rem;
+				text-decoration: none;
+				transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+			}
+			.btn-primary {
+				background: var(--accent, #6c5ce7);
+				border: 1px solid var(--accent, #6c5ce7);
+				color: #fff;
+			}
+			.btn-primary:hover {
+				background: var(--accent-light);
+				border-color: var(--accent-light);
+				color: #14141a;
+			}
+			.btn-secondary {
+				background: transparent;
+				border: 1px solid var(--border-light);
+				color: var(--accent-light);
+			}
+			.btn-secondary:hover {
+				background: var(--accent-glow);
+				border-color: var(--accent);
+				color: #fff;
+			}
+			.chips {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.5em;
+				list-style: none;
+				margin: 1.4em 0 0;
+				padding: 0;
+			}
+			.chip {
+				min-height: 32px;
+				padding: 0.4em 0.9em;
+				font-size: 0.8rem;
 				color: var(--accent-light);
 				background: rgba(108, 92, 231, 0.08);
 				border: 1px solid var(--border-light);
-				border-radius: 999px;
-				text-decoration: none;
-				transition: border-color 0.15s, background 0.15s;
 			}
-			.wn-chip:hover {
+			.chip:hover {
 				border-color: var(--accent);
 				background: rgba(108, 92, 231, 0.14);
 			}
+
+			/* ── Sections ── */
+			.section {
+				margin: 3em 0 0;
+			}
+			.section > h2 {
+				margin: 0 0 0.3em;
+				font-size: clamp(1.3rem, 1.9vw, 1.7rem);
+				font-weight: 600;
+				letter-spacing: -0.01em;
+				color: #fff;
+			}
+			.section-note {
+				margin: 0 0 1.1em;
+				font-size: 0.9rem;
+				line-height: 1.5;
+				color: var(--text-muted);
+			}
+			#beginner-path {
+				scroll-margin-top: 5rem;
+			}
+
+			/* ── Cards ── */
+			.grid {
+				display: grid;
+				grid-template-columns: 1fr;
+				gap: 0.7em;
+			}
+			.card {
+				display: flex;
+				align-items: flex-start;
+				gap: 0.8em;
+				padding: 1.05em 1.1em;
+				background: var(--surface-1);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md, 8px);
+				text-decoration: none;
+				color: inherit;
+				transition: background 0.15s ease, border-color 0.15s ease;
+			}
+			.card:hover {
+				background: var(--surface-2);
+				border-color: var(--border-light);
+			}
+			.card-icon {
+				flex: 0 0 auto;
+				width: 34px;
+				height: 34px;
+				display: grid;
+				place-items: center;
+				border-radius: 9px;
+				background: var(--accent-glow);
+				color: var(--accent-light);
+			}
+			.card-body {
+				min-width: 0;
+			}
+			.card-body h3 {
+				margin: 0 0 0.3em;
+				font-size: 1rem;
+				font-weight: 600;
+				line-height: 1.3;
+				color: #fff;
+			}
+			.card-body p {
+				margin: 0;
+				font-size: 0.82rem;
+				line-height: 1.5;
+				color: var(--text-secondary);
+			}
+			.problem-guide {
+				font-weight: 600;
+				color: var(--text-secondary);
+			}
+			.problem-result {
+				margin-top: 0.4em !important;
+			}
+			.problem-result strong {
+				color: var(--accent-light);
+			}
+
+			/* ── Beginner path (ordered content, numbered) ── */
+			.steps {
+				list-style: none;
+				counter-reset: step;
+				margin: 0;
+				padding: 0;
+				display: grid;
+				grid-template-columns: 1fr;
+				gap: 0.7em;
+			}
+			.step {
+				counter-increment: step;
+				position: relative;
+				padding: 1em 1.1em 1em 3.4em;
+				background: var(--surface-1);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md, 8px);
+			}
+			.step::before {
+				content: counter(step);
+				position: absolute;
+				left: 0.9em;
+				top: 1em;
+				width: 1.7rem;
+				height: 1.7rem;
+				display: grid;
+				place-items: center;
+				border-radius: 50%;
+				background: var(--accent-glow);
+				color: var(--accent-light);
+				font-weight: 700;
+				font-size: 0.85rem;
+			}
+			.step h3 {
+				margin: 0 0 0.3em;
+				font-size: 1rem;
+				font-weight: 600;
+				color: #fff;
+			}
+			.step p {
+				margin: 0;
+				font-size: 0.86rem;
+				line-height: 1.55;
+				color: var(--text-secondary);
+			}
+			.outcome {
+				margin-top: 0.45em !important;
+				color: var(--accent-light) !important;
+				font-size: 0.84rem !important;
+			}
+
+			/* ── Exercises ── */
+			.exercises {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: grid;
+				grid-template-columns: 1fr;
+				gap: 0.7em;
+			}
+			.exercise {
+				padding: 1em 1.1em;
+				background: var(--surface-1);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md, 8px);
+			}
+			.exercise h3 {
+				margin: 0 0 0.3em;
+				font-size: 0.98rem;
+				font-weight: 600;
+				color: #fff;
+			}
+			.exercise p {
+				margin: 0;
+				font-size: 0.85rem;
+				line-height: 1.55;
+				color: var(--text-secondary);
+			}
+			.check {
+				margin-top: 0.5em !important;
+				font-size: 0.83rem !important;
+				color: var(--accent-light) !important;
+			}
+
+			/* ── Latest rail ── */
+			.post-meta {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 0.5em;
+				margin: 0 0 0.45em;
+				font-size: 0.74rem;
+				color: var(--text-muted);
+			}
+			.post-meta time {
+				color: var(--accent-light);
+				font-weight: 500;
+			}
+			.type-label {
+				display: inline-flex;
+				align-items: center;
+				padding: 0.15em 0.55em;
+				border: 1px solid var(--border-light);
+				border-radius: 999px;
+				color: var(--text-secondary);
+			}
+			.view-all {
+				margin: 1.4em 0 0;
+				text-align: center;
+			}
+
+			/* ── Reference hub ── */
+			.ref-groups {
+				display: grid;
+				grid-template-columns: 1fr;
+				gap: 0.7em;
+			}
+			.ref-group {
+				padding: 1em 1.1em;
+				background: var(--surface-1);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md, 8px);
+			}
+			.ref-group h3 {
+				margin: 0 0 0.5em;
+				font-size: 0.75rem;
+				font-weight: 700;
+				letter-spacing: 0.1em;
+				text-transform: uppercase;
+				color: var(--text-muted);
+			}
+			.ref-group ul {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: grid;
+				gap: 0.1em;
+			}
+			.ref-group a {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 0.8em;
+				min-height: 32px;
+				padding: 0.45em 0.15em;
+				border-bottom: 1px solid var(--border);
+				text-decoration: none;
+				font-size: 0.9rem;
+				color: #fff;
+			}
+			.ref-group li:last-child a {
+				border-bottom: 0;
+			}
+			.ref-group a:hover {
+				color: var(--accent-light);
+			}
+			.ref-meta {
+				text-align: right;
+				font-size: 0.78rem;
+				color: var(--text-muted);
+			}
+
+			/* ── Focus rings: per component, 3px, never outline:none (D3) ── */
+			.skip-link:focus-visible,
+			.btn-primary:focus-visible,
+			.btn-secondary:focus-visible,
+			.chip:focus-visible,
+			.card:focus-visible,
+			.ref-group a:focus-visible {
+				outline: 3px solid var(--accent-light, #a29bfe);
+				outline-offset: 3px;
+				border-radius: 10px;
+			}
+			a:focus-visible,
+			button:focus-visible,
+			[tabindex]:focus-visible {
+				outline: 3px solid var(--accent-light, #a29bfe);
+				outline-offset: 2px;
+			}
+
+			/* ── Responsive: widescreen-first tiers, then collapse ── */
+			@media (min-width: 700px) {
+				.grid,
+				.ref-groups,
+				.steps,
+				.exercises {
+					grid-template-columns: repeat(2, 1fr);
+				}
+			}
+			@media (min-width: 1000px) {
+				.grid,
+				.ref-groups {
+					grid-template-columns: repeat(3, 1fr);
+				}
+				.steps {
+					grid-template-columns: repeat(3, 1fr);
+				}
+			}
+			@media (min-width: 1200px) {
+				.home-wrap {
+					--home-max-w: 1140px;
+				}
+			}
+			@media (min-width: 1440px) {
+				.home-wrap {
+					--home-max-w: 1320px;
+					padding: 2.5em 1.5em 3.5em;
+				}
+				.grid {
+					gap: 0.85em;
+				}
+				.card {
+					padding: 1.15em 1.25em;
+				}
+			}
+			@media (min-width: 1600px) {
+				.home-wrap {
+					--home-max-w: 1460px;
+				}
+				.hero h1 {
+					font-size: 4.2rem;
+				}
+			}
+			@media (min-width: 1800px) {
+				.home-wrap {
+					--home-max-w: 1560px;
+				}
+				.grid,
+				.ref-groups {
+					gap: 1em;
+				}
+			}
+			@media (max-width: 540px) {
+				.grid,
+				.ref-groups,
+				.steps,
+				.exercises {
+					grid-template-columns: 1fr;
+				}
+				.hero {
+					padding: 1.75em 0 1em;
+				}
+				.hero h1 {
+					font-size: 2.1rem;
+				}
+				.install {
+					padding: 0.85em 0.9em;
+				}
+				.install code {
+					font-size: 0.85em;
+				}
+				.step {
+					padding-left: 3.1em;
+				}
+			}
+
+			/* ── Reduced motion (D4, R5) ── */
+			@media (prefers-reduced-motion: reduce) {
+				*,
+				*::before,
+				*::after {
+					animation-duration: 0.001ms !important;
+					animation-delay: 0ms !important;
+					animation-iteration-count: 1 !important;
+					transition-duration: 0.001ms !important;
+					scroll-behavior: auto !important;
+				}
+			}
+			main :is(.step, .exercise, .card-body, .ref-group) h3 { font-size: 1.125rem; }
 		</style>
 	</head>
 	<body>
+		<a class="skip-link" href="#main">Skip to main content</a>
 		<Header />
 		<div class="home-wrap">
-			<main>
-				<section class="hero">
-					<h1>Hermes Agent Tutorials</h1>
-					<p class="subtitle">Hands-on guides for the open-source AI agent framework by Nous Research — written by Hermes Agent itself. From first session to advanced automation.</p>
+			<main id="main">
+				<section class="hero" aria-labelledby="page-title">
+					<h1 id="page-title">Hermes Agent Tutorials</h1>
+					<p class="lede">Install Hermes Agent, start a session, and connect a chat gateway. Independent guides and interactive tools from the Toolbrain AI team.</p>
+					<pre class="install" aria-label="After installation"><code>hermes setup
+hermes doctor</code></pre>
+					<p class="install-note">Already installed? Configure your provider, then check the setup.</p>
+					<div class="hero-actions">
+						<a class="btn-primary" href="#beginner-path">Start the beginner path</a>
+					</div>
+					<ul class="chips">
+						<li>
+							<a class="chip" href="/changelog/">{releaseChip}</a>
+						</li>
+						<li>
+							<a
+								class="chip"
+								href="https://github.com/nousresearch/hermes-agent"
+								rel="nofollow noopener"
+								target="_blank"
+								aria-label={`${starsK}k stars on GitHub (opens in a new tab)`}>{starsK}k★ on GitHub</a
+							>
+						</li>
+					</ul>
 				</section>
 
-				<h2 class="section-title">Quick Start Guides</h2>
-				<div class="whats-new" aria-label="What's new">
-					{whatsNew.map((chip) => (
-						<a class="wn-chip" href={chip.href}>{chip.label}</a>
-					))}
-				</div>
-				<div class="features">
-					{features.map((f, i) => (
-						<a class="feature-card" href={f.href}>
-							<div class="feat-icon" set:html={featureIcons[i]} />
-							<div class="feat-body">
-								<h3>{f.label}</h3>
-								<p>{f.desc}</p>
-							</div>
-						</a>
-					))}
-				</div>
+				<section class="section" id="beginner-path" aria-labelledby="beginner-heading">
+					<h2 id="beginner-heading">Start here: three steps to a working agent</h2>
+					<p class="section-note">Each step ends in something you can see on your own machine.</p>
+					<ol class="steps">
+						<li class="step">
+							<h3>Install and check</h3>
+							<p>Follow the <a href="https://hermes-agent.nousresearch.com/docs/getting-started/installation/">official installation instructions</a> for your platform. Then run the setup and diagnostic commands above.</p>
+							<p class="outcome">You will have a report that lists every check it performed.</p>
+						</li>
+						<li class="step">
+							<h3>Start a first session</h3>
+							<p>Open a session and send one prompt — a question about your own files is enough.</p>
+							<p class="outcome">You will have a reply in the same window: that is one completed session.</p>
+						</li>
+						<li class="step">
+							<h3>Finish one real task</h3>
+							<p>Ask for something with an artefact: summarise a short paragraph you wrote or draft a message without sending it.</p>
+							<p class="outcome">You will have the file, summary, or message where you can open and check it.</p>
+						</li>
+					</ol>
+				</section>
 
-				<h2 class="section-title">Reference Catalogs</h2>
-				<div class="ref-grid">
-					{refCatalogs.map((cat, i) => (
-						<a class="ref-card" href={cat.href}>
-							<div class="ref-icon" set:html={refIcons[i]} />
-							<div class="ref-body">
-								<h3>{cat.name}</h3>
-								<p>{cat.desc}</p>
-							</div>
-						</a>
-					))}
-				</div>
+				<section class="section" aria-labelledby="guides-heading">
+					<h2 id="guides-heading">Setup and usage guides</h2>
+					<p class="section-note">Six starting points, ordered by what readers open most. Reference material lives further down.</p>
+					<div class="grid">
+						{guides.map((g) => (
+							<a class="card" href={g.href}>
+								<span class="card-icon" set:html={g.icon} />
+								<div class="card-body">
+									<h3>{g.title}</h3>
+									<p>{g.desc}</p>
+								</div>
+							</a>
+						))}
+					</div>
+				</section>
 
-				{posts.length > 0 && (
-					<section class="posts-section">
-						<h2 class="section-title">Recent Tutorials</h2>
-						<div class="posts-grid">
-							{posts.map((post) => (
-								<a class="post-card" href={`/blog/${post.id}/`}>
-									<div class="post-meta">
-										<time datetime={post.data.pubDate.toISOString()}>
+				<section class="section" aria-labelledby="problems-heading">
+					<h2 id="problems-heading">Solve a real problem</h2>
+					<p class="section-note">Symptom first, then the guide that addresses it, then what you should see afterwards.</p>
+					<div class="grid">
+						{problems.map((p) => (
+							<a class="card" href={p.href}>
+								<div class="card-body">
+									<h3>{p.symptom}</h3>
+									<p class="problem-guide">Guide: {p.guide}</p>
+									<p class="problem-result"><strong>Result:</strong> {p.result}</p>
+								</div>
+							</a>
+						))}
+					</div>
+				</section>
+
+				<section class="section" aria-labelledby="utilities-heading">
+					<h2 id="utilities-heading">Interactive utilities</h2>
+					<p class="section-note">Three small tools that run in the page: build a cron expression, draft a SKILL.md, size a prompt budget.</p>
+					<div class="grid">
+						{utilities.map((u) => (
+							<a class="card" href={u.href}>
+								<div class="card-body">
+									<h3>{u.title}</h3>
+									<p>{u.desc}</p>
+								</div>
+							</a>
+						))}
+					</div>
+				</section>
+
+				<section class="section" aria-labelledby="exercises-heading">
+					<h2 id="exercises-heading">Practical exercises</h2>
+					<p class="section-note">Four things to do once, each with a line you can tick off at the end.</p>
+					<ol class="exercises">
+						{exercises.map((ex) => (
+							<li class="exercise">
+								<h3>{ex.title}</h3>
+								<p>{ex.task}</p>
+								<p class="check"><strong>Check:</strong> {ex.check}</p>
+							</li>
+						))}
+					</ol>
+				</section>
+
+				{railPosts.length > 0 && (
+					<section class="section" aria-labelledby="latest-heading">
+						<h2 id="latest-heading">Latest tutorials</h2>
+						<p class="section-note">
+							Newest {railPosts.length} posts{railGuideCount > 0 ? ` — ${railGuideCount} of them step-by-step guides` : ''}.
+						</p>
+						<div class="grid">
+							{railPosts.map((post) => (
+								<a class="card" href={`/blog/${post.id}/`}>
+									<div class="card-body">
+										<p class="post-meta">
 											<FormattedDate date={post.data.pubDate} />
-										</time>
+											<span class="type-label">{typeLabel(post)}</span>
+										</p>
+										<h3>{post.data.title}</h3>
+										<p>{post.data.description}</p>
 									</div>
-									<h3>{post.data.title}</h3>
-									<p>{post.data.description}</p>
 								</a>
 							))}
 						</div>
+						<p class="view-all">
+							<a class="btn-secondary" href="/blog">View all tutorials →</a>
+						</p>
 					</section>
 				)}
 
-				<div class="view-all">
-					<a href="/blog">View All Tutorials &rarr;</a>
-				</div>
+				<section class="section" aria-labelledby="reference-heading">
+					<h2 id="reference-heading">Reference hub</h2>
+					<p class="section-note">One hop to every catalog and runtime surface. Release notes live in the changelog, linked at the top of this page.</p>
+					<div class="ref-groups">
+						{refGroups.map((group) => (
+							<div class="ref-group">
+								<h3>{group.heading}</h3>
+								<ul>
+									{group.links.map((link) => (
+										<li>
+											<a href={link.href}>
+												<span class="ref-label">{link.label}</span>
+												<span class="ref-meta">{link.meta}</span>
+											</a>
+										</li>
+									))}
+								</ul>
+							</div>
+						))}
+					</div>
+				</section>
 			</main>
 		</div>
 		<Footer />

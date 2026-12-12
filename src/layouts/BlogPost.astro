@@ -14,6 +14,51 @@ interface Props {
 const { post, readingTime } = Astro.props;
 const { title, description, pubDate, updatedDate, heroImage, tags, author, keywords } = post.data;
 
+const PUBLISHER = { name: 'Toolbrain AI team', url: 'https://hermes-tutorials.dev/about/' };
+
+// Provenance is declared, never inferred, and every label needs evidence in frontmatter.
+// "executed" requires both the declaration and the date the commands ran; "documentation"
+// is a separate explicit claim; a missing or incomplete declaration is unknown, and an
+// unknown basis renders as neutral status — never as documentation-only, and never as an
+// assertion about whether run logs exist.
+const verifiedOnIso = post.data.verifiedOn ? post.data.verifiedOn.toISOString().slice(0, 10) : null;
+const verifiedIn = post.data.verifiedIn;
+const isExecuted = post.data.verification === 'executed' && verifiedOnIso !== null;
+const isDocumentation = !isExecuted && post.data.verification === 'documentation';
+const basisLabel = isExecuted ? 'Executed' : isDocumentation ? 'Documentation-based' : 'Not recorded';
+const basisDetail = isExecuted
+  ? `Output quoted in this post was captured from runs in this environment on ${verifiedOnIso}${verifiedIn ? ` (${verifiedIn})` : ''}. Not every command in the post is exercised by those runs, so check the ones you depend on against your own setup.`
+  : isDocumentation
+    ? 'Compiled from Hermes Agent documentation, release notes, and public sources. Version-specific behavior is documentation-derived — check it against the upstream docs before relying on it.'
+    : 'Verification status is not recorded for this post. Treat any version-specific behavior as unconfirmed and check it against the upstream Hermes Agent documentation before relying on it.';
+
+// The deploy-time cross-link injector appends a "Related Reads" block that advertises
+// sibling sites on every post, related or not. Drop it here instead of editing every
+// post file. Only the injected shape matches: the generated footnote has to be the last
+// thing in the body, and the match may not cross another heading — so an authored
+// "Related Reads" list of internal links above it is left alone.
+const INJECTED_PROMO =
+  /<h2[^>]*>[^<]*Related Reads<\/h2>(?:\s*<h2[^>]*>[^<]*Related Reads<\/h2>)*(?:(?!<h2)[\s\S])*?<p><em>Cross-links automatically generated from Hermes Tutorials\.<\/em><\/p>\s*$/;
+
+// Where the injector merged its links into a list that already pointed at this blog,
+// keep the internal items and drop only the advertised sibling-site ones.
+function stripInjectedPromo(html: string): string {
+  const match = html.match(INJECTED_PROMO);
+  if (!match || match.index === undefined) return html;
+  const items = match[0].match(/<li>[\s\S]*?<\/li>/g) ?? [];
+  const heading = match[0].match(/<h2[^>]*>[^<]*Related Reads<\/h2>/) ?? ['<h2>Related Reads</h2>'];
+  const internal = items.filter((item) => {
+    const href = (item.match(/href="([^"]+)"/) ?? [])[1] ?? '';
+    return href.startsWith('/') || href.includes('hermes-tutorials.dev');
+  });
+  const replacement = internal.length
+    ? `${heading[0]}\n<ul>\n${internal.join('\n')}\n</ul>\n`
+    : '';
+  return html.slice(0, match.index) + replacement + html.slice(match.index + match[0].length);
+}
+
+const bodyHtml = stripInjectedPromo(Astro.slots.has('default') ? await Astro.slots.render('default') : '');
+
 const articleSchema = {
   '@context': 'https://schema.org',
   '@type': 'Article',
@@ -21,10 +66,18 @@ const articleSchema = {
   description: description,
   datePublished: pubDate.toISOString(),
   dateModified: (updatedDate || pubDate).toISOString(),
-  author: {
-    '@type': 'Person',
-    name: author,
+  author:
+    author && author !== 'Hermes Agent'
+      ? { '@type': 'Person', name: author }
+      : { '@type': 'Organization', name: PUBLISHER.name, url: PUBLISHER.url },
+  publisher: {
+    '@type': 'Organization',
+    name: PUBLISHER.name,
+    url: PUBLISHER.url,
+    logo: { '@type': 'ImageObject', url: 'https://hermes-tutorials.dev/favicon.svg' },
   },
+  isAccessibleForFree: true,
+  disambiguatingDescription: `AI-assisted: drafted by an AI agent (${author}) and published by ${PUBLISHER.name}, an independent publication not affiliated with Nous Research. ${basisDetail}`,
   keywords: keywords ? keywords.join(', ') : tags.join(', '),
   image: heroImage ? heroImage.src : undefined,
 };
@@ -115,9 +168,27 @@ const breadcrumbSchema = {
             </div>
             {description && <p class="post-desc">{description}</p>}
           </div>
-          <div class="prose">
-            <slot />
-          </div>
+          <aside class="provenance" aria-label="Provenance and AI disclosure">
+            <div class="provenance-row">
+              <span class="provenance-label">Publisher</span>
+              <span class="provenance-value">
+                <a href={PUBLISHER.url} target="_blank" rel="noopener">{PUBLISHER.name}</a> — independent publication, not affiliated with Nous Research
+              </span>
+            </div>
+            <div class="provenance-row">
+              <span class="provenance-label">Written by</span>
+              <span class="provenance-value">
+                {author} — AI-drafted, published after automated quality checks. <a href="/about">How these guides are produced</a>
+              </span>
+            </div>
+            <div class="provenance-row">
+              <span class="provenance-label">Basis</span>
+              <span class="provenance-value">
+                <strong class:list={['provenance-basis', { executed: isExecuted }]}>{basisLabel}</strong> — {basisDetail}
+              </span>
+            </div>
+          </aside>
+          <div class="prose" set:html={bodyHtml} />
         </article>
       </div>
     </main>
@@ -547,6 +618,62 @@ const breadcrumbSchema = {
         margin: 0;
         /* Same reading measure as .prose: this line sits outside it and measured 111 chars. */
         max-width: 68ch;
+      }
+
+      /* ---------- Provenance ---------- */
+      .provenance {
+        display: grid;
+        gap: 10px;
+        margin: 0 0 32px;
+        padding: 16px 18px;
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        border-radius: 12px;
+        background: var(--bg-secondary);
+        font-size: 0.875rem;
+        line-height: 1.6;
+        color: var(--text-muted);
+      }
+      .provenance-row {
+        display: grid;
+        grid-template-columns: 84px 1fr;
+        gap: 12px;
+      }
+      .provenance-label {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        padding-top: 3px;
+      }
+      .provenance-value {
+        color: var(--text);
+        max-width: 68ch;
+      }
+      .provenance-value a {
+        color: var(--accent);
+        text-decoration: none;
+        /* WCAG 2.2 2.5.8: pad the hit area, keep the type size. */
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+      }
+      .provenance-value a:hover {
+        text-decoration: underline;
+      }
+      .provenance-basis {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .provenance-basis.executed {
+        color: #4ade80;
+      }
+      @media (max-width: 640px) {
+        .provenance-row {
+          grid-template-columns: 1fr;
+          gap: 2px;
+        }
       }
 
       /* ---------- Prose ---------- */

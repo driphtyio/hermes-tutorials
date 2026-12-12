@@ -1,0 +1,60 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title="Contact - Hermes Agent Tutorials" description="Contact the Toolbrain AI team about corrections, licensing, privacy, or advertising on Hermes Agent Tutorials." />
+		<style>
+			.page-heading { margin-bottom: 2em; }
+			.page-heading h1 { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.3em; }
+			.content { max-width: var(--content-width); margin: 0 auto; color: var(--text-primary); line-height: 1.8; }
+			.content h2 { margin-top: 2em; font-size: 1.5rem; }
+			.content p { color: var(--text-secondary); }
+			.content ul { color: var(--text-secondary); line-height: 1.8; padding-left: 1.5em; }
+			.content li { margin-bottom: 0.4em; }
+			.content li strong { color: #fff; }
+			.content a { color: var(--accent-light); text-decoration: none; border-bottom: 1px solid rgba(108, 92, 231, 0.3); }
+			.content a:hover { border-bottom-color: var(--accent); }
+			.contact-card { border: 1px solid var(--border-light); background: var(--bg-secondary); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 1.1em 1.3em; margin: 1.5em 0; }
+			.contact-card .label { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 0.3em; }
+			.contact-card a { font-size: 1.15rem; font-weight: 600; border-bottom: none; }
+			.contact-card p { margin: 0.5em 0 0; font-size: 0.92rem; }
+		</style>
+	</head>
+	<body>
+		<Header />
+		<main>
+			<div class="page-heading">
+				<h1>Contact</h1>
+			</div>
+			<article class="content">
+				<p>Hermes Agent Tutorials is run by the <strong>Toolbrain AI team</strong>. There is no contact form on this site — email is the only channel, and it reaches the team that publishes the guides.</p>
+
+				<div class="contact-card">
+					<span class="label">Email</span>
+					<a href="mailto:toolbrainai@gmail.com">toolbrainai@gmail.com</a>
+					<p>Include the page URL and, for corrections, the exact command or sentence that is wrong.</p>
+				</div>
+
+				<h2>What to write about</h2>
+				<ul>
+					<li><strong>Corrections</strong> — a step that fails, an outdated flag, a version that no longer matches.</li>
+					<li><strong>Privacy</strong> — data questions about this site, or advertising questions. See the <a href="/privacy">privacy policy</a>.</li>
+					<li><strong>Licensing and reuse</strong> — permission to republish or translate an article.</li>
+					<li><strong>Security</strong> — a vulnerability in this site itself.</li>
+				</ul>
+
+				<h2>What this address is not</h2>
+				<p>It is not Hermes Agent support. This site is not affiliated with Nous Research, so we cannot fix the framework, grant access to it, or speak for its maintainers. For product bugs, installation failures, and feature requests, use the <a href="https://github.com/NousResearch/hermes-agent/issues">upstream issue tracker</a> and the <a href="https://hermes-agent.nousresearch.com/docs">official documentation</a>.</p>
+
+				<h2>Response times</h2>
+				<p>There is no guaranteed response time. Corrections and privacy questions are the messages most likely to get a reply.</p>
+			</article>
+		</main>
+		<Footer />
+	</body>
+</html>
