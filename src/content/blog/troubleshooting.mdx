@@ -1,184 +1,160 @@
 ---
-title: "Troubleshooting — Common Issues and Fixes for Hermes Agent"
-description: "Solve common Hermes Agent issues including health check failures, API errors, configuration problems, and system recovery to get your agent back online."
-pubDate: 2026-07-17
-updatedDate: "2026-09-10"
-tags: [troubleshooting, debugging, hermes-agent, quickstart]
+title: "Troubleshooting Hermes Agent: Symptom, Check, Fix"
+description: "Find the error you are looking at, run the check that identifies it, and apply the fix the docs support — without deleting your sessions."
+pubDate: 2026-07-08
+updatedDate: "2026-12-11"
+tags: [troubleshooting, hermes-agent, operations]
+lastVerified: "2026-12-11"
 ---
 
-Hermes Agent is designed for resilience, but complex integrations with LLM providers, MCP servers, and local environments can occasionally lead to instability. This guide provides a systematic approach to diagnosing and resolving the most common issues.
+Most troubleshooting pages list topics. This one lists **symptoms**: the text you are staring at, the one command that tells you what is wrong, and the fix that does not cost you your sessions.
 
-## System Health Checks
+> **Correction, 2026-12-11:** an earlier version of this page told readers to reduce a `history_limit` setting (no such key exists), to "delete sessions" for corruption, and — under "Level 2: Full Reinstallation" — to run `rm -rf ~/.hermes`. That directory holds sessions, memories, skills, cron jobs and credentials. The recovery path below backs up first and never deletes the home directory as a routine step.
 
-Before diving into manual debugging, use the built-in diagnostic suite to identify the root cause.
-
-### The `hermes doctor` Command
-
-The `doctor` command scans your environment for missing dependencies, invalid API keys, network latency, and configuration syntax errors.
+## Run these first
 
 ```bash
-hermes doctor
+hermes doctor                      # environment, keys, PATH, provider reachability
+hermes logs --since 30m --level WARNING
+hermes config get model            # what is actually resolved, not what you set
 ```
 
-**What this checks:**
-- **Connectivity:** Pings the configured LLM gateway
-- **Permissions:** Verifies read/write access to the `.hermes/` config directory
-- **Dependencies:** Checks if required binaries (Python, Node, MCP hosts) are in the PATH
-- **Config Integrity:** Validates `config.yaml` against the latest schema
+`hermes doctor` names what is missing and how to fix it. `hermes logs` reads `~/.hermes/logs/` (agent.log, errors.log) and takes `--follow`, `--level`, `--session <id>` and `--since`. If the problem is "it feels wrong and I cannot describe it", `hermes debug share --local` prints a diagnostics report without uploading anything.
 
-### Automated Repair
+## `hermes: command not found`
 
-If the doctor identifies common misconfigurations (incorrect directory permissions or outdated cache files):
+The binary is not on this shell's PATH — usually a fresh install in a shell that has not reloaded, or a package-manager install in a different prefix.
 
 ```bash
-hermes doctor --fix
+source ~/.bashrc          # or ~/.zshrc
+which hermes
+hermes --version
 ```
 
-> Note: `--fix` will not modify your API keys or model preferences, but it may reset temporary cache files and update local symlinks.
+If `which` is empty, check how it was installed: `hermes doctor` reports installation provenance (source checkout, desktop bundle, Docker, Nix, Termux) and each owner updates differently. Do not hand-edit files a package manager owns.
 
----
-
-## Common Issues and Fixes
-
-### 1. API Key & Authentication Errors (401/403)
-
-**Symptoms:** Agent returns `Authentication Error`, `Invalid API Key`, or HTTP `401 Unauthorized`.
-
-- **Check for Whitespace:** Ensure no trailing spaces or quotes in your `.env` or `config.yaml`
-- **Verify Provider Status:** Check the status page of your provider (OpenAI, Anthropic, Google, etc.)
-- **Key Rotation:** If you recently rotated keys, restart the Hermes daemon to force a reload
-- **Quota Limits:** A `429 Too Many Requests` error is often mistaken for an auth error — check your billing dashboard
-
-### 2. Provider Connectivity & Gateway Timeouts
-
-**Symptoms:** `Gateway Timeout (504)`, `Connection Refused`, or "Agent is unresponsive."
-
-- **Proxy Settings:** If behind a corporate firewall, ensure `HTTP_PROXY` and `HTTPS_PROXY` are set
-- **DNS Issues:** Try pinging the provider endpoint manually. If it fails, flush your DNS cache
-- **Gateway Latency:** If using a local gateway (e.g., LiteLLM or Ollama), ensure the service is running:
-  ```bash
-  systemctl status ollama
-  ```
-
-### 3. Model Switching Problems
-
-**Symptoms:** Agent continues using a previous model despite config updates, or returns `Model Not Found`.
-
-- **Check what is actually resolved:**
-  ```bash
-  hermes model                     # interactive provider + model picker
-  hermes config get model          # what the CLI will use right now
-  ```
-- **Case Sensitivity:** Ensure the model string matches the provider's requirements (e.g., `gpt-4-turbo` vs `GPT-4-Turbo`)
-- **Availability:** Verify your account has access to the specific model version
-
-### 4. Session & Context Errors
-
-**Symptoms:** Agent forgets previous messages, returns `Context Window Exceeded`, or crashes during long conversations.
-
-- **Context Pruning:** Check `max_tokens` and `context_window` settings in `config.yaml`
-- **Session Corruption:** Delete the problematic session file:
-  ```bash
-  rm ~/.hermes/sessions/[session_id].json
-  ```
-- **Token Overflow:** Reduce the number of active plugins to free up system prompt space
-
-### 5. Installation & Binary Issues
-
-**Symptoms:** `command not found: hermes`, `Shared library missing`, or `Segmentation fault`.
-
-- **PATH Verification:** Ensure the Hermes binary directory is in your system PATH
-- **Architecture Mismatch:** Download the correct binary for your OS (e.g., `arm64` for Apple Silicon vs `x86_64` for Intel)
-- **Dependency Conflict:** Recreate your Python venv:
-  ```bash
-  rm -rf .venv && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-  ```
-
-### 6. Plugin Failures
-
-**Symptoms:** Plugins fail to execute, return `null` responses, or cause the agent to loop.
-
-- **Permission Denied:** Ensure execution permissions:
-  ```bash
-  chmod +x ~/.hermes/plugins/my-plugin.sh
-  ```
-- **Schema Mismatch:** Update plugins to the latest version for API compatibility
-- **Timeout Settings:** Increase `plugin_timeout` in your config for heavy computations
-
-### 7. MCP Server Errors
-
-**Symptoms:** `MCP Server not reachable`, `JSON-RPC Error`, or tools not appearing in the capability list.
-
-- **Stdio Check:** Ensure no other process is locking the server's output
-- **Log Inspection:** Check the MCP logs:
-  ```bash
-  tail -f ~/.hermes/logs/mcp.log
-  ```
-- **Configuration Syntax:** Ensure the MCP server is correctly defined:
-  ```yaml
-  mcpServers:
-    sqlite:
-      command: "npx"
-      args: ["-y", "@modelcontextprotocol/server-sqlite", "--db", "/path/to/db"]
-  ```
-
-### 8. Memory Corruption & State Issues
-
-**Symptoms:** Random crashes, "Unexpected token" in config, or persistent hallucinations despite system prompt changes.
-
-- **Repair first:** `hermes doctor --fix` checks config and dependencies and fixes what it can. There is no `hermes state reset` command — if the state database itself is damaged, take a `hermes backup` first, then remove `~/.hermes/state.db` and let it rebuild.
-- **Disk Space:** Ensure the drive containing `.hermes` is not full, preventing writes to the state database
-
----
-
-## Recovery Procedures
-
-When standard troubleshooting fails, follow these recovery paths in order of intensity.
-
-### Level 1: Configuration Reset
-
-1. Rename current config: `mv config.yaml config.yaml.bak`
-2. Regenerate config: `hermes setup`
-3. Gradually migrate settings from the backup
-
-### Level 2: Full Reinstallation
-
-1. Uninstall the agent
-2. Remove the global config folder: `rm -rf ~/.hermes`
-3. Re-run the installation script
-4. Re-authenticate your providers
-
-### Level 3: Backup Restore
+## `401`, `Invalid API key`, `authentication_error`
 
 ```bash
-hermes backup                                  # writes a zip of the Hermes home directory
-hermes import ~/hermes-backup-2026-07-10.zip   # restore from it
+hermes config get api_key          # resolves the key in use, including env overrides
+grep -n "API_KEY" ~/.hermes/.env
 ```
 
----
+- Trailing whitespace or quotes pasted into `.env` are the most common cause.
+- An environment variable beats `config.yaml`; `hermes config get` shows which won.
+- If the provider revoked the client (Google OAuth `deleted_client`), no key edit fixes it: re-authorise with `hermes auth add`.
+
+## Wrong model, or `model not found`
+
+```bash
+hermes model                       # interactive provider + model picker
+hermes config get model            # the resolved value for this profile
+```
+
+A model that exists in the catalogue but not on your account produces a provider error, not a config error. Switch with `hermes model` and confirm the resolved name; a per-agent profile can override the global default, so check `hermes -p <agent> config get model` before editing anything.
+
+## Messages not arriving (gateway)
+
+Symptoms: the bot is silent, the platform shows the bot online, and cron output never appears.
+
+1. **Is the gateway running?** `hermes gateway status`. Saved is not running — a channel can be configured and off.
+2. **Did the change need a restart?** A new channel or new credentials require one; an API key edited in `.env` for an existing channel does not.
+3. **Is it paused?** `hermes pause` halts new turns, cron fires and kanban dispatch until `hermes resume`.
+4. **Check the logs:** `hermes logs --since 15m --level WARNING`. Repeated identical tool calls show up as the loop watchdog exiting; under a service supervisor that surfaces as exit **75** (`EX_TEMPFAIL`), which means "retried", not "crashed permanently".
+5. **Two agents, one host:** `hermes -p <agent> gateway status` to confirm which agent owns the port.
+
+## Desktop or Webapp stuck on sign-in
+
+- `hermes webapp` prints a **one-use, 60-second loopback link**; an expired link is normal, not a bug — run it again.
+- A non-loopback `hermes webapp` host or a `public_url` needs a sign-in provider configured; without one the page shows a sign-in screen that cannot complete.
+- Signed out in one tab does not sign out the agent; a signed-out Webapp tab can sit beside a working CLI session.
+- If the desktop app will not update itself, `hermes desktop` from a terminal rebuilds and reopens it; the update also rewrites the gateway service definition.
+
+## MCP tools missing
+
+```bash
+hermes mcp list
+hermes mcp test <server>
+/reload mcp            # inside a session, after editing config.yaml
+```
+
+A server that fails to start silently contributes zero tools. `mcp_servers:` changes take effect on the next gateway restart; inside a running session, `/reload mcp` re-reads the configuration.
+
+## The agent stops mid-run
+
+Three different stop reasons look identical from the chat:
+
+- **Approvals.** `approvals.mode` set to `manual` blocks on the first risky command; background subagents also raise approvals, so a silent stall can be a pending prompt.
+- **Pause.** `hermes pause` is global.
+- **Budget.** `agent.budget_warning_ratio` warns before the context budget runs out; the session then compacts rather than stopping, so a "sudden amnesia" is usually compaction, not a crash.
+
+## Cron did not run
+
+```bash
+hermes cron list
+hermes logs --since 24h | grep -i cron
+```
+
+A job that fired is not a job that worked: check the file it should have written or the message it should have sent. Delivery targets are per-job, so a job can run successfully and report nowhere. The scheduler ticks every 60 seconds — a job that "did nothing" at 09:00 and is due at 09:00 may simply be waiting for the next tick.
+
+## `state.db` errors, FTS failures, "database is locked"
+
+Stop every process that can open the database before repairing it, and keep them stopped for the whole repair and verification window:
+
+```bash
+hermes gateway stop
+HERMES_HOME="$HOME/.hermes" hermes sessions repair --check-only
+HERMES_HOME="$HOME/.hermes" hermes sessions repair
+```
+
+`sessions repair` takes its own SQLite backup and works through a guarded snapshot-and-promotion path. **Do not** run `hermes doctor --fix` while the gateway is up, do not copy `state.db`, `state.db-wal` and `state.db-shm` independently with `cp` — they are one live SQLite image — and never delete canonical rows to silence a derived-index error.
+
+If the database cannot be opened at all, inspect before recovering:
+
+```bash
+HERMES_HOME="$HOME/.hermes" hermes sessions recover --source "$HOME/.hermes/state.db" --inspect-only
+HERMES_HOME="$HOME/.hermes" hermes sessions recover --source "$HOME/.hermes/state.db" --output "$HOME/recovered-state.db"
+```
+
+The canonical transcript lives in `sessions` and `messages`; FTS5 tables are derived indexes that can be rebuilt without touching them.
+
+## "Context window exceeded", or the agent forgets
+
+Check what the provider actually allows before editing limits: a model with a smaller window than configured fails at the provider, and long sessions compact by design. `/new` starts fresh; `/backup export` and `hermes backup` preserve what matters.
+
+## Recovery ladder
+
+Work down this list; stop as soon as the symptom clears.
+
+1. **Config drift** — `hermes config check`, then `hermes config migrate`. A config written for an older release is repaired, not replaced.
+2. **Damaged state** — `hermes sessions repair` as above; `state-snapshots/` keeps the newest usable copy.
+3. **Broken installation** — `hermes update` first; it repairs a partially updated install. If that fails:
+   ```bash
+   hermes backup                      # writes a zip of config, skills, sessions and data
+   hermes uninstall
+   # reinstall with the installer for your platform
+   hermes import <backup>.zip
+   ```
+4. **Nothing works, and you need support** — `hermes debug share --local` for a report you can read, `--nous` for a private bundle.
+
+Deleting the Hermes home directory is not on this list. It is the one step that turns a fixable bug into data loss.
 
 ## FAQ
 
-**Q: Why is my agent suddenly slower than usual?**
-**A:** This is usually due to provider-side latency or an oversized context window. Try reducing `history_limit` in your configuration.
+**The agent feels dumber than last week.** Usually a model change, a compaction, or a memory file that filled up. `hermes config get model`, then check whether `MEMORY.md` is at its character limit — the `memory` tool errors when full rather than dropping entries silently.
 
-**Q: Can I run multiple Hermes Agents on one machine?**
-**A:** Yes, but specify different config directories using the `--config-dir` flag to avoid state conflicts.
+**Can two agents run on one host?** Yes, each with its own home under `~/.hermes/profiles/`. Address them with `hermes -p <agent>`; one gateway serves one agent unless it is explicitly multiplexing.
 
-**Q: The `doctor --fix` command didn't work. What now?**
-**A:** Check the logs at `~/.hermes/logs/error.log`. If the error persists, export your logs (redacting API keys) and open a ticket on GitHub Issues.
-
----
-
-## Companion Resources
-
-- [**Official Documentation**](https://docs.hermes-agent.ai) — Full API and Configuration reference
-- [**Community Discord**](https://discord.gg/hermes-agent) — Real-time help from other users
-- [**GitHub Issues**](https://github.com/hermes-agent/hermes/issues) — Report bugs or request features
-- [**Provider Status Page**](https://status.llm-providers.com) — Check if the outage is external
+**Should I delete the logs?** No — `hermes logs` reads them, and the first thing anyone helping you will ask for is the last 30 minutes of `errors.log`.
 
 ## References
 
-- [**Official Documentation**](https://docs.hermes-agent.ai)
-- [**Community Discord**](https://discord.gg/hermes-agent)
-- [**GitHub Issues**](https://github.com/hermes-agent/hermes/issues)
+- [Troubleshooting](https://hermesagent.com/docs/getting-started/troubleshooting) — the official symptom table and storage checks
+- [State DB recovery](https://hermesagent.com/docs/developer-guide/state-db-recovery) — the guarded repair and recovery procedure these commands implement
+- [CLI reference](https://hermesagent.com/docs/reference/cli-commands) — every command and flag used above
+
+## Related
+
+- [Gateway setup](/blog/gateway-setup/) — which channel changes need a restart
+- [Desktop & Webapp guide](/blog/hermes-desktop-webapp-guide/) — sign-in links and remote access
+- [Commands reference](/blog/commands-reference/) — the full CLI surface
