@@ -69,7 +69,21 @@ hermes sessions delete ID      # Delete a session
 hermes sessions prune          # Clean up old sessions
 hermes sessions export FILE    # Export to JSONL
 hermes sessions stats          # Storage statistics
+hermes sessions archive        # Soft-hide sessions matching prune filters
+hermes sessions optimize       # Reclaim space: merge FTS5 segments + VACUUM
+hermes sessions repair         # Repair a malformed state.db schema (backup first)
+hermes sessions repair-routing # Re-attach gateway chats stranded without routing
+hermes sessions repair-prompts # Clear stored prompts degraded before #122822
+hermes sessions repair-profiles # Fix state that landed under the wrong agent
+hermes sessions refresh-prompts # Rebuild stored prompts after editing SOUL.md or skills
 ```
+
+`hermes sessions repair` is the one to run when sessions vanish from the store: it makes a SQLite
+backup first and repairs a malformed schema (`table messages_fts already exists`). Stop the gateway
+before repairing, and preview with `HERMES_HOME="$HOME/.hermes" hermes sessions repair --check-only`.
+The three `repair-*` variants are dry-run by default and need `--apply`; stop the gateway first,
+because a running gateway holds the old state in memory. `refresh-prompts` is different — it works
+with the gateway running and just asks continuing sessions to rebuild their system prompt.
 
 ## Tools & Skills
 
@@ -194,6 +208,10 @@ hermes status                  # Agent, auth, and platform status
 hermes usage                   # Rate-limit windows without starting a session (--json for scripts)
 hermes logs                    # View, tail, filter agent/gateway/error logs
 hermes debug                   # Package logs and system info for support
+hermes debug share             # Upload a redacted debug summary, print a shareable URL
+hermes debug share --nous      # Upload a private diagnostics bundle for Nous support
+hermes debug share --local     # Print the report without uploading
+hermes debug share --lines 500 # Scan more log lines for the error summary
 hermes dump                    # Copy-pasteable setup summary
 hermes prompt-size             # Byte breakdown of system prompt + tool schemas
 hermes completion              # Shell completion scripts (bash/zsh/fish)
@@ -201,6 +219,13 @@ hermes completion              # Shell completion scripts (bash/zsh/fish)
 
 `hermes prompt-size` is the one to reach for when a session feels slow or expensive: it prints the
 byte cost of the skills index, memory, and profile before you send a single message.
+
+`hermes debug share` is what to send when asking for help. By default it uploads an allowlisted
+summary — versions, install kind, platform names, which `config.yaml` keys are set (names only),
+and warning/error counts — to a public paste (paste.rs, falling back to dpaste.com) and never any
+log lines or message text. `--nous` sends the full redacted bundle to private Nous diagnostics
+storage (viewer link expires after 14 days); `--local` prints it instead of uploading; `--expire`
+sets the dpaste.com fallback retention in days.
 
 ## Agents, Machines and Connectors
 
