@@ -2,9 +2,9 @@
 title: "Troubleshooting Hermes Agent: Symptom, Check, Fix"
 description: "Find the error you are looking at, run the check that identifies it, and apply the fix the docs support — without deleting your sessions."
 pubDate: 2026-07-08
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-12"
 tags: [troubleshooting, hermes-agent, operations]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-12"
 ---
 
 Most troubleshooting pages list topics. This one lists **symptoms**: the text you are staring at, the one command that tells you what is wrong, and the fix that does not cost you your sessions.
@@ -86,7 +86,7 @@ Three different stop reasons look identical from the chat:
 
 - **Approvals.** `approvals.mode` set to `manual` blocks on the first risky command; background subagents also raise approvals, so a silent stall can be a pending prompt.
 - **Pause.** `hermes pause` is global.
-- **Budget.** `agent.budget_warning_ratio` warns before the context budget runs out; the session then compacts rather than stopping, so a "sudden amnesia" is usually compaction, not a crash.
+- **Budget.** `agent.max_turns` caps iterations per conversation turn, and it is unlimited by default. `agent.budget_warning_ratio` is not a context warning: when set alongside a finite `max_turns`, it appends one checkpoint notice at that ratio of the iteration budget. Without it, Hermes injects no mid-task budget warnings; once a finite budget is exhausted it sends one wrap-up message and allows a single grace call. Compaction is a separate mechanism that fires on context size, so a "sudden amnesia" is usually compaction, not a crash.
 
 ## Cron did not run
 
