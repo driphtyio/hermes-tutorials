@@ -149,6 +149,12 @@ const breadcrumbSchema = {
           }
           var link = document.createElement('a');
           link.className = 'permalink';
+          // Scoped styles do not reach JS-created nodes: size the hit area inline.
+          link.style.minWidth = '24px';
+          link.style.minHeight = '24px';
+          link.style.display = 'inline-flex';
+          link.style.alignItems = 'center';
+          link.style.justifyContent = 'center';
           link.href = '#' + heading.id;
           link.setAttribute('aria-label', 'Permalink to ' + heading.textContent);
           link.innerHTML =
@@ -174,6 +180,8 @@ const breadcrumbSchema = {
         document.querySelectorAll('.prose pre').forEach(function (pre) {
           var btn = document.createElement('button');
           btn.className = 'copy-btn';
+          btn.style.minWidth = '24px';
+          btn.style.minHeight = '24px';
           btn.setAttribute('aria-label', 'Copy code');
           btn.textContent = 'Copy';
           btn.addEventListener('click', function () {
