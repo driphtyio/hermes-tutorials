@@ -59,13 +59,13 @@ for (const e of changelog) {
 }
 const months = [...byMonth.keys()].sort((a, b) => b.localeCompare(a));
 
-const description = `Every Hermes Agent release — ${total} tagged versions from ${span}, with codenames, summaries, and full notes for releases from the last ${NOTES_DAYS} days.`;
+const description = `Latest: ${latest.version} (${latest.date}). All ${total} Hermes Agent releases from ${changelog[changelog.length - 1].date}, with codenames and full notes for the last ${NOTES_DAYS} days.`;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={`Changelog — ${SITE_TITLE}`} description={description} />
+    <BaseHead title={`Changelog — Hermes Agent ${latest.version} (${latest.date})`} description={description} />
     <style>
       .cl-wrap { max-width: min(1000px, 94vw); margin: 0 auto; }
       .page-header { text-align: center; padding: 2em 0 1em; }
