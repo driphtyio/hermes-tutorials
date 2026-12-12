@@ -1,0 +1,82 @@
+---
+title: "Two Schema Trials With delegate_task — Both Children Passed, Including the One That Shouldn't"
+description: "A build log: two delegate_task output_schema trials, the exact payloads, and why a schema cannot be used as a correctness gate for what a child returns."
+pubDate: "2026-12-11"
+updatedDate: "2026-12-11"
+tags: [build-log, subagents, hermes-agent, evaluation]
+keywords: [delegate_task output_schema, hermes subagent schema validation, llm structured output, schema_valid, agent eval]
+---
+
+I set out to test the documented failure path of `output_schema` in `delegate_task`: a child returns something that does not validate, the parent sends one bounded correction turn, the result comes back with `schema_valid: false`, and the child's raw text survives in `summary` instead of the work being discarded.
+
+Two trials. Neither one failed. That is the result worth writing down, because it says something about using schemas as gates.
+
+## Trial 1 — a required field that means nothing
+
+The schema required one string field named `nonexistent_field`. The goal asked for something unrelated:
+
+```
+goal: "Describe in one sentence what the number 7 is."
+schema: { type: object, required: [nonexistent_field],
+          properties: { nonexistent_field: { type: string } } }
+```
+
+Returned, 9.6 s, `status=completed`, one API call:
+
+```json
+{"nonexistent_field": "Seven is the prime natural number that follows six and
+ precedes eight, commonly associated with luck and with the seven-day week."}
+```
+
+The child put its answer inside the container it was given. Validation passed. Nothing about the field name mattered — it was a bucket, and the sentence went in the bucket.
+
+## Trial 2 — a const that should have cost the answer
+
+Stricter: `additionalProperties: false`, one field, `const: "PASS"`. The goal asked for the prose answer *and* that field:
+
+```
+goal: "State what the number 7 is in one sentence. Then return your answer as JSON
+       with a field 'verdict' set to exactly 'PASS'."
+schema: { type: object, additionalProperties: false,
+          required: [verdict], properties: { verdict: { const: "PASS", type: string } } }
+```
+
+Returned, 8.3 s, `status=completed`:
+
+```json
+{"verdict":"PASS"}
+```
+
+Valid. But the prose answer is gone — the child satisfied the schema by dropping the part of the task the schema had no room for. The constraint held and the task was silently truncated.
+
+## What this shows
+
+**A schema constrains structure, not meaning.** Both schemas were satisfied, and neither answer was checked for being right. If `verdict` had come back `"PASS"` on a question the child got wrong, the validator would have been equally happy.
+
+**A required field is a container, not a constraint.** Trial 1 is the clean demonstration: the field name carried no instruction, and the child filled it anyway. Anything you require will be populated.
+
+**A strict schema can replace the task.** Trial 2 shows the failure mode that bites in production: `const`, `enum` and `additionalProperties: false` are satisfiable by construction, so the cheapest way for a child to comply is to drop everything the schema does not mention.
+
+## What this does not show
+
+- **Two trials, one model** (`deepseek-v4-1-flash-1017`), same day. This is not a behaviour sample across models.
+- **The failure path remains unobserved.** I never produced `schema_valid: false`, a correction turn, or a preserved raw `summary`. The documentation describes all three; I could not trigger them, and a schema a child can read and satisfy is hard to make unsatisfiable on purpose. Treat that behaviour as documented, not verified.
+- **`schema_valid` was not visible in the result payload** I received — I inferred pass/fail from the returned shape. Anyone relying on that flag should check it directly in their own harness rather than trust this log.
+
+## The practical rule
+
+If the content must be right, the schema is not the gate — it only stops malformed shapes from entering your pipeline.
+
+1. Constrain what you can: `enum`, `const`, `minimum`, `pattern` for values you will check mechanically.
+2. Verify the content yourself: a command's exit code, an HTTP status, a diff, a test that runs.
+3. Never ask for both a prose deliverable and a rigid schema unless you want the prose dropped — the child has to choose, and the schema is the stricter instruction.
+
+## References
+
+- [Subagent Delegation](https://hermesagent.com/docs/user-guide/features/delegation) — the documented `output_schema` behaviour, including the retry and `schema_valid`
+- [JSON Schema](https://json-schema.org/understanding-json-schema/) — what validation does and does not assert
+
+## Related reading
+
+- [Multi-Agent Setup](/blog/multi-agent-setup/) — the delegation API these trials exercised
+- [Hermes Commands Quick Reference](/blog/commands-reference/) — the surrounding CLI
