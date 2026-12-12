@@ -295,6 +295,15 @@ img {
 	font-family: inherit; box-sizing: border-box; outline: none;
 }
 .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+
+/* Keyboard focus. Measured 2026-12-11: no :focus-visible rule existed anywhere, and the
+   first focusable link computed outline-style: none — a keyboard user had no visible
+   indicator. 3px accent ring is 8.16:1 against the #0a0a0b surface (WCAG 2.4.11 wants 3:1). */
+:focus-visible {
+	outline: 3px solid var(--accent-light, #a29bfe);
+	outline-offset: 2px;
+	border-radius: 3px;
+}
 .search-input::placeholder { color: var(--text-muted); }
 
 .empty-state { text-align: center; padding: 3em; color: var(--text-muted); display: none; }

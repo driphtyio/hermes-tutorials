@@ -1,7 +1,23 @@
 ---
 version: alpha
-lastUpdated: 2026-06-29
+lastUpdated: 2026-12-11
 name: hermestuts-design
+audit:
+  measuredAt: "2026-12-11"
+  method: "~/.hermes/scripts/design-dossier.py (computed styles, contrast, hit-testable targets, ASCII sketch)"
+  findings:
+    - "Homepage section h2 rendered at 1em (17px = body size) and card h3 at 0.85-0.95em: the page did not follow this document's own scale. Fixed to 1.5em / 1.0-1.05em."
+    - "No :focus-visible rule existed anywhere; the first focusable link computed outline-style: none. Added a 3px accent ring (8.16:1 against canvas)."
+    - "Contrast passes: body #a1a1aa on #0a0a0b = 7.72:1, headings 19.79:1."
+    - "Spacing is close to the 8px scale (8/16/24/32/40/48) but section gaps are em-derived (17/34/26), not multiples of 8."
+  thresholds:
+    h2_min_ratio: 1.25
+    h3_min_ratio: 1.0
+    text_contrast_min: 4.5
+    focus_contrast_min: 3.0
+    tap_target_min_px: 24
+    tap_target_target_px: 44
+
 description: "A dark-theme Hermes Agent tutorial blog anchored on deep charcoal canvas (#0a0a0b) with purple accent (#6c5ce7) as the single chromatic signature. The system reads as developer tool documentation: educational, terminal-focused, and CLI-oriented. Purple accent drives links, CTAs, code syntax highlighting, and callout borders. Page rhythm uses terminal screenshots, MCP architecture diagrams, and tool-configuration examples. Typography uses Atkinson Hyperlegible (bundled) for reading comfort, JetBrains Mono for code. Content-width is tight (860px) for focused reading."
 
 colors:
