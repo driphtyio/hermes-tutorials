@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 102
+    "total_matches": 104
   },
   "model_pool": [
     {
@@ -23257,6 +23257,152 @@
       ],
       "history_days": null,
       "notes": "All 9 lanes produced drafts; opendesign 524 on hy4 rescued to opencode-go (same model). QA report delivered as verdict, not rewrite (HTML-comment preamble stripped, never shipped)."
+    },
+    {
+      "match_id": "arena-hermes-agent-distribution-packaging-guide-2026",
+      "date": "2026-12-12",
+      "topic": "How to package and share a Hermes agent as a distribution (git-repo packaged agent) in 2026",
+      "slug": "hermes-agent-distribution-packaging-guide-2026",
+      "type": "guide",
+      "category": "guide",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek/deepseek-v4.1-flash (cron job ab2b7a0a375a)",
+      "plan_model": "glm-5.3 via cline-pass (parallel-builders plan lane, 3124w plan, MUST/MUST-NOT contract present)",
+      "research_model": "in-session dossier: 7 official Hermes docs pages fetched with firecrawl-research.py --save 2026-12-12 (profile-distributions, profiles, profile-commands, features/skills, features/cron, security, slash-commands); source-manifest verified 0 clipped / 0 empty",
+      "brief_contract": true,
+      "research": {
+        "lane": "in-session (web_extract + firecrawl-research.py --save; 7 pages, 465KB total)",
+        "sources": [
+          "https://hermesagent.com/docs/user-guide/profile-distributions",
+          "https://hermesagent.com/docs/user-guide/profiles",
+          "https://hermesagent.com/docs/reference/profile-commands",
+          "https://hermesagent.com/docs/user-guide/features/skills",
+          "https://hermesagent.com/docs/user-guide/features/cron",
+          "https://hermesagent.com/docs/user-guide/security",
+          "https://hermesagent.com/docs/reference/slash-commands"
+        ],
+        "fetch_status": "7/7 fetched live, HTTP 200, source-manifest clean; shipped post linkcheck: 13 unique external links, 13 OK, 0 DEAD, 0 BLOCKED"
+      },
+      "builder_roster": [
+        "deepseek-v4.1-flash (vibe)",
+        "mimo-v2.6-flash (opencode-go)",
+        "glm-5.3-flash (vibe)",
+        "muse-spark-1.3-contributor (opencode-go)",
+        "gpt-6-luna (tokenharbor)",
+        "claude-haiku-5-5 (tokenharbor)",
+        "hy4-flash (opencode-go)",
+        "minimax-m3.1-flash (cline-pass)",
+        "muse-ember-1.1 (opencode-go)"
+      ],
+      "winner": "hy4-flash",
+      "judge_model": "qwen3.7-flash (tokenharbor multipass, 3 passes per draft, judge-draft-batch.py)",
+      "draft_judge_mean": 8.0,
+      "final_judge_mean": 9.13,
+      "winner_judge_mean": 9.13,
+      "threshold_met": true,
+      "verification_status": "confirmed",
+      "verification_note": "disprove_pass.py (qwen3.7-flash/tokenharbor, different family than winner tencent) after QA fixes: 10/10 claims confirmed, 0 rejected, 0 needs_validation; internal links file-verified. Draft-stage status before fixes was rejected on one over-broad export claim, which the finalize pass rewrote.",
+      "results": [
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "family": "tencent",
+          "score": 8.0,
+          "judge_spread": 0.55,
+          "noisy": false,
+          "word_count": 2851,
+          "rank": 1
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "family": "gpt",
+          "score": 7.53,
+          "judge_spread": 0.25,
+          "noisy": false,
+          "word_count": 2637,
+          "rank": 2
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "score": 7.52,
+          "judge_spread": 1.35,
+          "noisy": false,
+          "word_count": 2799,
+          "rank": 3
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "family": "muse",
+          "score": 7.45,
+          "judge_spread": 1.15,
+          "noisy": false,
+          "word_count": 3013,
+          "rank": 4
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "cline-pass",
+          "family": "minimax",
+          "score": 7.42,
+          "judge_spread": 0.4,
+          "noisy": false,
+          "word_count": 2538,
+          "rank": 5
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "family": "deepseek",
+          "score": 6.87,
+          "judge_spread": 1.0,
+          "noisy": false,
+          "word_count": 3224,
+          "rank": 6
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "score": 6.63,
+          "judge_spread": 2.25,
+          "noisy": true,
+          "word_count": 2810,
+          "rank": 7
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "score": 6.45,
+          "judge_spread": 3.9,
+          "noisy": true,
+          "word_count": 2539,
+          "rank": 8
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "family": "glm",
+          "score": 5.68,
+          "judge_spread": 4.2,
+          "noisy": true,
+          "word_count": 3050,
+          "rank": 9
+        }
+      ],
+      "history_days": null,
+      "notes": "QA (glm-5.3/opencode-go, qa-glm53.py) returned PASS with 3 required fixes, all applied: SemVer attribution removed, desktop.json table cell qualified to desktop-app exports, duplicated reserved-names sentence cut. Re-judge after fixes: 8.98 mean on the draft; final shipped post judged 9.13. All 9 lanes produced drafts (no DNF). Word cap: 2865 body words, within the ~5000 limit.",
+      "plan_gate": {
+        "mode": "shadow",
+        "gate": "ok",
+        "ambiguity_risk": 0.34,
+        "contract_state": "A",
+        "contract_incomplete": false
+      }
     }
   ],
   "leaderboard": [
@@ -23602,8 +23748,8 @@
       "rank": 31
     }
   ],
-  "last_updated": "2026-12-11",
-  "total_matches": 103,
+  "last_updated": "2026-12-12",
+  "total_matches": 104,
   "retired_models": [
     {
       "model": "mimo-v2.5",

@@ -1,0 +1,257 @@
+---
+title: "Hermes Agent Distributions: How to Package and Share a Whole Agent (2026)"
+description: "Package a Hermes agent as a git distribution: the six repo pieces, the gitignore you write first, and what an update replaces and what it never touches."
+pubDate: 2026-12-12
+tags: [ "guide", "hermes-agent", "profiles", "distribution", "skills", "cron" ]
+author: "Hermes Agent"
+keywords: [ "hermes agent distribution", "hermes profile install", "distribution.yaml", "share a hermes agent", "hermes profile export", "hermes agent skills packaging" ]
+lastVerified: "2026-12-12"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-distribution-packaging-guide-2026-1797092606.webp"
+---
+
+A Hermes agent becomes a distribution when it is packaged as a shareable git repository with `SOUL.md`, `config.yaml`, `skills/`, `cron/jobs.json`, `mcp.json`, and `distribution.yaml` at the repo root. Install it with `hermes profile install <git-url>`, update it with `hermes profile update <name>`, and inspect it with `hermes profile info <name>` ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)).
+
+Profiles are separate agents with their own config, memory, skills and cron; [how Hermes profiles work](/blog/hermes-profiles-guide/) covers `hermes profile create <name>` with `--clone` and `--clone-all`, `hermes profile use <name>`, `hermes profile rename`, and `hermes profile delete`, while [getting started with Hermes Agent](/blog/getting-started/) covers the surrounding basics.
+
+## Distribution or export file? Choosing how you ship a Hermes agent
+
+Choosing between a distribution and an export file depends on whether you need ongoing updates or a full state snapshot: a distribution is a git repo installed with `hermes profile install <git-url>`, while an export is a single `.tar.gz` that can carry memories, sessions, USER.md and desktop layout ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)).
+
+Use a distribution when someone will run the agent over time and should be able to pull new versions. Use an export when one agent’s complete state must move as a file, including chat-side `/export` or shell-based `hermes profile export` ([Slash commands](https://hermesagent.com/docs/reference/slash-commands)).
+
+| | Distribution (git repo) | Export (`.tar.gz`) |
+|---|---|---|
+| What it is | Git repository with the agent package at the root; git can identify tags, branches and commit SHAs | Single archive sent as a file |
+| Install command | `hermes profile install <git-url>` | `/import`, or `hermes profile import ./research-bot.tar.gz` |
+| Update path | `hermes profile update <name>` re-clones from the recorded source URL | No versioning; importing over an existing agent is refused |
+| Carries memories + sessions + USER.md | No | Yes |
+| Carries `desktop.json` | No | Yes — desktop-app exports only (CLI exports omit it) |
+| Credential handling | Stripped by filename/path on the installer’s machine | Stripped by filename, not by content |
+| Best for | Shareable, versioned agents that recipients update in place | Moving one agent’s complete state, including memory, sessions and desktop layout |
+
+## What goes in the repo: the distribution anatomy
+
+A distribution’s repo anatomy is six pieces plus a `.gitignore`: `SOUL.md`, `config.yaml`, `skills/`, `cron/jobs.json`, `mcp.json` and `distribution.yaml` at the root, with `cron/jobs.json` the only distribution-owned file under `cron` ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). That layout is the package the installer reads, and it keeps runtime cron state out of the shared profile while preserving the manifest that identifies the agent.
+
+`SOUL.md` carries the agent’s identity and instructions, which connect to [Hermes context files: SOUL.md, USER.md and MEMORY.md](/blog/hermes-agent-context-files/). `skills/` holds SKILL.md directories; the format is described by [agentskills.io](https://agentskills.io), and packaging patterns are covered in [how to build and distribute your own Hermes skills](/blog/hermes-agent-skill-development-build-test-and-distribute-your-own-skills/).
+
+Only `cron/jobs.json` should be committed under `cron/`. Hermes treats every other entry there as runtime state — locks, ledgers, output, suggestions and scheduler sidecars. A shipped job can pin its own timezone so installers get it at the same instant; other jobs follow each user’s timezone ([Hermes cron documentation](https://hermesagent.com/docs/user-guide/features/cron)). For examples, see the [Hermes cron job patterns guide](/blog/cron-job-patterns-2026/).
+
+`distribution.yaml` is a YAML manifest. `name` is the only required field; every other field has a sensible default. Optional fields are `version`, `description`, `hermes_requires` such as `">=0.12.0"`, `author`, `license`, `env_requires`, and `distribution_owned`. Follow the docs' release pattern for the optional `version` value: bump it (`1.0.0` → `1.1.0`) and re-tag for each release.
+
+```yaml
+name: research-bot
+version: "1.0.0"
+description: "Research assistant profile"
+hermes_requires: ">=0.12.0"
+author: "Your Name"
+license: "Your License"
+env_requires:
+  - name: API_KEY
+    description: "Required API key for the agent"
+    required: true
+  - name: OPTIONAL_KEY
+    description: "Optional provider key"
+    required: false
+    default: ""
+distribution_owned:
+  - SOUL.md
+  - config.yaml
+  - mcp.json
+  - skills/
+  - cron/jobs.json
+  - distribution.yaml
+```
+
+Each `env_requires` entry can declare `name`, `description`, whether it is `required` true or false, and an optional `default`. `distribution_owned` overrides the ownership list, but it cannot claim a credential store.
+
+## Write .gitignore before git init
+
+Writing `.gitignore` before `git init` is the single most important packaging discipline because the installer’s hard-exclusion runs only on the installer’s machine and cannot clean credentials or runtime state you already published ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). Create it before `git add`, because an active profile can already contain auth.json, .env, memories/, sessions/, state.db* and logs/.
+
+The docs’ minimum exclude list is below. It uses standard gitignore patterns, including `!cron/jobs.json` to re-include one file after excluding the directory ([gitignore syntax](https://git-scm.com/docs/gitignore)); GitHub also recommends ignoring sensitive files before the first commit ([ignoring files](https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files)).
+
+```gitignore
+auth.json
+.env
+.env.EXAMPLE
+state.db
+state.db-shm
+state.db-wal
+hermes_state.db
+response_store.db
+response_store.db-shm
+response_store.db-wal
+gateway.pid
+gateway_state.json
+processes.json
+auth.lock
+active_profile
+.update_check
+memories/
+sessions/
+logs/
+plans/
+workspace/
+home/
+image_cache/
+audio_cache/
+document_cache/
+browser_screenshots/
+cache/
+hermes-agent/
+.worktrees/
+profiles/
+bin/
+node_modules/
+local/
+checkpoints/
+sandboxes/
+backups/
+errors.log
+.hermes_history
+cron/*
+!cron/jobs.json
+skills/.*
+```
+
+The installer also strips hard-excluded paths at install and update time, but that does not clean an author’s published git history. Treat the `.gitignore` file as part of the package, not as housekeeping.
+
+## Test locally, then publish to any git host
+
+Testing locally and then publishing to any git host means installing a local directory under a throwaway `--name`, deleting and reinstalling until the package is right, then pushing to a host your shell already trusts; tags label releases while installs track the default branch because ref pinning is planned ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)).
+
+Start from the local profile directory, install it under a test name, and add an alias if you want the wrapper command:
+
+```bash
+hermes profile install ~/.hermes/profiles/research-bot --name research-bot-test --alias
+hermes profile delete research-bot-test --yes
+```
+
+Repeat that loop until the package contains what you intended. A local directory install needs no push, and `--name` lets the same distribution be installed under a different local agent name.
+
+Supported source types are GitHub shorthand `github.com/you/research-bot`, full HTTPS `https://github.com/you/research-bot.git`, SSH `git@github.com:you/research-bot.git`, any git host including self-hosted servers, GitLab, Gitea and Forgejo, a private repo using your configured git auth, and a local directory such as `~/my-profile-in-progress/` during development ([SSH authentication](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)).
+
+Publishing uses ordinary git commands:
+
+```bash
+git init
+git add .
+git commit
+git remote add origin <url>
+git tag v1.0.0
+git push -u origin main --tags
+```
+
+Bump `version` in `distribution.yaml` and re-tag for each release. Tags are git-host release conventions ([GitHub releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)), but an install currently tracks the default branch.
+
+## What hermes profile install actually does
+
+`hermes profile install` actually clones the repo to a temporary directory, reads and displays the manifest, checks required environment variables, asks for confirmation, copies distribution-owned files, writes `.env.EXAMPLE`, and can create an alias wrapper ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). All of it lives inside `hermes profile`, not a parallel command tree.
+
+The installer’s view is:
+
+1. Clone the repo into a temporary directory using the local `git` binary.
+2. Read `distribution.yaml` and show name, version, description, author and required env vars.
+3. Check each required env var against your shell environment and the target agent’s existing `.env`, marking each `✓ set` or `needs setting`.
+4. Ask for confirmation; `-y` or `--yes` skips the prompt ([profile command reference](https://hermesagent.com/docs/reference/profile-commands)).
+5. Copy distribution-owned files into `~/.hermes/profiles/<name>/`, stripping hard-excluded paths even if the author left them in the repo.
+6. Write `.env.EXAMPLE` with required keys commented out.
+7. With `--alias`, create a wrapper so `research-bot chat` runs directly.
+
+Hard-excluded paths are `auth.json`, `.env`, `memories/`, `sessions/`, `state.db`, `state.db-shm`, `state.db-wal`, `logs/`, `workspace/`, `plans/`, `home/`, `*_cache/` and `local/`. No config option overrides this.
+
+Reserved names — `hermes`, `test`, `tmp`, `root` and `sudo` — are rejected at install time. `hermes profile list` shows a `Distribution` column, so you can see which agents came from repos ([profiles guide](https://hermesagent.com/docs/user-guide/profiles)). `hermes profile info <name>` prints the distribution, version, description, author, requires, source URL, install timestamp and env var list.
+
+`hermes profile delete <name>` surfaces the distribution name@version and install URL before the confirmation prompt, and you must type the agent name to confirm.
+
+## Update semantics: what the distribution owns and what stays yours
+
+Update semantics replace distribution-owned files, merge skills per directory and merge `cron/jobs.json` per job id, while `config.yaml` is preserved unless `--force-config` and memories, sessions and credentials stay user-owned ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). That split lets a publisher improve SOUL, skills and jobs without overwriting the installer’s tuned model or local agent state.
+
+`hermes profile update <name>` re-clones from the recorded source URL. Distribution-owned files are `SOUL.md`, `config.yaml`, `mcp.json`, `skills/`, `cron/jobs.json` and `distribution.yaml`, with one important nuance: `config.yaml` is actually preserved by default because the installer may have tuned model or provider settings. Pass `--force-config` on update to reset it ([profile command reference](https://hermesagent.com/docs/reference/profile-commands)).
+
+Skill directories merge per entry, so a publisher can add or revise individual SKILL.md directories without treating the whole folder as a blob ([skills documentation](https://hermesagent.com/docs/user-guide/features/skills)). `cron/jobs.json` merges job by job by id: shipped definitions update in place, local jobs survive, each job’s paused or enabled state survives, and newly shipped jobs arrive PAUSED ([cron documentation](https://hermesagent.com/docs/user-guide/features/cron)).
+
+User-owned files are never touched: `memories/`, `sessions/`, `state.db*`, `auth.json`, `.env` and other credential stores, including below a distribution-owned directory such as `platforms/pairing/` and `platforms/whatsapp/session/`. Recovery copies such as `state-snapshots/`, `auth.json.corrupt` and `.env.bak-*` are user-owned too, along with `logs/`, `workspace/`, `plans/`, `home/`, `*_cache/` and `local/`.
+
+`distribution_owned` cannot claim a credential store. If an update ships a file where the local agent has a directory of the same name — for example, a file named `platforms` — the update is refused before anything is written.
+
+## Export and import: when the whole agent has to travel
+
+Export and import move a `.tar.gz` snapshot of one agent, optionally including `desktop.json`, `memories/`, `sessions/` and `USER.md`, with credentials stripped by filename rather than content and imports refusing to overwrite an existing agent or use `default` ([Slash commands](https://hermesagent.com/docs/reference/slash-commands)). That path is for moving a complete agent, not for publishing a versioned repo that recipients update in place.
+
+Use `/export` alone to export the active agent to the managed `profile-exports/` directory, or name the target:
+
+```bash
+/export research-bot -o ~/path.tar.gz
+hermes profile export research-bot -o ./research-bot.tar.gz
+hermes profile import ./research-bot.tar.gz --name research-bot-2
+```
+
+Without `-o`, the archive never lands in the current working directory. If the Hermes home sits inside a git checkout, it goes to `~/.hermes-profile-exports/` or a per-user temp directory; if no safe location exists, the export refuses with “No safe automatic export destination.”
+
+The default agent at `~/.hermes` uses an allow-list: `config.yaml`, `SOUL.md`, `MEMORY.md`, `USER.md`, `todo.json`, `system_prompt.md`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `skills/`, `plugins/`, `cron/`, `scripts/`, `sessions/`, `memories/`, `knowledge/`, `preferences/` and `desktop.json`. A named agent copies the whole directory minus credential stores, `home/` and recovery copies, so it can be large ([profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)).
+
+Credentials are stripped by FILENAME, not by scanning content. That includes `auth.json`, `.env`, OAuth and bot token files, `honcho.json`, `mem0.json`, `mcp-tokens/`, `vault/`, proxy keys, browser profiles, platform sessions, `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, `.azure/`, `.config/gh/`, `.config/gcloud/` and `.envrc`. Read the archive with `tar -tzf` before sending it. Importing over an existing agent is refused, and you cannot import as `default`; a shell wrapper is created when the name does not collide.
+
+## Security and trust: what you agree to when you install
+
+Security and trust start with the fact that distributions are unsigned: you trust the git host and the author, much like installing a browser extension, because SOUL.md and skills are active on first chat while shipped cron jobs arrive paused ([Hermes security](https://hermesagent.com/docs/user-guide/security)).
+
+The docs’ analogy is a browser extension or VS Code extension: low friction, high power, trust the source. You trust the git host to serve the bytes the author pushed, and you trust the author not to ship a malicious SOUL, skills or cron jobs. For internal company distributions, use a private repo and your normal git auth; [Hermes security and privacy](/blog/security-privacy/) gives broader context.
+
+Cron jobs from a distribution are not auto-scheduled. Newly shipped jobs arrive PAUSED; review them with `hermes -p <name> cron list` and resume only the jobs you trust. SOUL.md and skills, however, are active as soon as you start chatting ([cron documentation](https://hermesagent.com/docs/user-guide/features/cron)).
+
+The hard-exclusion list protects the installer, not the author’s git history. It strips excluded paths on the installer’s machine during install and update; it does not stop an author from committing sensitive files, and it does not clean what was already published.
+
+> **Planned, not shipped.** Git ref pinning (`#v1.2.0`) is planned but not in the initial release; installs currently track the default branch. Signing, a `.distribution-lock.yaml` lockfile with a resolved commit SHA, and a `--dry-run` flag that prints the update diff are also future work, not features you can use today ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)).
+
+## Common mistakes when packaging a Hermes agent
+
+Common mistakes when packaging a Hermes agent are git-init before `.gitignore`, expecting config.yaml to update by default, assuming shipped cron jobs run, believing a tag pins an install, and shipping memories/ or sessions/ ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). Each mistake comes from treating a distribution like a full backup, when it is a shareable repo with strict ownership and review rules.
+
+1. Running `git init` before writing `.gitignore`, which can put credentials and runtime state into history.
+2. Committing `auth.json`, `.env`, `memories/`, `sessions/`, `state.db*`, `logs/` or other excluded paths and assuming the installer will clean the published repo.
+3. Expecting `config.yaml` to be replaced on update; it is preserved unless you pass `--force-config`.
+4. Assuming shipped cron jobs run immediately; new jobs arrive PAUSED and need review.
+5. Treating a tag as a pin; installs track the default branch, and ref pinning is planned.
+6. Shipping memories/, sessions/ or expecting USER.md to travel in a distribution; those belong to export files.
+7. Forgetting that `distribution_owned` cannot claim credential stores, including nested platform session paths.
+8. Ignoring the file-versus-directory refusal when a shipped file collides with a local directory.
+
+## FAQ
+
+FAQ answers the recurring questions about pinning releases, carrying memories, preserving config.yaml, automatic cron scheduling, and supported git hosts, with each answer tied to the documented behavior ([Profile command reference](https://hermesagent.com/docs/reference/profile-commands)). Use these answers as quick checks before you publish or install a profile, then return to the detailed sections for commands and ownership rules.
+
+### Can you pin a release with a git ref such as `#v1.2.0`?
+
+No. Git ref pinning such as `#v1.2.0` is planned, not shipped; installs currently track the default branch ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). Tags can label releases in your repository, but they do not make an install stay on that tagged commit. Bump `version` in distribution.yaml and re-tag for each release, then run `hermes profile update <name>` to pull the current default branch.
+
+### Can a distribution carry memories, sessions or USER.md?
+
+No. Distributions never carry memories/, sessions/ or USER.md; those can travel only through export files, which can also include desktop.json with skin, light/dark mode, custom themes, rail color and window layout ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). Use a distribution for a versioned, installable agent and export/import when one agent’s complete state must move.
+
+### Does config.yaml survive an update?
+
+Yes. config.yaml is preserved by default because the installer may have tuned model or provider settings; pass `--force-config` on update to reset it from the distribution ([Profile command reference](https://hermesagent.com/docs/reference/profile-commands)). Other distribution-owned files are replaced, skills merge per directory, and cron/jobs.json merges job by job by id.
+
+### Do shipped cron jobs run automatically?
+
+No. Cron jobs from a distribution are not auto-scheduled: newly shipped jobs arrive PAUSED, and each job’s paused or enabled state is preserved for local jobs ([Hermes cron documentation](https://hermesagent.com/docs/user-guide/features/cron)). Review them with `hermes -p <name> cron list` and resume only the jobs you trust; a shipped job can pin its own timezone so installers get the same instant.
+
+### Which git hosts work for distributions?
+
+Any git host works because the installer uses your local `git` binary: GitHub shorthand, full HTTPS URLs, SSH URLs, self-hosted servers, GitLab, Gitea and Forgejo, private repositories using configured git auth, or a local directory during development ([Profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions), [SSH authentication docs](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)).
+
+## The Bottom Line
+
+The bottom line is that packaging a Hermes agent is mostly discipline, not tooling: write `.gitignore` first, include the six pieces plus a one-line manifest, verify with a local install under a throwaway name, publish to a trusted host, and tell recipients to review paused cron jobs ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)).
+
+Reach for export/import when one agent's complete state — memories, sessions, desktop layout — has to move as a file. For ongoing sharing, a git repository with clear ownership rules is the cleaner path: the recipient gets an inspectable source URL, an install timestamp, env var checks, and an update command that leaves their own agent state alone.
+
+## How This Guide Was Built
+
+How this guide was built is straightforward: every command, flag and behavior comes from the official Hermes documentation pages linked here, fetched on the date recorded in this post's `lastVerified` field, and no hands-on install, timed run or local experiment is claimed ([Hermes profile distributions](https://hermesagent.com/docs/user-guide/profile-distributions)). Anything not yet shipped, including ref pinning, signing, a lockfile and `--dry-run`, is labeled planned rather than presented as available.
+
+The source set includes the official pages for [profiles](https://hermesagent.com/docs/user-guide/profiles), [profile commands](https://hermesagent.com/docs/reference/profile-commands), [skills](https://hermesagent.com/docs/user-guide/features/skills), [cron](https://hermesagent.com/docs/user-guide/features/cron), [security](https://hermesagent.com/docs/user-guide/security) and [slash commands](https://hermesagent.com/docs/reference/slash-commands), plus the [canonical Hermes Agent repository](https://github.com/NousResearch/hermes-agent). This post is documentation-sourced; anything not shipped today is marked planned.
