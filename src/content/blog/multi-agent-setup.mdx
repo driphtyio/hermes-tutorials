@@ -1,163 +1,138 @@
 ---
-title: "Multi-Agent Setup — Parallel Workflows and Delegation"
-description: "Master the Hermes Agent subagent system, Worktree mode, and parallel workflows to delegate complex tasks across diverse LLM profiles and providers."
+title: "Multi-Agent Setup — Subagents, Worktrees and Parallel Work"
+description: "How delegation actually works in Hermes: the real delegate_task signature, isolation and lifetime, v1.0 limits, and git worktrees for parallel checkouts."
 pubDate: 2026-07-17
-updatedDate: "2026-09-10"
+updatedDate: "2026-12-11"
 tags: [multi-agent, subagents, hermes-agent, quickstart]
+lastVerified: "2026-12-11"
 ---
 
-The Hermes Agent architecture is designed to move beyond the single-loop chatbot. By leveraging its multi-agent framework, you can decompose monolithic tasks into smaller, manageable sub-tasks delegated to specialized agents. Whether you are conducting deep market research, performing a full-stack code review, or processing massive datasets, the multi-agent system allows for parallel execution and specialized expertise.
+"Multi-agent" covers three different mechanisms in Hermes, and mixing them up is why most setups disappoint:
 
-## The Subagent System
+| You want | Use |
+|---|---|
+| One conversation that fans work out and collects results | `delegate_task` (subagents) |
+| A separate assistant with its own memory, skills and config | Agents (the `hermes profile` command) |
+| Several agents editing the same repo without collisions | Git worktrees |
 
-At the core of Hermes' multi-agent capabilities is the **Subagent System**. Instead of one agent attempting to be a generalist, a Primary Agent acts as an orchestrator (the Manager), spawning Subagents (the Specialists) to handle specific domains.
+Only the first is parallelism inside a turn. The other two are isolation, and isolation is not concurrency.
 
-### Multi-Profile Architecture
+> **Correction, 2026-12-11:** earlier versions of this page documented a `delegate_task` TypeScript signature with `profileId`, `expectedOutput` and `contextShare`, a `profiles.json` file, a "Subagent Telemetry Dashboard", and `terminate_subagent` / `restart_branch` commands. None of those exist. The API below is the documented one.
 
-Hermes utilizes a profile-based architecture. Each agent — whether primary or subagent — is defined by a profile that includes:
-- **System Prompt:** The specific persona and constraints
-- **Tool Access:** A curated subset of tools relevant to the task
-- **Model Configuration:** The specific LLM provider (e.g., GPT-4o, Claude 3.5 Sonnet, Llama 3) and temperature
+## Subagents: `delegate_task`
 
-This allows you to combine the strengths of different models. For example, use a high-reasoning model (GPT-4o) as the orchestrator and a faster, cheaper model (Groq/Llama 3) for repetitive data extraction sub-tasks.
+A child is a full agent with its own terminal session and a **fresh conversation**. It receives only what you pass in `goal` and `context` — not your history, not your files, not your skills by default. Only its final summary comes back.
 
----
-
-## Worktree Mode: Parallelism at Scale
-
-**Worktree Mode** is a specialized execution state where Hermes transforms a linear conversation into a branching tree of independent agents.
-
-In standard mode, agents operate sequentially. In Worktree Mode, the Primary Agent can spawn multiple subagents simultaneously. Each branch of the tree operates in its own isolated context window, preventing context pollution and allowing for true parallel processing.
-
-### How Worktree Mode Operates
-
-1. **Root Node:** The Primary Agent analyzes the global goal
-2. **Branching:** The Primary Agent identifies N independent sub-tasks
-3. **Execution:** N subagents are initialized concurrently
-4. **Aggregation:** The Primary Agent collects outputs from all branches and synthesizes a final response
-
----
-
-## Implementing Task Delegation
-
-Delegation in Hermes is handled via the `delegate_task` function. This tool allows the orchestrator to hand off a specific prompt and set of constraints to a subagent.
-
-### The `delegate_task` Signature
-
-```typescript
-delegate_task({
-  profileId: "researcher-pro",
-  task: "Analyze the Q3 fiscal reports for the top 5 semiconductor companies.",
-  expectedOutput: "A JSON array containing revenue and growth percentages.",
-  timeout: 300, // seconds
-  contextShare: ["market_trends.pdf", "industry_glossary.txt"]
-})
+```python
+delegate_task(
+    goal="Debug why the test suite fails",
+    context="Project root: /home/techgeek/app. Failing: tests/test_foo.py line 42, assertion on retry count.",
+)
 ```
 
-### Delegation Workflow
+A batch runs in parallel — 10 concurrent children by default, configurable and without a hard ceiling:
 
-#### Define the Specialized Profiles
+```python
+delegate_task(tasks=[
+    {"goal": "Research topic A", "context": "Prefer primary sources, cite URLs"},
+    {"goal": "Research topic B", "context": "Compare the two leading explanations"},
+    {"goal": "Fix the build",    "context": "Repo at /home/techgeek/app"},
+])
+```
 
-Before delegating, ensure your `profiles.json` contains the necessary personas. Define a `coder` profile with access to the filesystem and a `reviewer` profile with access to the linting tools.
+### Structured output
 
-#### Trigger the Orchestrator
+Each task can carry `output_schema`, a JSON Schema the child's final answer must validate against. The child is told up front that its final response must be only that JSON value. On failure the parent sends **one** bounded correction turn with the validation errors quoted back.
 
-Start your session with the Primary Agent. Provide a complex goal: *"Rewrite the authentication module and ensure it passes all security audits."*
+A second failure does not throw the work away: the result keeps `status: completed` with the raw text in `summary`, plus `schema_valid: false` and `schema_errors`. You extract what you need instead of re-running an hour of work.
 
-#### Automatic Branching
+```python
+delegate_task(tasks=[{
+    "goal": "Check which of these endpoints return 200",
+    "context": "https://a.example, https://b.example",
+    "output_schema": {
+        "type": "object",
+        "properties": {"ok": {"type": "array", "items": {"type": "string"}}},
+        "required": ["ok"],
+    },
+}])
+```
 
-The Primary Agent invokes `delegate_task` for the `coder` to write the implementation and simultaneously invokes it for the `reviewer` to prepare the test suite.
+## Lifetime and isolation
 
-#### Synthesis
+- **Context:** a fresh conversation per child. Everything the child knows, you passed it. Anything it learns is lost unless it returns that in its summary or writes to a file.
+- **Terminal:** a separate terminal session. Two children can run `npm test` in the same repo at the same time and interfere — that is what worktrees are for.
+- **Waiting:** top-level calls return a handle immediately wherever the session can receive a later message, then post the result back. One-shot runs, cron jobs, Kanban workers, stateless API requests and inline gateway chats **wait inside the call**. An orchestrator subagent waits for its own workers so it can synthesise before returning.
+- **Child processes:** background processes belong to the child. Closing a child terminates what it started, including work from earlier turns, unless it used `persist_on_release=true`. Returning a PID does not transfer ownership — start long-lived servers in the parent.
 
-Once the subagents return their results, the Primary Agent merges the code and the audit report into a final delivery.
+## Limits: what v1.0 changed
 
----
+`delegation.max_iterations` is **unlimited by default**, and accepts the same values as `agent.max_turns`. To cap a child, set a positive integer; to say "no limit" explicitly, use `"none"`, `"null"`, `"unlimited"`, `"infinite"`, `"infinity"`, `"inf"`, `0` or `-1`.
 
-## Parallel Workflow Patterns
+```yaml
+delegation:
+  max_iterations: 40          # positive integer caps each child
+  # auto_resume: false        # default: a crashed child is not resumed
+  # child_timeout_seconds: …  # opt-in wall clock guard per child
+```
 
-### 1. The Fan-Out/Fan-In Pattern
+Nothing counts steps, so a stuck child is stopped by **inactivity guards** instead: the heartbeat staleness monitor, plus `child_timeout_seconds` if you opt in.
 
-Best for **Batch Processing** or **Comparative Research**.
-- **Fan-Out:** One agent creates 10 subagents to summarize 10 different articles
-- **Fan-In:** One agent collects those 10 summaries and writes a comprehensive meta-analysis
+**Crash semantics matter more than they look.** A completed child's event is written to `state.db` before delivery, so a restart after completion but before delivery still delivers the result. A child that was still *running* when its owner disappeared is recorded as `unknown` — Hermes cannot prove whether its external side effects happened. Resuming that child is `delegation.auto_resume`, and it is **off by default**.
 
-### 2. The Pipeline Pattern
+## Stopping work
 
-Best for **Content Production** or **Software Development**.
-- **Agent A (Architect):** Designs the system schema
-- **Agent B (Developer):** Implements the schema
-- **Agent C (QA):** Tests the implementation
-- **Agent D (DevOps):** Deploys the code
+There is no `terminate_subagent` command. `/stop` in the gateway or CLI ends the session's background children and every synchronous descendant beneath them. Each stopped child still returns as a completion with `status="interrupted"` and its partial output — so a killed run is still readable, which is usually what you want when a batch goes wrong.
 
-### 3. The Adversarial Pattern (Criticism Loop)
+A background child that needs approval after the parent's turn ends still asks in the chat the parent started from, and `/approve` / `/deny` answer it there. Where no chat can show the prompt (API server, webhooks), the command is refused with an explicit "no approval channel" result rather than hanging.
 
-Best for **Code Review** or **Fact Checking**.
-- **Generator Agent:** Produces a draft or solution
-- **Critic Agent:** Searches for flaws, hallucinations, or bugs
-- **Loop:** The Generator refines the output based on the Critic's feedback until a quality threshold is met
+## Patterns that work
 
----
+**Fan-out / fan-in** — one orchestrator, N children on independent slices, one synthesis. Parallel research, per-file refactors, batch classification.
 
-## Combining Models and Providers
+**Pipeline** — architect → implementer → reviewer, each child receiving the previous output as its `context`. Sequential by construction; the value is that each stage starts with a clean context window.
 
-One of the most powerful aspects of Hermes multi-agent setup is the ability to mix and match providers within a single workflow.
+**Adversarial** — two children, one produces, one attacks. Works when the critic is given the artifact and a rubric and told to be specific; fails when both share the same brief and agree with each other.
 
-**Reasoning Heavy (Orchestrator)** — Use **Claude 3.5 Sonnet** or **GPT-4o**. These models excel at planning, decomposition, and synthesis. They act as the Brain that decides which subagents to spawn.
+The common failure is context starvation, not model choice: a child told "improve the codebase" with no paths, no constraints and no success test returns plausible prose.
 
-**Speed/Cost Optimized (Subagents)** — Use **Llama 3 (via Groq)** or **GPT-4o-mini**. Ideal for high-volume tasks like data formatting, basic summarization, or regex extraction where latency is critical.
+## Worktrees: parallel edits without collisions
 
-**Privacy Focused (Local)** — Use **Mistral** or **Phi-3** via Ollama for subagents handling sensitive internal data that should not leave your local network.
+A git worktree is a second checkout of the same repository on its own branch — the safe way to run several agents on one project.
 
----
+```bash
+/worktree new my-experiment     # from inside a session: .worktrees/my-experiment/, branch hermes/my-experiment
+/worktree list                  # all trees for this repo
+hermes -w                       # start a session already inside a worktree
+hermes worktree list
+hermes worktree prune
+hermes worktree restore <name>  # restore an archived tree
+```
 
-## Monitoring Subagent Progress
+`/worktree new` retargets the session's terminal and file tools into the new tree with no restart. On exit, a clean and pushed tree is removed; one with uncommitted changes or unpushed commits triggers a keep / archive / remove question. A sweep also runs at `hermes -w` startup and every 6 hours: idle merged trees are removed, and idle trees with uncommitted work are archived then removed, restorable with `hermes worktree restore`.
 
-When running parallel workflows, visibility is key. Hermes provides a **Subagent Telemetry Dashboard** to monitor active branches.
+Each tree has its own branch, its own working directory, and its own checkpoint history for `/rollback`.
 
-### Key Monitoring Metrics
+## Agents are not a parallelism knob
 
-- **Token Usage per Branch:** Track which subagent is consuming the most resources
-- **State Status:** `PENDING` → `EXECUTING` → `AWAITING_REVIEW` → `COMPLETED`
-- **Tool Call Logs:** View the specific tool calls each subagent is making in real-time
-- **Dependency Graph:** A visual representation of which subagents are waiting for the output of others
+Creating three agents does not give you three concurrent workers — each is a separate Hermes home with its own memory, skills, config and gateway identity. Use agents for **different long-lived assistants** (a support bot, a coding agent), and `delegate_task` for work inside one turn. See [Memory and Profiles](/blog/memory-profiles/) for how the separate homes behave, and [Gateway Setup](/blog/gateway-setup/) for how one gateway serves several agents.
 
-If a subagent hangs or enters a loop, the Primary Agent can issue a `terminate_subagent` or `restart_branch` command to reset the state.
+## Verification habits
 
----
+- Give every child a **checkable success test** — a command, a URL, a schema. "Looks good" is not a result.
+- Treat child summaries as **self-reports**. If a child says it deployed something, verify the side effect yourself; the parent inherits the claim, not the evidence.
+- Budget for tokens: N children at full context each. A fan-out of 10 on a large repo is a real cost, not a free parallel loop.
+- Log each batch's goals and results to disk. A crashed parent loses nothing that was written down.
 
-## Real-World Use Cases
+## References
 
-### Deep Market Research
+- [Subagent Delegation](https://hermesagent.com/docs/user-guide/features/delegation) — signature, limits, delivery semantics
+- [Git Worktrees](https://hermesagent.com/docs/user-guide/git-worktrees) — `/worktree`, `hermes -w`, sweeps
+- [Agents (profiles)](https://hermesagent.com/docs/user-guide/profiles) — separate homes, shared gateways
 
-- **Primary Agent:** Orchestrates the research project
-- **Subagent 1 (Web Crawler):** Scrapes current pricing from competitor sites
-- **Subagent 2 (Financial Analyst):** Analyzes PDF annual reports
-- **Subagent 3 (Sentiment Analyst):** Scrapes Reddit and X for user complaints
-- **Result:** A comprehensive SWOT analysis generated from three distinct data streams
+## Related reading
 
-### Automated Code Review & Refactor
-
-- **Primary Agent:** Manages the PR (Pull Request)
-- **Subagent 1 (Security Expert):** Scans for SQL injection and XSS vulnerabilities
-- **Subagent 2 (Performance Expert):** Identifies O(n²) complexity issues
-- **Subagent 3 (Style Guide Expert):** Ensures adherence to PEP8 or Airbnb style guides
-- **Result:** A consolidated list of required changes with specific line-item references
-
-### Batch Content Localization
-
-- **Primary Agent:** Manages the localization project
-- **Subagents (Language Specialists):** Separate agents for Spanish, French, Japanese, and German, each with a profile tuned for regional idioms
-- **Result:** Parallel translation of 100+ strings with cultural nuance preserved
-
----
-
-## Next Steps and Resources
-
-To further optimize your multi-agent deployments, explore these guides:
-- **[Advanced Prompting for Orchestrators](./advanced-prompting)** — How to write system prompts that effectively decompose tasks
-- **[Custom Tool Integration](./custom-tools)** — Creating specialized tools for your subagents
-- **[Memory Management](./memory-management)** — Managing shared state and global variables across parallel branches
-- **[API Reference](./api-docs)** — Technical documentation for `delegate_task` and `worktree` endpoints
-
-**Need help?** Join the Hermes Community Discord or check the GitHub Discussions for shared `profiles.json` templates.
+- [Hermes Commands Quick Reference](/blog/commands-reference/) — `hermes worktree`, `hermes -p`, and the rest
+- [Memory and Profiles](/blog/memory-profiles/) — what an agent's separate memory actually is
+- [Gateway Setup](/blog/gateway-setup/) — one gateway, many agents
+- [Troubleshooting](/blog/troubleshooting/) — when delegation returns nothing useful
