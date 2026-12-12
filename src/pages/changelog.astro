@@ -195,7 +195,7 @@ const description = `Latest: ${latest.version} (${latest.date}). All ${total} He
     </main>
     <Footer />
   
-  <script>
+  <script is:inline>
     // A fragment like #v1-0-2 must open the release it points at: <details> does not
     // expand on hash navigation, so a deep link would otherwise land on a collapsed row.
     function openHashRelease() {
@@ -203,7 +203,7 @@ const description = `Latest: ${latest.version} (${latest.date}). All ${total} He
       if (el instanceof HTMLDetailsElement) {
         el.open = true;
         // Expanding the row changes the layout above it, so scroll after the reflow settles.
-        requestAnimationFrame(() => requestAnimationFrame(() => el.scrollIntoView({ block: 'start' })));
+        requestAnimationFrame(() => requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'instant' })));
       }
     }
     openHashRelease();
