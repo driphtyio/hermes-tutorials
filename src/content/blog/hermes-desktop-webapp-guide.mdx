@@ -2,10 +2,10 @@
 title: "Hermes Desktop and Webapp: The v1.0 Workspace Explained"
 description: "The redesigned Hermes Desktop workspace became the default in v1.0. What the rail does, how the Webapp differs, and how sign-in links work."
 pubDate: "2026-12-11"
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-12"
 tags: ["hermes-agent", "desktop", "webapp", "tutorial"]
 keywords: [hermes desktop, hermes webapp, hermes v1.0 workspace, hermes desktop app, hermes webapp sign-in, hermes classic interface]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-12"
 ---
 
 ## What shipped in v1.0
@@ -90,7 +90,7 @@ Your saved skin, including custom skins, and light/dark/system appearance apply 
 ## Practical notes
 
 - **The app starts at login** on new installs. If you run an agent on a laptop and want it quiet, that is a setting to check before it surprises you.
-- **Chromium is no longer bundled** with Desktop — the in-app browser uses what the system provides.
+- **The browser is provisioned, not assumed.** Hermes runs the first Chromium it finds: `browser.executable_path` if set, otherwise the Chrome for Testing it installs — shipped in the Windows desktop app's payload, downloaded on first use by the macOS and Linux bundles — falling back to a system `chromium` only where the package manager has no build (Android/Termux).
 - **First-run setup is a guide, not a chat,** when the redesigned interface is on: appearance, optional metrics, then a model check. It resumes after a reload, and **Settings → Advanced → Run again** replays it.
 - **Sessions started in the Webapp run in the profile's gateway**, which is why resuming them from the CLI or messaging lands in the same place.
 
