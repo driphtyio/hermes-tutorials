@@ -208,6 +208,9 @@ const description = `Latest: ${latest.version} (${latest.date}). All ${total} He
     }
     openHashRelease();
     addEventListener('hashchange', openHashRelease);
+    // The parse-time call runs before the document reaches full height, so repeat once
+    // the page has finished loading — otherwise the browser's own fragment scroll wins.
+    addEventListener('load', openHashRelease);
   </script>
 </body>
 </html>
