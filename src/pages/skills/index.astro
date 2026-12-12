@@ -1,5 +1,6 @@
 ---
 import Reference from '../../layouts/Reference.astro';
+import { counts } from '../../data/counts';
 import { skills, skillCategories } from '../../data/skills';
 
 const categories = skillCategories.filter((c) => skills.some((s) => s.category === c.id));
@@ -26,7 +27,7 @@ const description = `Browse, search, and load reusable skills for Hermes Agent. 
   stats={stats}
   count={skills.length}
   searchPlaceholder="Search skills…"
-  sectionTitle="All skills"
+  sectionTitle={`${counts.skills} skills by category`}
   sortable
 >
   {skills.map((s) => (

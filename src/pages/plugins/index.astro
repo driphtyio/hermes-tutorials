@@ -1,5 +1,6 @@
 ---
 import Reference from '../../layouts/Reference.astro';
+import { counts } from '../../data/counts';
 import { plugins, categories as pluginCategories } from '../../data/plugins';
 
 const categories = pluginCategories.filter((c) => plugins.some((p) => p.category === c.id));
@@ -31,7 +32,7 @@ const description = `${plugins.length} plugins for Hermes Agent — ${bundled} b
   stats={stats}
   count={plugins.length}
   searchPlaceholder="Search plugins…"
-  sectionTitle="All plugins"
+  sectionTitle={`${counts.plugins} plugins by category`}
 >
   {plugins.map((p) => (
     <article

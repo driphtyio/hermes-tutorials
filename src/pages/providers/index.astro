@@ -1,5 +1,6 @@
 ---
 import Reference from '../../layouts/Reference.astro';
+import { counts } from '../../data/counts';
 import { providers, providerCategories } from '../../data/providers';
 
 const isFree = (tier: string) => tier.toLowerCase().includes('yes');
@@ -31,7 +32,7 @@ const description = `${providers.length} LLM providers for Hermes Agent — API 
   stats={stats}
   count={providers.length}
   searchPlaceholder="Search providers…"
-  sectionTitle="All providers"
+  sectionTitle={`${counts.providers} providers by category`}
 >
   {providers.map((p) => (
     <article

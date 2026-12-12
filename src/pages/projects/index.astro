@@ -1,5 +1,6 @@
 ---
 import Reference from '../../layouts/Reference.astro';
+import { counts } from '../../data/counts';
 import { projects } from '../../data/projects';
 import type { Project } from '../../data/projects';
 
@@ -38,7 +39,7 @@ const description = `${projects.length} projects you can build with Hermes Agent
   stats={stats}
   count={projects.length}
   searchPlaceholder="Search projects…"
-  sectionTitle="All projects"
+  sectionTitle={`${counts.projects} projects by category`}
 >
   {projects.map((p) => (
     <article
