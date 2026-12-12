@@ -1,0 +1,450 @@
+{
+ "instrument": "8be9bd57aabc",
+ "viewports": [
+  1440,
+  390
+ ],
+ "breaches": 0,
+ "results": [
+  {
+   "url": "https://hermes-tutorials.dev/blog/memory-profiles/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": 1.41,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/memory-profiles/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": 1.39,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/commands-reference/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/commands-reference/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/gateway-setup/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/gateway-setup/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/multi-agent-setup/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": 1.41,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/multi-agent-setup/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": 1.39,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/troubleshooting/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/troubleshooting/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/cli-mastery/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": 1.41,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/cli-mastery/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": 1.39,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/hermes-desktop-webapp-guide/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": 1.41,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/hermes-desktop-webapp-guide/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": 1.39,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/delegate-task-schema-trials-build-log/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/delegate-task-schema-trials-build-log/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/advanced-automation/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/advanced-automation/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": null,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.65,
+   "h3Ratio": 1.02,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.47,
+   "h3Ratio": 1.02,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/tools/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.41,
+   "h3Ratio": 1.08,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/tools/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.6,
+   "h3Ratio": 1.23,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/hosting/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.41,
+   "h3Ratio": 1.08,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/hosting/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.6,
+   "h3Ratio": 1.23,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-1/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.65,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-1/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.87,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-0/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.65,
+   "h3Ratio": 1.41,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-0/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.87,
+   "h3Ratio": 1.39,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-6/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.65,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-6/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.87,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-5/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.65,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-5/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.87,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-4/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.65,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/releases/v0-23-4/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.87,
+   "h3Ratio": null,
+   "textContrast": 16.21,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/provider-setup/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.88,
+   "h3Ratio": 1.41,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/provider-setup/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.71,
+   "h3Ratio": 1.39,
+   "textContrast": 5.78,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.74,
+   "h3Ratio": 1.04,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/blog/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.44,
+   "h3Ratio": 1.17,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/changelog/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.32,
+   "h3Ratio": 1.08,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/changelog/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.49,
+   "h3Ratio": 1.23,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/plugins/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.41,
+   "h3Ratio": 1.08,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/plugins/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.6,
+   "h3Ratio": 1.23,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/skills/",
+   "viewport": 1440,
+   "failures": 0,
+   "base": 17,
+   "h2Ratio": 1.41,
+   "h3Ratio": 1.08,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  },
+  {
+   "url": "https://hermes-tutorials.dev/skills/",
+   "viewport": 390,
+   "failures": 0,
+   "base": 15,
+   "h2Ratio": 1.6,
+   "h3Ratio": 1.23,
+   "textContrast": 7.72,
+   "smallTargets": 0
+  }
+ ]
+}
