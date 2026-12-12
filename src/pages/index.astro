@@ -139,17 +139,17 @@ const refCatalogs = [
 
 			/* ── Feature cards (site map grid) ── */
 			.section-title {
-				font-size: 1.5em;
+				font-size: clamp(1.375rem, 2vw, 1.75rem); /* contract: headline 22 mobile, display-md 28 desktop */
 				font-weight: 600;
 				color: var(--text-secondary);
-				margin: 0 0 1em;
+				margin: 0 0 16px;
 				letter-spacing: 0;
 			}
 			.features {
 				display: grid;
 				grid-template-columns: repeat(3, 1fr);
 				gap: 1px;
-				margin: 2em 0;
+				margin: 32px 0;
 				border: 1px solid var(--border);
 				border-radius: var(--radius-lg, 12px);
 				overflow: hidden;
@@ -202,7 +202,7 @@ const refCatalogs = [
 				display: grid;
 				grid-template-columns: repeat(2, 1fr);
 				gap: 0.65em;
-				margin: 0.5em 0 2em;
+				margin: 8px 0 32px;
 			}
 			.ref-card {
 				display: flex;
@@ -249,7 +249,7 @@ const refCatalogs = [
 
 			/* ── Recent posts ── */
 			.posts-section {
-				margin: 2em 0 1.5em;
+				margin: 32px 0 24px;
 			}
 			.posts-grid {
 				display: grid;
@@ -370,7 +370,7 @@ const refCatalogs = [
 				display: flex;
 				flex-wrap: wrap;
 				gap: 0.5em;
-				margin: 1em 0 1.5em;
+				margin: 16px 0 24px;
 			}
 			.wn-chip {
 				display: inline-block;
