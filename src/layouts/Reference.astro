@@ -24,12 +24,14 @@ interface Props {
   searchPlaceholder?: string;
   sortable?: boolean;
   note?: string;
+  sectionTitle?: string;
 }
 
 const {
   title,
   description,
   note,
+  sectionTitle,
   categories = [],
   stats = [],
   count = 0,
@@ -51,6 +53,7 @@ const {
       .page-header .subtitle { color: var(--text-secondary); font-size: 1rem; max-width: 720px; margin: 0 auto; }
       .page-header .lede-note { color: var(--text-muted); font-size: 0.82rem; max-width: 720px; margin: 0.5rem auto 0; line-height: 1.5; }
       .stats-bar { gap: 2rem; margin: 1.25rem 0 0.75rem; }
+      .page-header .ref-section-title, .ref-section-title { font-size: 1.05rem; font-weight: 650; margin: 1.5rem 0 0.75rem; color: var(--text-primary); letter-spacing: -0.01em; }
       .ref-controls { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; margin: 0.25rem 0 1.25rem; }
       .ref-controls .search-box { position: relative; flex: 0 1 440px; max-width: 440px; margin: 0; }
       .search-icon { position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
@@ -212,6 +215,8 @@ const {
             <button class="filter-btn" data-cat={cat.id} type="button">{cat.icon} {cat.label}</button>
           ))}
         </div>
+
+        <h2 class="ref-section-title">{sectionTitle || 'All entries'}</h2>
 
         <div class="card-grid" id="grid">
           <slot />
