@@ -46,6 +46,8 @@ Each task can carry `output_schema`, a JSON Schema the child's final answer must
 
 A second failure does not throw the work away: the result keeps `status: completed` with the raw text in `summary`, plus `schema_valid: false` and `schema_errors`. You extract what you need instead of re-running an hour of work.
 
+**The schema checks shape, not truth.** Verified 2026-12-11 with a child given a prose task and a schema whose only required field was `nonexistent_field`: it returned `{"nonexistent_field": "<the sentence it was going to write anyway>"}` and passed validation. A required field is a container, not a constraint — if you need a specific answer, constrain it with `enum`, `const`, `minimum` or `pattern`, and check the values yourself.
+
 ```python
 delegate_task(tasks=[{
     "goal": "Check which of these endpoints return 200",
