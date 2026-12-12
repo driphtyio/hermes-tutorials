@@ -1,0 +1,115 @@
+---
+title: "Hermes Desktop and Webapp: The v1.0 Workspace Explained"
+description: "The redesigned Hermes Desktop workspace became the default in v1.0. What the rail does, how the Webapp differs, and how sign-in links work."
+pubDate: "2026-12-11"
+updatedDate: "2026-12-11"
+tags: ["hermes-agent", "desktop", "webapp", "tutorial"]
+keywords: [hermes desktop, hermes webapp, hermes v1.0 workspace, hermes desktop app, hermes webapp sign-in, hermes classic interface]
+lastVerified: "2026-12-11"
+---
+
+## What shipped in v1.0
+
+Hermes Agent v1.0.0 (2026-12-08) made a redesigned Desktop workspace the **default** — not an opt-in preview — for both new and existing installations. The same build also promoted the **Webapp**: the identical workspace, served by your gateway to any browser.
+
+The important part is what did *not* change. Every front end drives the same agent core: same `config.yaml`, same API keys, same sessions, same skills, same memory. A conversation you start in the app shows up in the CLI, and a session you begin over Telegram can be resumed in the desktop window. The workspace is a view onto one agent, not a second agent.
+
+This guide covers what the layout gives you, the difference between Desktop and Webapp, and the sign-in mechanics that trip people up first.
+
+## Which interface is which
+
+| Interface | Command | What it is |
+|---|---|---|
+| **Desktop app** | `hermes desktop` | Native app (macOS, Windows, Linux) with the graphical workspace |
+| **Webapp** | `hermes webapp` | The same workspace served by the gateway to a browser |
+| **CLI** | `hermes` | Classic terminal interface |
+| **TUI** | `hermes --tui` | Ink terminal UI with overlays and mouse support |
+| **Web Dashboard** | `hermes dashboard` | Legacy admin panel — deprecated in favour of Webapp and Desktop |
+
+Pick per moment; they are interchangeable over the same state. The only one being retired is the old dashboard, which the Webapp replaces.
+
+## The workspace layout
+
+The rail on the left is global and stays visible even when the session list is hidden. It opens:
+
+- **Chats** — new session, pinned chats, and chats nested under their agents
+- **Agent settings** — the existing Agents view, for one agent at a time
+- **Capabilities** — Skills, Connectors, Plugins, Tools
+- **Library** — artifacts
+- **Routines** — scheduled jobs
+- **Settings** — the gear at the bottom, an index of every settings page
+
+Two details that matter in practice:
+
+1. **Agents are grouped by machine.** Clicking an agent's name or avatar opens its Bot Chat; a separate settings action configures it. New session prompts you to pick an agent when more than one exists.
+2. **Pinned chats are not duplicated.** They live in Pinned, and the rows under an agent show age instead.
+
+Enabled plugins that contribute pages appear beneath Routines — that is how a plugin gets first-class navigation instead of hiding in a tab.
+
+## Opening the Webapp
+
+```bash
+hermes webapp
+```
+
+One command does everything: it turns `webapp.enabled` on if it is off, builds the bundle when out of date, starts or restarts the gateway if needed, then opens a one-use sign-in link at `http://127.0.0.1:9120`.
+
+For a named agent:
+
+```bash
+hermes -p work webapp
+```
+
+### How the sign-in link actually works
+
+This is the part that confuses people, because a bare URL in a new tab shows sign-in instructions instead of the app.
+
+- **Loopback links are single-use and expire in 60 seconds.** The browser exchanges the link for a tab-scoped sign-in that survives reloads and gateway restarts. Opening a fresh tab means running `hermes webapp` again.
+- **Headless, SSH and WSL:** when the command cannot open a browser (`--no-open`, SSH on BSDs, WSL relaying to a Windows browser), it prints the link instead. Treat printed links as secrets until they are used — they are valid for a single use in a 60-second window.
+- **Signing out:** `hermes webapp --sign-out` closes active Webapp sockets, invalidates unused one-use links, and signs out every browser authenticated through the gate. Native apps that signed in on their own stay signed in.
+
+Because chats run inside that gateway — the same process serving the CLI and messaging — every client sees one conversation and one queue. There is no "desktop session" to extract.
+
+## Reaching it from another machine
+
+Binding the Webapp beyond loopback (`0.0.0.0`, `::`, a LAN or Tailscale address) or setting `webapp.public_url` turns on the Webapp sign-in gate, and that is where authentication becomes mandatory rather than convenient. Options include Nous Portal OAuth, username/password, deployment session tokens, and self-hosted OIDC — covered in [Webapp Authentication](https://hermesagent.com/docs/user-guide/features/webapp-auth).
+
+Do not expose a Webapp publicly without configuring one of them first.
+
+## Getting the classic shell back
+
+The redesign is reversible at any point, and turning it off does not migrate, relabel, or delete agents, conversations, or pins:
+
+- **Settings → Appearance → Redesigned interface** — the normal toggle.
+- **`?shell=classic`** on the Webapp URL — the native app has no URL bar, so this is browser-only.
+- **Crash screen** — "Switch back to classic"; boot-failure screen — "Start in classic".
+- **Last resort** — set `"hermes.desktop.agentShell.v1": "false"` in `~/.hermes/ui-preferences.json`.
+
+Your saved skin, including custom skins, and light/dark/system appearance apply independently of the layout. The redesign is a shell, not a theme.
+
+## Practical notes
+
+- **The app starts at login** on new installs. If you run an agent on a laptop and want it quiet, that is a setting to check before it surprises you.
+- **Chromium is no longer bundled** with Desktop — the in-app browser uses what the system provides.
+- **First-run setup is a guide, not a chat,** when the redesigned interface is on: appearance, optional metrics, then a model check. It resumes after a reload, and **Settings → Advanced → Run again** replays it.
+- **Sessions started in the Webapp run in the profile's gateway**, which is why resuming them from the CLI or messaging lands in the same place.
+
+## References
+
+- [Hermes Desktop](https://hermesagent.com/docs/user-guide/desktop)
+- [Webapp Authentication](https://hermesagent.com/docs/user-guide/features/webapp-auth)
+- [Configuration](https://hermesagent.com/docs/user-guide/configuration)
+
+## Related reading
+
+- [Hermes Commands Quick Reference](/blog/commands-reference/) — `hermes webapp`, `hermes desktop`, `hermes serve` and the rest
+- [Gateway Setup](/blog/gateway-setup/) — the process the Webapp is served from
+- [Memory and Profiles](/blog/memory-profiles/) — how agents keep separate state across these front ends
+
+{/* crosslinks */}
+
+## 📖 Related Reads
+
+- **[NoCode Insider](https://nocodeinsider.com/)** — AI workflow automation with no-code tools, agents, and APIs
+
+*Cross-links automatically generated from Hermes Tutorials.*

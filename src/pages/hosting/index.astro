@@ -1,5 +1,6 @@
 ---
 import Reference from '../../layouts/Reference.astro';
+import { counts } from '../../data/counts';
 import { hosting, hostingCategories } from '../../data/hosting';
 
 const categories = hostingCategories.filter((c) => hosting.some((h) => h.category === c.id));
@@ -26,6 +27,8 @@ const description = `${hosting.length} ways to host Hermes Agent — VPS, self-h
   stats={stats}
   count={hosting.length}
   searchPlaceholder="Search hosting options…"
+  sectionTitle={`${counts.hosting} hosting options by category`}
+  note="No host needed for local use: the Desktop app and the Webapp (`hermes webapp`) run on your own machine and are the v1.0 default interface — these options are for always-on deployments."
 >
   {hosting.map((h) => (
     <article

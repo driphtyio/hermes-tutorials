@@ -36,26 +36,26 @@ When you launch without `--resume`, Hermes creates a new session ID (UUID) and s
 ### Resuming an Existing Session
 
 ```bash
-hermes resume <session-id>
+hermes --resume <session-id>
 ```
 
-If you omit `<session-id>`, Hermes presents an interactive picker of recent sessions.
+If you omit the ID and use `hermes --continue`, Hermes presents an interactive picker of recent sessions.
 
 ### Listing Sessions
 
 ```bash
-hermes sessions   # prints a table of session IDs, timestamps, and model used
+hermes sessions list              # browse past sessions
+hermes sessions list --workspace my-project   # filter by working directory
+hermes sessions rename <id> "Title"           # name a session for later resuming
+hermes sessions prune                         # delete old sessions
 ```
 
-Filter by date or tag:
-
-```bash
-hermes sessions --since 2024-01-01 --tag research
-```
+Sessions live in the SQLite state database under `~/.hermes/state.db`; the command reference lists every
+subcommand ([CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands)).
 
 ## Slash Commands Reference
 
-Inside any interactive or TUI session, Hermes recognises **slash commands** that control the environment without leaving the chat.
+Inside any interactive or TUI session, Hermes recognises **slash commands** that control the environment without leaving the chat. The authoritative list is the [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands); the table below is the everyday subset.
 
 | Slash | Description |
 |-------|-------------|
@@ -218,9 +218,19 @@ All documentation: **[https://hermes-agent.nousresearch.com/docs](https://hermes
 ## Best Practices Checklist
 
 - **Pin a model** for production scripts (`--model gpt-4o-mini`) to avoid unexpected behavior
-- **Persist sessions** when you need reproducibility (`hermes resume <id>`)
+- **Persist sessions** when you need reproducibility (`hermes --resume <id>`)
 - **Leverage slash commands** for quick context tweaks without leaving the REPL
 - **Run `hermes doctor --fix`** after any plugin installation or configuration change
 - **Store reusable prompts** as skills; invoke them with `/skills <name>` for consistency
 
 By mastering these commands and flags, you'll unlock the full potential of Hermes Agent — whether you're chatting interactively, automating workflows, or building sophisticated multi-agent systems.
+
+{/* crosslinks */}
+
+## 📖 Related Reads
+
+- **[NiteAgent](https://niteagent.com/)** — AI agent development, frameworks, and production patterns
+- **[ToolBrain](https://toolbrain.net/)** — tool reviews, LLM comparisons, and AI workflow guides
+- **[NoCode Insider](https://nocodeinsider.com/)** — AI workflow automation with no-code tools, agents, and APIs
+
+*Cross-links automatically generated from Hermes Tutorials.*

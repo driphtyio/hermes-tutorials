@@ -1,297 +1,132 @@
 ---
 title: "Memory and Profiles — Persistent Context in Hermes Agent"
-description: "Explore Hermes Agent's memory system, Honcho integration, and profile management for cross-session persistence, enabling rich, context-aware interactions."
+description: "How Hermes Agent remembers: MEMORY.md and USER.md limits, session search, optional memory providers, and separate memory per agent."
 pubDate: "2026-07-17"
-updatedDate: "2026-09-10"
+updatedDate: "2026-12-11"
 tags: ["memory", "profiles", "hermes-agent", "quickstart"]
-lastVerified: "2026-07-17"
+lastVerified: "2026-12-11"
 ---
 
 ## Overview
 
-Hermes Agent is designed to remember *what* happened, *why* it matters, and *who* it involves. Its memory architecture blends three complementary layers:
+Hermes Agent remembers in three places, and they are not interchangeable:
 
-| Layer | Purpose | Lifetime |
-|-------|---------|----------|
-| **Episodic Memory** | Stores raw conversation turns, timestamps, and raw user intent | Session-only (cleared when the session ends) |
-| **Semantic Memory** | Extracts concepts, entities, and relationships from episodes, turning raw logs into reusable knowledge | Persisted across sessions (via Honcho) |
-| **Profile Memory** | Holds persona-specific preferences, role definitions, and custom prompts | Persisted per profile, switchable on the fly |
+- **Two memory files** — `MEMORY.md` (the agent's own notes) and `USER.md` (your profile). Both live on disk, both are injected into the system prompt, both are writable by the agent through a single tool.
+- **Session history** — every conversation is stored and searchable across sessions.
+- **Skills** — procedures the agent writes for itself, loaded only when relevant.
 
-Together these layers give Hermes a long-term brain that can recall past interactions, reason about them, and adapt its tone to the active profile.
+Everything else people call "memory" — Honcho, Mem0, Supermemory and friends — is an **optional external provider plugin** that sits alongside the built-in files. It does not replace them.
 
----
+This page covers the built-in mechanism, the provider slot, and how agents (formerly called profiles) keep their memory separate.
 
-## How Hermes Memory Works
+## How the built-in memory works
 
-### Episodic Memory
+Two files make up the agent's memory, both under `~/.hermes/memories/`:
 
-Every inbound and outbound message is captured as an **episode**:
+| File | Purpose | Limit |
+|---|---|---|
+| `MEMORY.md` | The agent's personal notes — environment facts, project conventions, tool quirks, things it learned | 2,200 chars (~800 tokens) |
+| `USER.md` | Your profile — name, role, preferences, communication style, expectations | 1,375 chars (~500 tokens) |
 
-```json
-{
-  "id": "e7b9c4a2",
-  "timestamp": "2026-07-17T14:03:12Z",
-  "direction": "user",
-  "content": "Can you suggest a vegan dinner for two?",
-  "metadata": { "intent": "recipe_suggestion", "entities": ["vegan", "dinner", "two"] }
-}
+Both are rendered into the system prompt at session start as a **frozen snapshot**. That detail matters: the agent sees memory as it existed when the session began, not live. A write during a session takes effect in the next one.
+
+The agent manages both files through one `memory` tool, which can `add`, `patch`, and `remove` entries. You do not edit them by hand in normal use.
+
+### What happens when memory is full
+
+There is no silent truncation and no automatic compaction. When a write would exceed the character limit, the tool **returns an error** and the agent has to make room itself — consolidating or deleting entries in the same turn, then retrying. A `patch` that lengthens an existing entry is bound by the same limit.
+
+That is why memory entries are terse by design. The header in a session reflects it directly:
+
+```
+MEMORY (your personal notes) [67% — 1,474/2,200 chars]
 ```
 
-Episodes are stored in an in-memory queue that is automatically flushed when the session ends. The queue is accessible to the LLM via a system prompt:
+### What belongs in memory, and what does not
 
-```
-You have access to the last 12 episodes of the conversation. Use them to maintain continuity.
-```
+The limit is small on purpose, and a full memory fails worse than an empty one — the agent starts overwriting things it needed.
 
-### Semantic Memory
+| Goes in memory | Goes somewhere else |
+|---|---|
+| Durable preferences and conventions | Task progress → session history |
+| Environment facts (OS, paths, services) | Procedures → a skill |
+| Things that apply to *every* session | Facts about one project → `AGENTS.md` |
 
-When an episode is archived, Hermes runs a **semantic extractor** (a lightweight LLM call or rule-based parser) that:
-1. **Normalizes** entities (e.g., `"vegan dinner"` → `MealType: Vegan, MealTime: Dinner`)
-2. **Indexes** concepts in a vector store (Faiss index backed by Honcho)
-3. **Links** related concepts (e.g., linking the user's vegan dinner request to a stored recipe collection)
+Procedures are the most common mistake. If you find yourself writing steps into memory, they belong in a skill, where they load only when the task matches instead of consuming the prompt on every turn. See [Skills: Teaching Your Agent to Learn](/blog/skills-system/).
 
-The result is a **knowledge node**:
+## Recalling past sessions
 
-```json
-{
-  "nodeId": "k_42f9",
-  "type": "RecipeRequest",
-  "attributes": { "diet": "vegan", "servings": 2, "meal": "dinner" },
-  "sourceEpisode": "e7b9c4a2"
-}
-```
+Memory files are deliberately tiny, so recall comes from another path: session history is indexed with **SQLite FTS5**, and the agent can search across sessions — "what did we decide about the gateway port last week" is answered from transcripts, not from `MEMORY.md`.
 
-These nodes survive beyond the current session and can be retrieved with a simple query:
+That split is the design: memory holds what should always be in context, search holds everything else on demand. [How Persistent Memory Actually Works](/blog/hermes-memory-internals-deep-dive/) covers the storage details.
 
-```js
-await hermes.memory.search("vegan dinner for two", { topK: 3 });
-```
+## External memory providers (optional)
 
-### Session Persistence
+If you want memory that lives outside the two files — shared across agents, or backed by a service — Hermes has a provider slot. Only **one external provider can be active at a time**, and the built-in memory keeps working alongside it.
 
-While episodic memory is volatile, Hermes automatically **hydrates** the LLM with the most relevant semantic nodes at the start of each new session. This context re-hydration ensures the agent can say:
-
-> "Welcome back! I remember you liked a vegan dinner for two last week. Would you like a different recipe this time?"
-
-The persistence mechanism is powered by **Honcho**, a managed vector store that guarantees durability and fast similarity search.
-
----
-
-## Honcho Integration for Long-Term Memory
-
-Honcho is Hermes' default long-term storage provider. It offers:
-- **Scalable vector indexing** (FAISS, HNSW, or proprietary GPU-accelerated backends)
-- **Versioned snapshots** (useful for rollback or audit)
-- **Tenant isolation** (each profile gets its own namespace)
-
-### Connecting Hermes to Honcho
-
-Add the following to `hermes.config.js`:
-
-```js
-module.exports = {
-  memory: {
-    provider: "honcho",
-    endpoint: "https://api.honcho.ai",
-    apiKey: process.env.HONCHO_API_KEY,
-    namespace: "default", // will be overridden per profile
-  },
-};
-```
-
-### Managing Namespaces
-
-When a profile is activated, Hermes automatically prefixes all memory keys with the profile's namespace:
-
-```js
-await hermes.memory.setNamespace(`profile_${profileId}`);
-```
-
-This isolation prevents cross-profile leakage while still allowing a global namespace for universal knowledge.
-
-### Backup & Restore
-
-Honcho supports export/import of vector snapshots:
+Available providers: **Honcho, Hindsight, Supermemory, Mem0, OpenViking, Holographic**, plus the Hermes Labs **ByteRover** and **RetainDB** plugins. They install from the plugin catalog.
 
 ```bash
-hermes memory export --profile=travel_guide --output=travel_guide_snapshot.zip
-hermes memory import --profile=travel_guide --input=travel_guide_snapshot.zip
+hermes memory setup     # interactive picker + configuration
+hermes memory status    # what is active
+hermes memory off       # disable the external provider
 ```
 
----
+Or configure it in `~/.hermes/config.yaml`:
 
-## Profiles System
+```yaml
+memory:
+  provider: honcho   # or hindsight / supermemory / mem0 / openviking / holographic / byterover / retaindb
+```
 
-Profiles let you **swap personas** without restarting the agent. A profile bundles:
+When a provider is active, Hermes injects its context into the system prompt, prefetches relevant memories before a turn, syncs turns to it, and mirrors built-in memory writes to it. Everything handed to the provider passes through the same secret scrub used for chat delivery, so an API key echoed into tool output is masked before it can be stored.
 
-| Component | Description |
-|-----------|-------------|
-| **System Prompt** | Core instructions defining tone, role, and domain-specific rules |
-| **Memory Namespace** | Isolated vector space for that profile's semantic nodes |
-| **Preferences** | User-specific defaults (language, units, recurring interests) |
-| **Custom Functions** | Optional JS hooks for domain-specific actions |
+Honcho is one option among these eight — not the default persistence layer. [Memory Providers Compared](/blog/hermes-agent-memory-providers-guide/) covers the tradeoffs.
 
-### Creating a Profile
+## Agents: separate memory, separate everything
+
+An **agent** is a separate Hermes home directory. Each one carries its own `config.yaml`, `.env`, `SOUL.md`, memories, sessions, skills, cron jobs, and state database, under `~/.hermes/profiles/<name>/`. The CLI still calls the command `profile`.
+
+Creating an agent gives you a command with its name — create `coder` and you have `coder chat`, `coder setup`, `coder gateway start`.
 
 ```bash
-hermes profile create \
-  --id=travel_guide \
-  --name="Travel Guide" \
-  --system-prompt="You are a friendly travel guide with a deep knowledge of European destinations."
+hermes profile list              # all agents, * marks the active one
+hermes profile create work
+hermes profile use work          # make it the default
+hermes profile export work       # tar.gz archive
+hermes profile import work.tar.gz
 ```
 
-### Switching Profiles at Runtime
+**One rule that is not optional:** never point two agent processes at the same Hermes home. Memory writes are automatic and each process loads the other's writes at session start, so two writers compound each other's state until it no longer reflects anything you configured. If two agents need shared memory, use an external provider — that is what the slot is for.
 
-Within a conversation, change personas:
+Running many gateways at once, and per-agent cron, are covered in [Running Multiple Hermes Agents](/blog/hermes-profiles-guide/) and [Profiles and Cron](/blog/hermes-profiles-cron-guide/).
 
-```js
-await hermes.profile.switch('travel_guide');
-```
+## Which file does what
 
-Or via voice:
+Four markdown files shape behaviour, and mixing them up is the most common "it forgot what I told it" cause:
 
-> **User:** "Switch to travel guide mode."
-> **Hermes:** "Sure thing! I'm now your travel guide."
+| File | Holds | Written by | Seen |
+|---|---|---|---|
+| `SOUL.md` | Personality, tone, style | You | Slot #1 of the system prompt |
+| `USER.md` | Your profile and preferences | The agent, via `memory` | Frozen snapshot at session start |
+| `MEMORY.md` | Agent's notes and conventions | The agent, via `memory` | Frozen snapshot at session start |
+| `AGENTS.md` | Project instructions, commands, paths | You | On startup, from the working directory |
 
-The switch automatically:
-1. Persists any pending episodic memory
-2. Loads the new profile's system prompt
-3. Re-hydrates the LLM with the profile's semantic memory
+Memories live in `~/.hermes/memories/`; `SOUL.md` lives at `~/.hermes/SOUL.md` and is never read from the working directory.
 
-### Multi-Profile Scenarios
+## Best practices
 
-A single session can temporarily blend profiles. A corporate assistant may need a legal advisor profile for a brief clause:
-
-```js
-await hermes.profile.activateTemporary('legal_advisor', { duration: '5m' });
-```
-
-After the timer expires, Hermes reverts to the original profile.
-
----
-
-## Configuring Memory Settings & Commands
-
-### Global Settings
-
-```js
-module.exports = {
-  memory: {
-    maxEpisodes: 20,          // keep up to 20 recent turns in episodic memory
-    semanticChunkSize: 256,   // token size for each semantic node
-    retentionDays: 90,        // auto-prune nodes older than 90 days
-    similarityThreshold: 0.78,
-  },
-};
-```
-
-### Runtime Commands
-
-| Command | Example | Effect |
-|---------|---------|--------|
-| `memory.flush()` | `await hermes.memory.flush();` | Clears episodic memory immediately |
-| `memory.search(query, opts)` | `await hermes.memory.search("vegan recipes", { topK: 5 });` | Retrieves similar semantic nodes |
-| `memory.prune()` | `await hermes.memory.prune();` | Removes nodes older than `retentionDays` |
-| `memory.setNamespace(ns)` | `await hermes.memory.setNamespace('profile_travel_guide');` | Switches the active vector namespace |
-
-### Voice-Triggered Memory Commands
-
-You can expose memory actions to voice:
-
-```js
-{
-  "intent": "clear_memory",
-  "utterances": ["reset our conversation", "start over", "forget what we talked about"],
-  "handler": async () => {
-    await hermes.memory.flush();
-    return "All right, I've cleared the recent conversation. How can I help you now?";
-  }
-}
-```
-
----
-
-## Voice Interaction and Memory
-
-When Hermes is used through a voice channel, the memory pipeline includes an extra STT enrichment step:
-1. **STT** returns raw transcript + confidence scores
-2. **Intent extraction** adds metadata to the episode (e.g., `confidence: 0.94`)
-3. **Semantic enrichment** may add prosodic cues (e.g., *tone=question*, *urgency=high*) as extra attributes
-
-These attributes enable the agent to respond with appropriate prosody:
-
-> "Sure, here's a quick vegan recipe **(cheerful tone)**."
-
-Voice-first users also benefit from audio summaries that leverage stored memory:
-
-```js
-await hermes.memory.summarize({
-  since: "2026-07-10",
-  format: "audio",
-});
-```
-
-The function returns an MP3 snippet summarizing recent activity, perfect for catch-up scenarios.
-
----
-
-## Best Practices for Memory Management
-
-| Practice | Why It Matters |
-|----------|----------------|
-| **Limit episodic depth** | Keeping too many episodes inflates prompt size. Use `maxEpisodes` wisely |
-| **Chunk semantic data** | Break large inputs into 250-token chunks before indexing for better similarity search |
-| **Namespace hygiene** | Periodically audit namespaces for orphaned profiles |
-| **Version your system prompts** | Store prompts in a version-controlled repo for rollback |
-| **Respect privacy** | Offer a `memory.clear` voice command and comply with data-deletion requests |
-| **Monitor similarity thresholds** | Too low yields noisy matches; too high discards useful context |
-| **Leverage temporary profiles** | Use for short-lived expertise to keep the main profile lean |
-| **Regularly prune** | Schedule `memory.prune()` via cron to keep the vector store performant |
-| **Log memory actions** | Keep an audit trail of `flush`, `prune`, and `import` operations |
-
----
-
-## Further Reading
-
-- **Hermes Agent Core Docs** — Full API reference for `hermes.memory`, `hermes.profile`, and `hermes.voice`
-- **Honcho Vector Store Guide** — Deep dive into index tuning, scaling, and security
-- **Prompt Engineering Handbook** — Strategies for crafting effective system prompts per profile
-- **Voice UX Patterns** — Best practices for designing conversational flows with memory-aware agents
-
-Resources:
-- [Hermes Memory API →](https://docs.hermes.ai/memory)
-- [Honcho Integration →](https://honcho.ai/docs)
-- [Profiles & Personas →](https://docs.hermes.ai/profiles)
-
----
-
-## Quick Reference Cheat Sheet
-
-```js
-// Switch profile
-await hermes.profile.switch('travel_guide');
-
-// Search memory
-const recipes = await hermes.memory.search('vegan dinner', { topK: 3 });
-
-// Flush episodic memory
-await hermes.memory.flush();
-
-// Export profile memory
-hermes memory export --profile=travel_guide --output=travel.zip;
-
-// Set custom retention
-module.exports = {
-  memory: { retentionDays: 180 }
-};
-```
-
----
-
-**Ready to make Hermes truly remember you?** Start by creating a profile, enable Honcho, and watch the agent build a lasting, context-rich relationship.
+- **Keep memory for the invariants.** Anything that only matters for one task is noise in a prompt that loads on every turn.
+- **Write procedures as skills.** A skill costs nothing until it matches; a memory entry costs every session.
+- **Do not hand-edit memory mid-session.** You would be editing a file the agent already froze at session start.
+- **Let it consolidate.** When the agent reports memory is full, giving it room to merge entries beats adding a third near-duplicate.
+- **One agent per home.** Two processes on one home corrupt each other's memory in a way that is hard to notice and impossible to attribute later.
+- **Run `hermes memory status`** before debugging "why doesn't it remember" — an inactive provider or a full file explains most cases.
 
 ## References
 
-- [Hermes Memory API →](https://docs.hermes.ai/memory)
-- [Honcho Integration →](https://honcho.ai/docs)
-- [Profiles & Personas →](https://docs.hermes.ai/profiles)
+- [Persistent Memory](https://hermesagent.com/docs/user-guide/features/memory)
+- [Memory Providers](https://hermesagent.com/docs/user-guide/features/memory-providers)
+- [Agents (profiles)](https://hermesagent.com/docs/user-guide/profiles)
+- [Agent Commands Reference](https://hermesagent.com/docs/reference/profile-commands)
+- [Which File Does What?](https://hermesagent.com/docs/user-guide/which-file-does-what)

@@ -522,12 +522,39 @@ const breadcrumbSchema = {
         color: var(--text-muted);
         line-height: 1.6;
         margin: 0;
+        /* Same reading measure as .prose: this line sits outside it and measured 111 chars. */
+        max-width: 68ch;
       }
 
       /* ---------- Prose ---------- */
       .prose {
         font-size: 1.0625rem;
         line-height: 1.75;
+      }
+      /* Reading measure: cap the text children at 68ch rather than the container, so code
+         blocks and tables can use the full article width (they need more than prose does).
+         These must be :global() — slot content from markdown does not carry Astro's scoped
+         data attribute, so plain child selectors silently never match (measured: 106 chars). */
+      .prose > :global(p),
+      .prose > :global(ul),
+      .prose > :global(ol),
+      .prose > :global(dl),
+      .prose > :global(blockquote),
+      .prose > :global(h2),
+      .prose > :global(h3),
+      .prose > :global(h4),
+      .prose > :global(h5),
+      .prose > :global(h6) {
+        max-width: 68ch;
+        /* Centre the reading column inside the wider article shell so the narrower text
+           does not leave all the slack on one side; code blocks then break out evenly. */
+        margin-inline: auto;
+      }
+      .prose > :global(pre),
+      .prose > :global(table),
+      .prose > :global(figure) {
+        max-width: 100%;
+        overflow-x: auto;
       }
       .prose h2 {
         font-size: 1.75rem;

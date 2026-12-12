@@ -1,0 +1,69 @@
+{
+ "captured": "2026-12-11",
+ "window": "last 12 months",
+ "filters": "page contains /changelog/",
+ "page_total": {
+  "clicks": 67,
+  "impressions": 26484,
+  "ctr": "0.25%",
+  "position": 7.28
+ },
+ "query_export": {
+  "rows": 590,
+  "impressions": 5772,
+  "clicks": 21,
+  "coverage_of_impressions": "21.8%"
+ },
+ "junk_cohort": {
+  "queries": 314,
+  "impressions": 1769,
+  "clicks": 0
+ },
+ "cohorts": {
+  "changelog": {
+   "imp": 1114,
+   "clicks": 12,
+   "ctr": "1.08%",
+   "pos": 6.7
+  },
+  "release notes": {
+   "imp": 895,
+   "clicks": 6,
+   "ctr": "0.67%",
+   "pos": 5.84
+  },
+  "latest/current": {
+   "imp": 649,
+   "clicks": 1,
+   "ctr": "0.15%",
+   "pos": 9.39
+  },
+  "version-specific": {
+   "imp": 382,
+   "clicks": 0,
+   "ctr": "0%",
+   "pos": 7.43
+  },
+  "other": {
+   "imp": 951,
+   "clicks": 2,
+   "ctr": "0.21%",
+   "pos": 10.29
+  }
+ },
+ "devices": {
+  "mobile": [
+   11,
+   3024
+  ],
+  "desktop": [
+   10,
+   2724
+  ],
+  "tablet": [
+   0,
+   24
+  ]
+ },
+ "change_shipped": "title + h1 now say 'Changelog & Release Notes'"
+}

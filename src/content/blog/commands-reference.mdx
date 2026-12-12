@@ -2,13 +2,15 @@
 title: "Hermes Commands Quick Reference"
 description: "Complete Hermes CLI reference — every command, subcommand, flag, and slash command organized by category with examples. Searchable, bookmarkable."
 pubDate: "2026-05-15"
-updatedDate: "2026-09-10"
+updatedDate: "2026-12-11"
 tags: ["cli", "reference", "commands", "cheatsheet"]
 keywords: [hermes commands list, hermes CLI reference, hermes cheat sheet, hermes chat commands, hermes gateway commands, hermes session commands, hermes config commands, hermes slash commands]
-lastVerified: "2026-07-26"
+lastVerified: "2026-12-11"
 ---
 
-> **TLDR:** Hermes has 50+ CLI commands organized into 11 categories — this hermes CLI reference and hermes cheat sheet covers them all.
+> **TLDR:** Hermes ships 68 top-level CLI command families — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
+
+Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-11 (v1.0.2). For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
 
 ## Key Takeaways
 
@@ -36,7 +38,7 @@ lastVerified: "2026-07-26"
 ## Configuration
 
 ```bash
-hermes config                  # View current config
+hermes config                  # Show, edit, migrate, and query configuration files
 hermes config edit             # Open config.yaml in $EDITOR
 hermes config set key val      # Set a value (e.g., model.default "claude")
 hermes config path             # Print config file path
@@ -59,6 +61,7 @@ hermes logout                  # Clear stored auth
 ## Sessions
 
 ```bash
+hermes sessions                # Browse, export, prune, rename, and delete sessions
 hermes sessions list           # Recent sessions
 hermes sessions browse         # Interactive picker
 hermes sessions rename ID T    # Rename a session
@@ -66,16 +69,32 @@ hermes sessions delete ID      # Delete a session
 hermes sessions prune          # Clean up old sessions
 hermes sessions export FILE    # Export to JSONL
 hermes sessions stats          # Storage statistics
+hermes sessions archive        # Soft-hide sessions matching prune filters
+hermes sessions optimize       # Reclaim space: merge FTS5 segments + VACUUM
+hermes sessions repair         # Repair a malformed state.db schema (backup first)
+hermes sessions repair-routing # Re-attach gateway chats stranded without routing
+hermes sessions repair-prompts # Clear stored prompts degraded before #122822
+hermes sessions repair-profiles # Fix state that landed under the wrong agent
+hermes sessions refresh-prompts # Rebuild stored prompts after editing SOUL.md or skills
 ```
+
+`hermes sessions repair` is the one to run when sessions vanish from the store: it makes a SQLite
+backup first and repairs a malformed schema (`table messages_fts already exists`). Stop the gateway
+before repairing, and preview with `HERMES_HOME="$HOME/.hermes" hermes sessions repair --check-only`.
+The three `repair-*` variants are dry-run by default and need `--apply`; stop the gateway first,
+because a running gateway holds the old state in memory. `refresh-prompts` is different: it records a
+refresh request in `state.db`, and each session rebuilds its system prompt from the current sources on its
+next turn, so the conversation, session id and tool list are preserved.
 
 ## Tools & Skills
 
 ```bash
-hermes tools                   # Interactive tool toggling
+hermes tools                   # Configure enabled tools per platform (interactive)
 hermes tools list              # Show all tools and their status
 hermes tools enable web        # Enable a toolset
 hermes tools disable browser   # Disable a toolset
 
+hermes skills                  # Browse, install, publish, audit, configure skills
 hermes skills list             # Installed skills
 hermes skills search QUERY     # Search the skills hub
 hermes skills install NAME     # Install a skill from the hub
@@ -91,6 +110,7 @@ hermes skills config           # Enable/disable per platform
 ## Gateway (Messaging)
 
 ```bash
+hermes gateway                 # Run or manage the messaging gateway service
 hermes gateway run             # Start gateway foreground
 hermes gateway install         # Install as systemd service
 hermes gateway start           # Start the service
@@ -131,6 +151,7 @@ hermes profile alias NAME      # Create wrapper scripts
 ## MCP Servers
 
 ```bash
+hermes mcp                     # Manage MCP server configurations
 hermes mcp list                # Configured servers
 hermes mcp add NAME            # Add server (--url or --command)
 hermes mcp remove NAME         # Remove a server
@@ -142,6 +163,7 @@ hermes mcp serve               # Run Hermes as an MCP server
 ## Auth & Credentials
 
 ```bash
+hermes auth                    # Manage credentials (add, list, remove, reset, status, logout)
 hermes auth add                # Add API key to credential pool
 hermes auth list PROVIDER      # List pooled keys
 hermes auth remove P INDEX     # Remove a key
@@ -151,6 +173,7 @@ hermes auth reset PROVIDER     # Clear exhaustion status
 ## Webhooks
 
 ```bash
+hermes webhook                 # Manage dynamic webhook subscriptions
 hermes webhook subscribe N     # Create route at /webhooks/<name>
 hermes webhook list            # List subscriptions
 hermes webhook remove NAME     # Remove a subscription
@@ -160,13 +183,152 @@ hermes webhook test NAME       # Send test POST
 ## Maintenance
 
 ```bash
-hermes doctor                  # Check dependencies and config
+hermes doctor                  # Diagnose config and dependency issues
 hermes doctor --fix            # Auto-fix common issues
 hermes update                  # Update Hermes to latest
 hermes uninstall               # Uninstall Hermes
-hermes version                 # Show version
+hermes --version               # Show version
 hermes insights                # Usage analytics
 ```
+
+## Desktop, Webapp and Backend
+
+Added in the v1.0 line — the desktop workspace, its browser view, and the headless backend behind it.
+
+```bash
+hermes webapp                  # Open the Desktop workspace in a browser, served by the gateway
+hermes serve                   # Start the headless backend (deprecated as a way to host chats — the gateway is the supported backend)
+hermes desktop                 # Launch the desktop app (alias: gui)
+hermes dashboard               # Legacy web dashboard (deprecated — prefer webapp/desktop)
+```
+
+## Status, Usage and Debugging
+
+```bash
+hermes status                  # Agent, auth, and platform status
+hermes usage                   # Rate-limit windows without starting a session (--json for scripts)
+hermes logs                    # View, tail, filter agent/gateway/error logs
+hermes debug                   # Package logs and system info for support
+hermes debug share             # Upload a redacted debug summary, print a shareable URL
+hermes debug share --nous      # Upload a private diagnostics bundle for Nous support
+hermes debug share --local     # Print the report without uploading
+hermes debug share --lines 500 # Scan more log lines for the error summary
+hermes dump                    # Copy-pasteable setup summary
+hermes prompt-size             # Byte breakdown of system prompt + tool schemas
+hermes completion              # Shell completion scripts (bash/zsh/fish)
+```
+
+`hermes prompt-size` is the one to reach for when a session feels slow or expensive: it prints the
+byte cost of the skills index, memory, and profile before you send a single message.
+
+`hermes debug share` is what to send when asking for help. By default it uploads an allowlisted
+summary — versions, install kind, platform names, which `config.yaml` keys are set (names only),
+and warning/error counts — to a public paste (paste.rs, falling back to dpaste.com) and never any
+log lines or message text. `--nous` is different: it sends the full redacted logs to private Nous
+diagnostics storage, and the viewer link expires after 14 days. `--local` prints it instead of uploading;
+`--expire` sets the dpaste.com fallback retention in days.
+
+## Agents, Machines and Connectors
+
+```bash
+hermes profile list            # Every agent on this machine
+hermes profile create NAME     # New agent with its own home directory
+hermes profile use NAME        # Set the default agent
+hermes pairing                 # Approve or revoke messaging pairing codes
+hermes peer                    # Register peer gateways on other machines (peer dm <peer>)
+hermes connectors              # List, connect, rename, disconnect hosted connector accounts
+hermes cloud                   # List Hermes Cloud agents; move this instance into one
+```
+
+## Plugins, Skills and Extensions
+
+```bash
+hermes plugins                  # Manage plugins (install, enable, disable, remove)
+hermes plugins install NAME     # From the plugin catalog
+hermes plugins enable NAME
+hermes plugins disable NAME
+hermes plugins list
+hermes curator                  # Background skill maintenance: status, run, pause, pin
+hermes bundles                  # Group skills under one /<name> slash command
+hermes hooks                    # Inspect, approve, remove shell hooks from config.yaml
+hermes moa                      # Named Mixture of Agents presets, selectable as models
+hermes lsp                      # Language Server Protocol integration for edit diagnostics
+hermes skin                     # List, switch, tweak display skins
+hermes pets                     # Petdex mascots
+```
+
+## Secrets, Security and Egress
+
+```bash
+hermes secrets                  # External secret sources (Bitwarden Secrets Manager)
+hermes egress                   # Credential-injection firewall for remote sandboxes (iron-proxy)
+hermes approvals                # Mine approval history into allowlist proposals
+hermes security                 # Security configuration helpers
+hermes auth add                 # Add a credential to the pool
+hermes auth list                # List pooled credentials
+```
+
+`hermes egress` is disabled by default. It is the outbound counterpart to Docker network isolation:
+the sandbox reaches allowlisted hosts and credentials are injected at the proxy, never in the container.
+
+## Workspaces, Checkpoints and Backups
+
+```bash
+hermes project                  # Named multi-folder workspaces (groups desktop sessions)
+hermes kanban                   # Multi-agent board: tasks, links, dispatcher
+hermes checkpoints              # Inspect/prune ~/.hermes/checkpoints (the /rollback store)
+hermes backup                   # Back up the Hermes home directory to a zip
+hermes import                   # Restore a Hermes backup
+hermes migrate                  # Move over from another agent (migrate grok-bot, claude-code, …)
+hermes import-agent             # Import an OpenClaw/Claude Code/Codex/Cursor setup
+```
+
+## Models and Routing
+
+```bash
+hermes model                    # Interactive model picker
+hermes fallback                 # Fallback providers tried when the primary errors
+hermes proxy                    # Local OpenAI-compatible proxy that attaches OAuth credentials
+hermes portal                   # Nous Portal status, subscription, Tool Gateway routing
+hermes computer-use             # Install/check the cua-driver backend
+hermes acp                      # Run Hermes as an ACP server for editors
+```
+
+## Platform and utility commands
+
+```bash
+hermes send "text"             # One-shot message to a configured platform (Telegram, Slack, …)
+hermes pause                   # Global emergency stop: no cron, kanban or gateway turns start
+hermes resume                  # Undo hermes pause
+hermes slack                   # Generate the Slack app manifest with every command as a slash
+hermes whatsapp                # Configure and pair the WhatsApp bridge
+hermes whatsapp-cloud          # Meta WhatsApp Business Cloud API adapter
+hermes clipboard image         # Write this machine's clipboard image to a file (--json for scripts)
+hermes console                 # Safe Hermes command console
+hermes journey                 # Timeline of learned skills and memories (aliases: learning, memory-graph)
+hermes claw                    # OpenClaw migration (migrate, cleanup) — same as import-agent openclaw
+hermes codex-runtime           # Regenerate the Hermes block in ~/.codex/config.toml
+```
+
+`hermes pause` is worth knowing about before you need it: it is the only switch that stops scheduled
+work, kanban dispatch, and gateway turns at once.
+
+## Renamed and folded commands
+
+Several commands moved in the v1.0 line. The old names still work where noted, but new scripts should
+use the current one.
+
+| Old | Now |
+|---|---|
+| `hermes login` / `hermes logout` | `hermes auth` (login/logout deprecated) |
+| `/platform`, `/gateway` | `/platforms` |
+| `/export`, `/import` | `/backup export`, `/backup import` |
+| `/reload-mcp`, `/reload-skills` | `/reload mcp`, `/reload skills` |
+| `/subgoal` | `/goal add` |
+| `/proactive` | `/loop` |
+| `/topup` | `/billing topup` |
+| `/commands` | `/help` |
+| `/heartbeat` | `/loop` (`/loop 10m X --later --forever`) |
 
 ## In-Session Slash Commands
 
@@ -199,6 +361,34 @@ Type these during an interactive chat session:
 | `/status` | Session info |
 | `/usage` | Token usage |
 | `/platforms` | Gateway connection status |
+| `/loop 10m <prompt>` | Re-run a prompt on an interval (`--later`, `--forever`) — replaced `/heartbeat` |
+| `/mcp` | MCP server picker; enable/disable plugin MCP servers |
+| `/reload` | Reload config, MCP servers or skills (`/reload mcp`, `/reload skills`) |
+| `/backup export` / `/backup import` | Export or restore the agent |
+| `/curator status` | Skill maintenance: staleness, pinning, archival |
+| `/bundles` | List skill bundles (`/<name>` aliases that preload several skills) |
+| `/plan` | Enter plan mode before executing |
+| `/inbox` | Scheduled-job results and pending work |
+| `/kanban` | Multi-agent task board |
+| `/whoami` | Your slash-command access level (admin or user) |
+| `/deny` | Reject a pending dangerous command |
+| `/clear` | Clear the screen and start a new session |
+| `/history` | Conversation history (respects `/timestamps`) |
+| `/personality [name]` | Set a personality; `/personality none` clears the overlay |
+| `/skin` | Show or change the display theme |
+| `/toolsets` | List available toolsets |
+| `/version` | Version, build, and environment info |
+| `/insights` | Usage and cost analytics, last 30 days |
+| `/update` | Update Hermes to the latest version |
+| `/login` | Sign in with a Nous account (off-turn; consent link in session) |
+| `/paste` | Attach a clipboard image |
+| `/profile` | Active agent name and home directory |
+| `/sethome` | Mark this chat as the platform home channel for deliveries |
+| `/restart` | Drain active runs, then restart the gateway |
+| `/redraw` | Force a UI repaint after terminal drift (tmux resize, artifacts) |
+
+Slash commands are also gated per user on messaging platforms: admins get every registered command,
+regular users get only what `user_allowed_commands` lists, plus `/help` and `/whoami`.
 
 ## FAQ
 
@@ -215,3 +405,16 @@ Yes — use `hermes profile alias NAME` to create wrapper scripts for common inv
 
 - **[Plugins Guide](/blog/hermes-plugins/)** — extend Hermes with plugins
 - **[Running Multiple Agents](/blog/multi-agent-setup/)** — parallel agents and worktree mode
+- **[Memory and Profiles](/blog/memory-profiles/)** — what `hermes memory` and `hermes profile` actually control
+- **[Gateway Setup](/blog/gateway-setup/)** — the messaging side of these commands
+- **[Troubleshooting](/blog/troubleshooting/)** — what to run when a command fails
+
+{/* crosslinks */}
+
+## 📖 Related Reads
+
+- **[ToolBrain](https://toolbrain.net/)** — tool reviews, LLM comparisons, and AI workflow guides
+- **[NoCode Insider](https://nocodeinsider.com/)** — AI workflow automation with no-code tools, agents, and APIs
+- **[NiteAgent](https://niteagent.com/)** — AI agent development, frameworks, and production patterns
+
+*Cross-links automatically generated from Hermes Tutorials.*
