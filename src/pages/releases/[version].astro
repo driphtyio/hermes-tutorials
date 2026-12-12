@@ -1,0 +1,99 @@
+---
+import BaseHead from '../../components/BaseHead.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { SITE_TITLE } from '../../consts';
+import { changelog } from '../../data/changelog';
+import { renderNotes, escapeUnsafe, NOTES_DAYS, NOTES_CUTOFF } from '../../lib/release-notes';
+
+// Pilot set: the five releases that actually appear in the page's query export, by impression.
+// Search Console, /changelog/, 12 months: v0.24.0 48, v0.23.1 33, v0.23.0 31, v0.23.6 30, v0.23.5 26.
+// The rest of the history stays on /changelog/ until this set shows whether the format earns clicks.
+export function getStaticPaths() {
+  // Declared inside getStaticPaths: Astro extracts this function, and a module-level const here
+  // is not in scope when it runs.
+  // v0.24.0 is queried but not yet published as a release in changelog.ts, so it has no page.
+  const pilot = ['v0.23.1', 'v0.23.0', 'v0.23.6', 'v0.23.5', 'v0.23.4'];
+  return pilot.map((version) => {
+    // A release can appear under its canary tag as well; prefer the tagged entry.
+    const i = changelog.findIndex((e) => e.version === version && e.tag === version) >= 0
+      ? changelog.findIndex((e) => e.version === version && e.tag === version)
+      : changelog.findIndex((e) => e.version === version);
+    return {
+      params: { version: version.replace(/\./g, '-') },
+      props: { entry: changelog[i], newer: changelog[i - 1] ?? null, older: changelog[i + 1] ?? null },
+    };
+  });
+}
+
+const { entry, newer, older } = Astro.props;
+const title = `Hermes Agent ${entry.version} Release Notes${entry.codename ? ` — ${entry.codename}` : ''}`;
+const lead = entry.summary.replace(/<[^>]+>/g, '').slice(0, 120).trim();
+const description = `${entry.version} released ${entry.date}. ${lead}`.slice(0, 158);
+const body = entry.body?.trim() ? renderNotes(entry.body) : '';
+const recent = entry.date >= NOTES_CUTOFF;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title={`${title} (${entry.date})`} description={description} />
+  </head>
+  <body>
+    <Header />
+    <main class="wrap">
+      <p class="crumb"><a href="/changelog/">← All releases</a></p>
+      <h1>Hermes Agent {entry.version} Release Notes</h1>
+      <p class="meta">
+        <time datetime={entry.date}>{entry.date}</time>
+        {entry.codename && <span class="codename"> · {entry.codename}</span>}
+        {!recent && <span class="note"> · notes below are the release record, not the 90-day window</span>}
+      </p>
+
+      {entry.summary && <p class="summary" set:html={escapeUnsafe(entry.summary)} />}
+
+      {body && <article class="notes" set:html={body} />}
+
+      <section class="links">
+        <h2>Where this came from</h2>
+        <ul>
+          <li><a href={entry.url} rel="noopener">Release notes on GitHub ({entry.version}) ↗</a></li>
+          {entry.compare && <li><a href={entry.compare} rel="noopener">Full diff ↗</a></li>}
+          {entry.links.filter((l) => l.url !== entry.url).map((l) => (
+            <li><a href={l.url} rel="noopener">{l.label} →</a></li>
+          ))}
+          <li><a href="/changelog/">Every Hermes Agent release, newest first</a></li>
+        </ul>
+      </section>
+
+      <nav class="pager">
+        {older && <a href={`/releases/${older.version.replace(/\./g, '-')}/`}>← {older.version} ({older.date})</a>}
+        {newer && <a class="next" href={newer.version === changelog[0].version ? '/changelog/' : `/releases/${newer.version.replace(/\./g, '-')}/`}>{newer.version} ({newer.date}) →</a>}
+      </nav>
+    </main>
+    <Footer />
+  </body>
+</html>
+
+<style>
+  .wrap { max-width: 760px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+  .crumb { font-size: 0.85rem; margin-bottom: 1rem; }
+  .crumb a { color: var(--accent-light); text-decoration: none; }
+  h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 0.5rem; }
+  .meta { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.4rem; }
+  .meta .note { font-style: italic; }
+  .summary { font-size: 1.02rem; line-height: 1.65; color: var(--text-secondary); border-left: 3px solid var(--accent); padding-left: 1rem; margin-bottom: 1.8rem; }
+  .notes { line-height: 1.7; }
+  .notes :global(h2) { font-size: 1.15rem; margin: 1.8rem 0 0.6rem; }
+  .notes :global(ul) { padding-left: 1.2rem; }
+  .notes :global(li) { margin: 0.35rem 0; }
+  .notes :global(code) { font-size: 0.88em; padding: 0.12em 0.35em; border-radius: 4px; background: rgba(255,255,255,0.06); }
+  .notes :global(a) { color: var(--accent-light); }
+  .links { margin-top: 2.5rem; border-top: 1px solid var(--border-light); padding-top: 1.2rem; }
+  .links h2 { font-size: 1rem; margin: 0 0 0.6rem; }
+  .links ul { list-style: none; padding: 0; margin: 0; font-size: 0.92rem; }
+  .links li { margin: 0.35rem 0; }
+  .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; font-size: 0.9rem; }
+  .pager a { color: var(--accent-light); text-decoration: none; }
+  .pager .next { margin-left: auto; text-align: right; }
+</style>
