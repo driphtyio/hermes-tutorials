@@ -46,7 +46,7 @@ Each task can carry `output_schema`, a JSON Schema the child's final answer must
 
 A second failure does not throw the work away: the result keeps `status: completed` with the raw text in `summary`, plus `schema_valid: false` and `schema_errors`. You extract what you need instead of re-running an hour of work.
 
-**A schema constrains structure, never meaning.** `output_schema` validates the shape of the final answer — presence, types, allowed values — so a required field will be filled with whatever the child was going to say. When the answer itself must be specific, constrain it with `enum`, `const`, `minimum` or `pattern`, and check the content yourself.
+**A schema constrains structure, never meaning.** `output_schema` validates the shape of the final answer — presence, types, allowed values — so a required field will be filled with whatever the child was going to say. When the answer itself must be specific, constrain it with `enum`, `const`, `minimum` or `pattern`, and check the content yourself. Two trials of this are written up in [Two Schema Trials With delegate_task](/blog/delegate-task-schema-trials-build-log/).
 
 ```python
 delegate_task(tasks=[{
