@@ -1,297 +1,178 @@
 ---
 title: Gateway Setup
-description: Learn how to configure the Hermes Agent Tool Gateway for Telegram, Discord, Slack, and other messaging platforms with a quick, production-ready setup guide.
+description: "Configure Hermes messaging channels the way the CLI works: the setup wizard, .env credentials, the full channel matrix, and what needs a restart."
 pubDate: 2026-07-17
-updatedDate: "2026-09-10"
+updatedDate: "2026-12-11"
 tags: [gateway, messaging, hermes-agent, quickstart]
-lastVerified: 2026-07-17
+lastVerified: "2026-12-11"
 ---
 
-The Hermes Agent Tool Gateway connects your Hermes Agent to messaging platforms through a unified interface. Instead of implementing separate integrations for every service, you configure each platform once and let the gateway handle message delivery, authentication, routing, and session management.
+The gateway is a single background process that connects Hermes to messaging platforms. It holds one session per chat, dispatches each inbound message to the agent, and ticks the cron scheduler every 60 seconds. One process serves every configured channel.
 
-Whether you're building an internal assistant, customer support automation, or a multi-agent workflow, the gateway provides a consistent way to expose Hermes Agent across popular messaging ecosystems.
+This page covers configuration as the current CLI actually does it — the setup wizard, where credentials land, which flag actually enables a channel, what needs a restart, and the full list of platforms with what each one supports.
 
-This guide walks through setting up the gateway, connecting Telegram, Discord, and Slack, starting the gateway service, and understanding how multiple agents can operate simultaneously across different platforms.
+> **Correction, 2026-12-11:** earlier versions of this page told you to run `hermes gateway add <platform> --token …`. **That command does not exist.** The gateway has no per-platform `add` verb; credentials are written by `hermes gateway setup`, and channels are turned on in `config.yaml`.
 
-## What is the Tool Gateway?
+## The channel list is much larger than it looks
 
-The Tool Gateway is the messaging bridge between Hermes Agent and external communication platforms. Rather than interacting directly with each platform API, Hermes Agent communicates with the gateway, which handles platform-specific protocols and converts incoming events into a common format.
+28 channels appear in the official capability matrix. They split into three kinds, and the kind decides how you turn one on.
 
-The gateway supports multiple messaging services:
-- Telegram, Discord, Slack, WhatsApp, Signal, Matrix, Microsoft Teams, iMessage
+| Kind | Examples | How it activates |
+|---|---|---|
+| **Core adapter** | Telegram, Discord, Slack, WhatsApp, Signal, Matrix, Email, SMS, Teams, LINE | `platforms.<name>.enabled` in `config.yaml` + credentials |
+| **Bundled platform plugin** | Feishu/Lark, Weixin, QQ, Home Assistant, IRC, Photon (iMessage) | Auto-loaded with the install; enable via `platforms.<name>.enabled` |
+| **Labs plugin** | DingTalk, WeCom, WeCom Callback, Yuanbao | Ships as a Labs plugin — expect rougher edges than the channel list implies |
 
-A single gateway instance can connect to multiple platforms simultaneously. For example, one Hermes deployment can simultaneously serve a Telegram bot for public users, a Discord assistant for developers, and a Slack bot for internal teams. Because every connector exposes the same interface to Hermes Agent, workflows remain consistent regardless of where users send messages.
+The plugin label is about **where the adapter lives**, not something you must install separately: bundled platform plugins are auto-loaded so every shipped channel is available, and the channel switches on through config.
 
-## Before You Begin
-
-Ensure you have:
-- Hermes Agent installed
-- The `hermes` CLI available in your terminal
-- Network access from the gateway to the messaging platform
-- Administrative access to each platform where you'll create bots or applications
-
-Each platform requires its own authentication token. Store these securely and avoid committing them to version control.
-
-## Gateway Architecture
-
-A typical deployment:
-
-```text
-Users
-│
-├── Telegram
-├── Discord
-├── Slack
-├── Matrix
-└── Other Platforms
-│
-▼
-Hermes Tool Gateway
-│
-▼
-Hermes Agent
-│
-▼
-Tools & Models
-```
-
-The gateway manages authentication, incoming webhook or polling events, message normalization, session management, platform-specific formatting, and outgoing message delivery. This architecture keeps messaging integrations separate from your agent logic.
-
----
-
-## Telegram Setup
-
-Telegram is one of the quickest platforms to configure.
-
-### Step 1: Create a Telegram Bot
-
-Open Telegram and start a conversation with **@BotFather**. Create a new bot using the `/newbot` command.
-
-BotFather will prompt for:
-1. A display name
-2. A unique username ending in `bot`
-
-After creation, BotFather returns an API token similar to:
-```text
-123456789:AAExampleTokenHere
-```
-
-Keep this token secure.
-
-### Step 2: Register the Gateway
+## Setup: the wizard first
 
 ```bash
-hermes gateway add telegram --token <token>
+hermes gateway setup
 ```
 
-Replace `<token>` with the value from BotFather.
+Arrow-key selection over every platform, showing which are already configured, and offering to start or restart the gateway when you finish. This is the path the docs recommend, and it is the only one that knows each platform's required fields.
 
-Example:
-```bash
-hermes gateway add telegram --token 123456789:AAExampleTokenHere
+What it writes explains most "I configured it and nothing happened" reports:
+
+- **Credentials → `~/.hermes/.env`.** Bot tokens, app secrets, allowlists.
+- **Enable flag → `~/.hermes/config.yaml`** under `platforms.<name>.enabled`.
+
+A credential-based platform can be enabled by stored credentials alone, without a `platforms` entry. An **explicit** `platforms.<name>.enabled: false` still wins over saved credentials — that is the flag to check when a channel refuses to come up.
+
+```yaml
+platforms:
+  telegram:
+    enabled: true
+  discord:
+    enabled: true
+  signal:
+    enabled: false      # credentials present, channel deliberately off
 ```
 
-The gateway stores the connector configuration and associates it with your Hermes installation.
+Credentials can also live inline in `config.yaml`, but the docs discourage it: `.env` is where the wizard writes, and a running gateway re-reads `.env` at the start of every turn — so a newly saved key is picked up on the next message, without a restart.
 
-### Step 3: Test the Bot
+## What needs a restart, and what does not
 
-Open your bot in Telegram and send a simple message. Once the gateway is running, Hermes Agent should receive the message and generate a response.
+| Change | Restart needed? |
+|---|---|
+| New channel enabled, or its credentials saved | **Yes** — the gateway connects enabled channels on its next start |
+| API key in `.env` for an existing channel | **No** — `.env` is re-read at the start of every turn |
+| Per-platform display toggles (`streaming`, `tool_progress`, `show_reasoning`) | **No** — read per message |
+| The `streaming:` block itself (transport, edit interval, thresholds) | **Yes** — captured once at start |
+| A `category: platform` plugin still installing at boot | **No** — a running gateway starts each adapter as its plugin lands |
 
----
-
-## Discord Setup
-
-Discord integration requires creating an application and bot through the Discord Developer Portal.
-
-### Step 1: Create an Application
-
-Open the Discord Developer Portal. Create a new application with an appropriate name.
-
-### Step 2: Create a Bot
-
-Within the application:
-- Navigate to **Bot**
-- Create a bot user
-- Copy the bot token
-
-Keep the token private.
-
-### Step 3: Invite the Bot
-
-Generate an OAuth invitation URL with the required scopes and permissions. Invite the bot to the desired Discord server. Verify the bot appears in the member list before continuing.
-
-### Step 4: Register the Connector
+So "no restart to add a channel" is true only in that narrow plugin-boot case. For normal setup the wizard restarts the gateway for you; the dashboard keeps a **Restart now** banner on the page until the restart actually happens.
 
 ```bash
-hermes gateway add discord --token <token>
-```
-
-Example:
-```bash
-hermes gateway add discord --token YOUR_DISCORD_BOT_TOKEN
-```
-
----
-
-## Slack Setup
-
-Slack uses applications rather than standalone bots.
-
-### Step 1: Create a Slack App
-
-Create a new Slack application within your workspace. Select the workspace where Hermes Agent will operate.
-
-### Step 2: Enable Bot Features
-
-Configure the bot user and assign the required permissions.
-
-Typical capabilities include:
-- Reading messages
-- Posting messages
-- Receiving mentions
-- Participating in channels
-
-### Step 3: Install the App
-
-Install the application into the workspace. Slack generates a bot token. Copy the token for the next step.
-
-### Step 4: Register the Gateway
-
-```bash
-hermes gateway add slack --token <token>
-```
-
-Example:
-```bash
-hermes gateway add slack --token xoxb-e...oken
-```
-
----
-
-## Running the Gateway
-
-Once one or more platforms have been configured, start the gateway:
-
-```bash
+hermes gateway            # run in foreground
+hermes gateway install    # user service (systemd on Linux, launchd on macOS)
+sudo hermes gateway install --system   # Linux: boot-time system service
 hermes gateway start
+hermes gateway stop
+hermes gateway status
 ```
 
-The gateway loads every configured connector during startup. A successful launch includes loading configuration, authenticating platform connectors, establishing connections, and beginning message processing.
+## What each channel supports
 
-For production deployments, consider running the gateway under a process supervisor so it automatically restarts after unexpected failures or system reboots.
+Voice = TTS replies and/or voice-message transcription. Threads and reactions are native only where marked.
 
----
+| Platform | Voice | Images | Files | Threads | Reactions |
+|---|---|---|---|---|---|
+| Telegram | ✅ | ✅ | ✅ | ✅ | — |
+| Discord | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Slack | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Google Chat | — | ✅ | ✅ | — | — |
+| WhatsApp | — | ✅ | ✅ | — | — |
+| WhatsApp Cloud API | ✅ | ✅ | ✅ | — | — |
+| Signal | — | ✅ | ✅ | — | — |
+| SMS | — | — | — | — | — |
+| Email | — | ✅ | ✅ | ✅ | — |
+| Home Assistant *(plugin)* | — | — | — | — | — |
+| Mattermost | ✅ | ✅ | ✅ | ✅ | — |
+| Matrix | ✅ | ✅ | ✅ | ✅ | ✅ |
+| DingTalk *(Labs)* | — | ✅ | ✅ | — | ✅ |
+| Feishu/Lark *(plugin)* | ✅ | ✅ | ✅ | ✅ | ✅ |
+| WeCom *(Labs)* | ✅ | ✅ | ✅ | — | — |
+| Weixin *(plugin)* | ✅ | ✅ | ✅ | — | — |
+| BlueBubbles | — | ✅ | ✅ | — | ✅ |
+| Photon (iMessage) | ✅ | ✅ | ✅ | — | ✅ |
+| QQ *(plugin)* | ✅ | ✅ | ✅ | — | — |
+| Yuanbao *(Labs)* | ✅ | ✅ | ✅ | — | — |
+| Microsoft Teams | — | ✅ | — | ✅ | — |
+| LINE | — | ✅ | ✅ | — | — |
+| SimpleX | ✅ | ✅ | ✅ | — | — |
 
-## Connecting Multiple Platforms
+If you need threads, voice and files together, the short list is Discord, Slack, Matrix, and Feishu/Lark.
 
-One of the primary advantages of the Tool Gateway is that multiple messaging platforms can be active simultaneously.
+## Credentials by platform
 
-```text
-Telegram  ─┐
-Discord   ─┼── Hermes Gateway ── Hermes Agent
-Slack     ─┤
-Matrix    ─┘
+The wizard handles the fields; these are the variables it writes for the common channels, so you can check `.env` when something is off.
+
+```bash
+# ~/.hermes/.env
+TELEGRAM_BOT_TOKEN=…
+DISCORD_BOT_TOKEN=…
+SLACK_BOT_TOKEN=…  SLACK_APP_TOKEN=…
+MATRIX_HOMESERVER=…  MATRIX_USER_ID=…  MATRIX_ACCESS_TOKEN=…
 ```
 
-Users on each platform interact with the same Hermes deployment while maintaining independent conversations. This enables organizations to serve different communities without duplicating agent infrastructure — employees using Slack, developers using Discord, customers using Telegram, and partners using Matrix can all operate concurrently through one gateway.
+Allowlists are per platform (`*_ALLOWED_USERS`, `*_ALLOWED_CHANNELS`, `*_ALLOW_ALL_USERS`) and enforced at the adapter. Pairing is how an unknown user gets approved:
 
----
-
-## Platform-Specific Features
-
-Although the gateway provides a common messaging interface, each platform exposes unique capabilities.
-
-| Platform | Example Features |
-|----------|------------------|
-| Telegram | Inline keyboards, media groups, commands |
-| Discord | Rich embeds, threads, slash commands |
-| Slack | Block Kit layouts, interactive components |
-| Matrix | Rooms, federation, reactions |
-| Teams | Enterprise collaboration features |
-| WhatsApp | Business messaging workflows |
-| Signal | Secure messaging |
-| iMessage | Native Apple messaging support |
-
-If a feature is unavailable on another platform, the gateway gracefully falls back to a compatible message representation whenever possible.
-
----
-
-## Multi-Agent Per Platform
-
-The gateway is not limited to a single agent. Multiple Hermes Agents can coexist on the same messaging platform — Customer Support Agent, Documentation Assistant, Internal Knowledge Agent, Scheduling Assistant, Deployment Assistant.
-
-Depending on your routing configuration, the gateway can direct conversations to different agents based on channel, server, workspace, user, command prefix, mention, or conversation context.
-
-For example:
-```text
-Slack Workspace
-
-#support
-↓
-Support Agent
-
-#engineering
-↓
-Engineering Agent
-
-#sales
-↓
-Sales Agent
+```bash
+hermes pairing            # approve or revoke a pending code
 ```
 
-The same approach applies to Discord servers, Telegram bots, Matrix rooms, and other supported platforms.
+## Verifying, and what "enabled" means
 
----
+```bash
+hermes gateway status
+```
 
-## Operational Recommendations
+Status is scoped to **the selected agent on the selected machine**. *Saved* means credentials are stored — not that the gateway is running. An enabled platform can correctly read **Messaging gateway stopped**, because those are different facts.
 
-- Store tokens in a secure secrets manager rather than shell history
-- Limit platform permissions to only those required
-- Monitor gateway logs for authentication failures or rate limits
-- Rotate credentials periodically according to security policies
-- Keep Hermes Agent and gateway components updated together
-- Validate new platform integrations in a staging environment first
+Two failure states worth recognising:
 
----
+- **Platform paused** — the circuit breaker tripped after repeated send failures. The status line names the platform; fix the credential or network path and it resumes.
+- **Heartbeat stale** — `gateway_state.json` has not been re-stamped for more than 120 seconds while the process is alive. The scheduler is not running; restart the gateway.
+
+There is also a loop-liveness watchdog: if the event loop stops dispatching, it dumps every thread's stack, stamps `gateway_state: degraded`, and exits 75 so the supervisor restarts the process.
+
+## Silence tokens
+
+For group chats and automation, an agent with nothing to say can suppress delivery by making its entire reply one token: `[SILENT]`, `SILENT`, `NO_REPLY`, `NO REPLY`, or the Chinese renderings `[静默]`/`静默`/`[沉默]`/`沉默`. The whole response must be the token — a sentence containing it is delivered normally. The turn is still stored in the transcript, so the conversation keeps alternating.
+
+On a message from a person, a bare silence token is replaced with a short notice, because a message that needed a reply must not vanish.
+
+## Multiple agents, one gateway
+
+The current design is one multiplexing gateway per host serving **every** agent on the box: whichever agent launches it, that single process becomes the sole inbound process and serves all agents' channels.
+
+Named agents can be parked and unparked without touching the host:
+
+```bash
+hermes -p coder gateway stop     # park coder; other agents keep running
+hermes -p coder gateway start    # serve it again
+```
+
+The host rescans every 30 seconds, so a newly created agent is served without restarting anything. `gateway.standalone: true` exists for fleets that still need one process per agent; per-agent `gateway install` refuses without `--force`.
 
 ## Troubleshooting
 
-If messages are not reaching Hermes Agent, verify the following:
-1. The gateway is running
-2. The platform token is valid
-3. The bot or application has been added to the correct workspace, server, or chat
-4. Network connectivity allows communication with the messaging platform
-5. The Hermes Agent backend is available and accepting requests
+1. **Channel never comes up.** `platforms.<name>.enabled` missing or `false` — the wizard writes credentials to `.env`, but an explicit disable wins.
+2. **Messages arrive, replies don't.** Adapter connected and outbound failing — check the pause state in `hermes gateway status`.
+3. **Everything stopped after an update.** The gateway restarts onto new code; a hand-started `gateway run` exits and needs starting again.
+4. **Config changed, nothing happened.** If the change was a channel or the `streaming:` block, it applies on the next start, not the next message.
 
-Authentication failures are commonly caused by expired or regenerated tokens. If necessary, create a new token through the platform's developer tools and update the corresponding gateway configuration.
+## References
 
----
+- [Messaging Platforms](https://hermesagent.com/docs/user-guide/messaging) — the channel matrix and lifecycle rules
+- [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) — `hermes gateway …` in full
+- [Hermes Desktop](https://hermesagent.com/docs/user-guide/desktop) — a remote backend connection is not a messaging channel
 
-## Next Steps
+## Next steps
 
-After successfully configuring the Tool Gateway, continue expanding your Hermes deployment with these companion guides:
-- Hermes Agent Installation Guide
-- Configuration Guide
-- Authentication Guide
-- Tool Integration Guide
-- Multi-Agent Deployment Guide
-- Deployment and Production Operations
-- Monitoring and Logging
-- API Reference
-- CLI Reference
-
----
-
-## Summary
-
-You have now learned how to:
-- Understand the purpose of the Hermes Tool Gateway
-- Connect Telegram using a BotFather token
-- Connect Discord using a Developer Portal bot
-- Connect Slack using a Slack application
-- Start the gateway with the Hermes CLI
-- Run multiple messaging platforms simultaneously
-- Deploy multiple Hermes Agents behind a single gateway
-- Prepare your deployment for larger production environments
-
-With the gateway configured, Hermes Agent can provide a consistent conversational experience across multiple messaging ecosystems while preserving each platform's native capabilities.
+- [Hermes Commands Quick Reference](/blog/commands-reference/) — every gateway subcommand in context
+- [Multi-Agent Setup](/blog/multi-agent-setup/) — routing several agents across channels
+- [Desktop and Webapp](/blog/hermes-desktop-webapp-guide/) — the local front ends that share this gateway
+- [Troubleshooting](/blog/troubleshooting/) — when the gateway will not stay up
