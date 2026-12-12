@@ -1,198 +1,129 @@
 ---
-title: "Advanced Automation — Cron, Webhooks, and MCP Servers"
-description: "Configure cron jobs, webhooks, and MCP servers in Hermes Agent for scheduled tasks, event-driven workflows, and custom tool integrations."
+title: "Advanced Automation — The Six Primitives and Where Each One Lives"
+description: "A map of Hermes automation: cron, loops, webhooks, MCP, hooks and the kanban dispatcher — one correct example each, plus the guardrails that actually exist."
 pubDate: 2026-07-17
-updatedDate: "2026-09-10"
+updatedDate: "2026-12-11"
 tags: [automation, cron, mcp, hermes-agent, quickstart]
+lastVerified: "2026-12-11"
 ---
 
-The true power of Hermes Agent lies in its transition from a reactive assistant to a proactive autonomous operator. While standard interactions are request-response based, Advanced Automation allows you to build self-sustaining ecosystems using scheduled triggers, event-driven architectures, and extensible toolsets via the Model Context Protocol (MCP).
+Hermes has six automation surfaces, and they fail in different ways, so the first decision is which one the job needs. This page is the map: what each surface is for, the one call that proves you have it working, and a link to the post that goes deep.
 
-## The Cron Job System
+> **Correction, 2026-12-11:** earlier versions of this page documented a `cronjob` JSON action schema with `operation`/`params`, an MCP config in `hermes.config.json` with a `mcpServers` key, a "Guardian Watchdog" subsystem with Strict/Autonomous modes, and a "Master Blueprint" pipeline format. None of those exist. The forms below are the current ones.
 
-Hermes Agent features a native scheduling engine that allows you to execute actions without manual intervention. This is critical for recurring reports, database cleanups, and periodic system health checks.
+## Pick the surface
 
-### Scheduling Tasks
+| You need | Surface | Entry point |
+|---|---|---|
+| Something to happen on a schedule | Cron | `cronjob(action="create", …)` · `hermes cron` |
+| A prompt to repeat while you watch | Loops | `/loop 10m <prompt>` |
+| An external service to trigger work | Webhooks | `platforms.webhook.extra.routes` |
+| The agent to reach a tool or data source | MCP servers | `mcp_servers:` in `config.yaml` · `hermes mcp add` |
+| Code to run on an agent event | Shell hooks | `hooks:` in `config.yaml` · `hermes hooks` |
+| Several workers on a board | Kanban | `hermes kanban` |
 
-To create a scheduled task, use the `cronjob` action with the `create` parameter. This registers a trigger in the internal scheduler.
+## Cron
 
-**Action Schema:**
-```json
-{
-  "action": "cronjob",
-  "operation": "create",
-  "params": {
-    "schedule": "0 0 * * *",
-    "task_id": "daily-system-audit",
-    "payload": {
-      "prompt": "Analyze the system logs from the last 24 hours and email a summary to the admin.",
-      "priority": "high"
-    }
-  }
-}
+```python
+cronjob(
+    action="create",
+    schedule="0 9 * * *",          # or "every 6h", "every 1d at 09:00"
+    prompt="Audit open PRs, summarise CI health, post to #eng",
+    name="Morning PR audit",
+    workdir="/home/me/projects/acme",   # loads that repo's AGENTS.md
+)
 ```
 
-### Cron Syntax Guide
+From a shell, the same thing: `hermes cron create "every 1d at 09:00" "…" --workdir …`. A job can preload skills (`skill="blogwatcher"` or `skills=[…]`) instead of inlining the procedure into the prompt.
 
-Hermes utilizes standard Unix-style cron syntax with five fields:
+Never patch `~/.hermes/cron/jobs.json` — use the tool, `hermes cron`, or `/cron`, which go through the supported API. The scheduler ticks every 60 seconds.
 
-| Field | Meaning | Allowed Values |
-| :--- | :--- | :--- |
-| 1 | Minute | 0-59 |
-| 2 | Hour | 0-23 |
-| 3 | Day of Month | 1-31 |
-| 4 | Month | 1-12 |
-| 5 | Day of Week | 0-6 (Sunday to Saturday) |
+## Loops
 
-**Common Examples:**
-- `*/15 * * * *` — Every 15 minutes
-- `0 9 * * 1-5` — 9:00 AM every weekday
-- `0 0 1 * *` — Midnight on the first day of every month
-
-### Managing Periodic Tasks
-
-Modify or terminate existing cron jobs using `update` and `delete` operations. Assign a unique `task_id` to every job to avoid collisions.
-
-```json
-{
-  "action": "cronjob",
-  "operation": "delete",
-  "params": { "task_id": "daily-system-audit" }
-}
+```
+/loop 10m check the deploy queue and report only if something changed
+/loop 10m <prompt> --later      # first run after the interval
+/loop 10m <prompt> --forever    # keep going until stopped
 ```
 
----
+Loops are session-scoped: they live in the chat that started them, not in the job store. For anything that must survive a restart, use cron.
 
-## Webhook Subscriptions
+## Webhooks
 
-While cron jobs are time-driven, webhooks allow Hermes Agent to be **event-driven**. By subscribing to external webhooks, Hermes can react instantly to changes in your tech stack (e.g., a GitHub PR being merged, a Stripe payment received, or a Sentry error triggered).
-
-### Event-Driven Triggers
-
-To enable webhooks, generate a unique Hermes Endpoint URL. The external service pushes a JSON payload to Hermes, which triggers a specific agent workflow.
-
-**Configuration Workflow:**
-1. **Endpoint Generation:** Navigate to `Settings > Integrations > Webhooks` to generate a listener URL.
-2. **Event Mapping:** Map the incoming event type (e.g., `push`, `payment_success`) to a Hermes Prompt Template.
-3. **Payload Parsing:** Hermes automatically parses the incoming JSON and injects it into the context window as a `System Event` object.
-
-### Example: Automated Lead Processing
-
-- **Trigger:** Webhook from Typeform → Hermes Endpoint
-- **Processing:** Hermes analyzes the lead's company size and industry
-- **Action:** Hermes creates a personalized outreach draft in Gmail and notifies the sales team via Slack
-
----
-
-## MCP Server Integration
-
-The Model Context Protocol (MCP) is the backbone of Hermes' extensibility. MCP servers bridge the gap between the LLM's reasoning and your local or proprietary data sources.
-
-### Building Custom MCP Tools
-
-An MCP server is a standardized API that exposes **Tools** (executable functions) and **Resources** (readable data) to the agent.
-
-**MCP Architecture:**
-- **Host:** Hermes Agent (The orchestrator)
-- **Server:** Your custom MCP implementation (The provider)
-- **Transport:** JSON-RPC over stdio or HTTP
-
-**Example: Database Connector**
-```typescript
-// Simplified MCP Tool Definition
-server.tool(
-  "query_db",
-  { query: z.string() },
-  async ({ query }) => {
-    const results = await db.execute(query);
-    return { content: [{ type: "text", text: JSON.stringify(results) }] };
-  }
-);
+```bash
+# ~/.hermes/.env
+WEBHOOK_ENABLED=true
+WEBHOOK_PORT=8644
+WEBHOOK_SECRET=…
 ```
 
-### Connecting MCP Servers
-
-Add the configuration to your `hermes.config.json`:
-
-```json
-{
-  "mcpServers": {
-    "internal-db": {
-      "command": "node",
-      "args": ["/path/to/db-server/index.js"],
-      "env": { "DB_CONNECTION_STRING": "..." }
-    }
-  }
-}
+```yaml
+# ~/.hermes/config.yaml
+platforms:
+  webhook:
+    extra:
+      routes:
+        deploy-failed:
+          prompt: "A deploy failed. Summarise the payload and page me."
 ```
 
----
+Point the service at `http://your-host:8644/webhooks/deploy-failed`; `curl localhost:8644/health` should answer `{"status":"ok","platform":"webhook"}`. `hermes webhook subscribe` adds a route without editing the file.
 
-## Autonomous Pipelines
+## MCP servers
 
-Autonomous pipelines are sequences of chained tasks where the output of one step determines the logic of the next. Unlike linear scripts, these pipelines allow for **conditional branching** and **self-correction**.
+```yaml
+# ~/.hermes/config.yaml
+mcp_servers:
+  github:
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-github"]
+    env:
+      GITHUB_PERSONAL_ACCESS_TOKEN: "…"
+```
 
-### Chaining Tasks
+For remote or OAuth servers, `hermes mcp add NAME --url https://…/mcp --auth oauth`. Disabling a server keeps it in config so you can re-enable it; changes take effect on the next gateway restart.
 
-Define a pipeline by creating a **Master Blueprint**. The agent follows these steps:
-1. **Trigger:** (Cron or Webhook)
-2. **Execution:** Step A (e.g., Fetch data via MCP)
-3. **Evaluation:** The agent checks if the output meets a specific criterion
-4. **Branching:**
-   - If **Success** → Step B (e.g., Deploy to Production)
-   - If **Failure** → Step C (e.g., Alert developer and log error)
+## Shell hooks
 
-### Scheduled Deployments and Monitoring
+```yaml
+hooks:
+  pre_tool_call:
+    - command: "~/bin/audit-tool.sh"
+```
 
-Combine Cron and MCP to automate the entire CI/CD lifecycle:
-- **T-Minus 0:** Cron triggers a pre-flight check pipeline
-- **Analysis:** Hermes runs tests via an MCP tool
-- **Deployment:** If tests pass, Hermes calls the `deploy_app` tool
-- **Verification:** Hermes monitors logs for 5 minutes; if error rates spike, it executes a `rollback` command
+`hermes hooks` lists what is declared and lets you approve or remove it — a hook is code that runs inside your agent, so it should be reviewed like one.
 
----
+## Kanban
 
-## The Guardian Watchdog System
+`hermes kanban` is a board with tasks, links and a dispatcher: several agents claim and complete work, and the dispatcher hands the next task to whoever is free. It is a different model from `delegate_task`, which runs children inside one turn — [Multi-Agent Setup](/blog/multi-agent-setup/) covers that side.
 
-To prevent autonomous loops or hallucination cascades, Hermes employs the **Guardian Watchdog** — a separate, lightweight monitoring process overseeing all autonomous pipelines.
+## Guardrails that exist
 
-### Watchdog Mechanisms
+Unattended runs need limits, and these are the real ones:
 
-- **Token Budgeting:** Hard limit on tokens an autonomous chain can consume before requiring human approval
-- **Loop Detection:** Identifies repetitive action patterns (e.g., same MCP tool called 10 times with identical parameters)
-- **State Snapshots:** Saves system state before any destructive action, allowing one-click restoration
+- **Approvals** — `approvals.mode: smart | manual | off` in `config.yaml`. `smart` asks an auxiliary model whether a command is dangerous; `manual` asks you; `off` never asks.
+- **A global stop** — `hermes pause` halts new cron fires, kanban dispatch and gateway turns until `hermes resume`. Nothing else stops every surface at once.
+- **Budget warnings** — `agent.budget_warning_ratio` (off by default) warns when a conversation approaches its context budget.
+- **Rollback** — checkpoints are taken before destructive file operations, and `/rollback` restores one. `hermes checkpoints` inspects and prunes the store.
 
-### Configuring Guardian Thresholds
+There is no watchdog process that detects repeated identical tool calls and halts the agent. If you need that, it is a hook or a wrapper you write.
 
-- **Strict Mode:** Requires human confirmation for any MCP tool that modifies data
-- **Autonomous Mode:** Allows the agent to proceed unless a critical error is detected
+## Where to go deeper
 
----
+- [Cron patterns](/blog/cron-job-patterns-2026/) — schedules, delivery targets, no-agent runs
+- [Cron recipes](/blog/hermes-agent-cron-scheduling-patterns-practical-recipes-for-automated-workflows/) — worked examples
+- [Webhooks guide](/blog/hermes-webhooks-guide/) — routes, HMAC, testing
+- [MCP servers](/blog/mcp-servers-guide/) — local, remote and OAuth servers
+- [Loops and persistent goals](/blog/hermes-agent-persistent-goals-and-loops-guide-2026/) — `/loop` semantics
+- [Shell hooks](/blog/hermes-shell-hooks-build-log/) — event hooks in practice
+- [Kanban workflows](/blog/kanban-multi-agent-workflows/) — multi-agent boards
 
-## Summary Checklist
+## References
 
-| Feature | Use Case | Primary Tool |
-| :--- | :--- | :--- |
-| **Periodic Tasks** | Daily reports, backups | `cronjob` action |
-| **Real-time Reaction** | Third-party app alerts | Webhook Subscriptions |
-| **Custom Capabilities** | Proprietary API/DB access | MCP Servers |
-| **Complex Workflows** | CI/CD, Lead Gen, Audits | Autonomous Pipelines |
-| **Safety & Control** | Preventing infinite loops | Guardian Watchdog |
+- [Cron](https://hermesagent.com/docs/user-guide/features/cron) — job store, schedules, skill-backed jobs
+- [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks) — adapter and routes
+- [MCP](https://hermesagent.com/docs/user-guide/features/mcp) — server config and transports
 
-## Companion Resources
+## The one habit that matters
 
-- [MCP Specification Documentation](#) — Deep dive into the Model Context Protocol
-- [Prompt Engineering for Pipelines](#) — How to write prompts that handle conditional branching
-- [Hermes API Reference](#) — Full list of `cronjob` and `webhook` parameters
-- [Community Templates](#) — Pre-built MCP servers for Jira, AWS, and Salesforce
-
-{/* crosslinks */}
-
-## 📖 Related Reads
-
-- **[NoCode Insider](https://nocodeinsider.com/)** — AI workflow automation with no-code tools, agents, and APIs
-- **[ToolBrain](https://toolbrain.net/)** — Tool reviews, LLM comparisons, and AI workflow guides
-- **[NiteAgent](https://niteagent.com/)** — AI agent development, frameworks, and production patterns
-- **[CodeIntel Log](https://codeintel.xyz/)** — Code quality, debugging, and software engineering benchmarks
-
-*Cross-links automatically generated from Hermes Tutorials.*
+Verify the effect, not the trigger. A cron job that fired is not a cron job that worked: check the file it wrote, the message that arrived, the exit code it recorded. Every failure mode on this page looks identical from the job list — `completed` — and only the side effect tells you the truth.
