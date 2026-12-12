@@ -9,6 +9,15 @@ import { marked } from 'marked';
 // Release notes come from the official GitHub releases; still strip anything executable before set:html.
 const ALLOWED_TAGS = new Set(['a','code','pre','ul','ol','li','p','h2','h3','h4','h5','h6','strong','em','b','i','del','br','hr','blockquote','table','thead','tbody','tr','th','td','img','details','summary','span','div','sup','sub']);
 
+// Same guarantee for the summary field: it is also third-party markdown rendered with set:html.
+function escapeUnsafe(html: string): string {
+  return html
+    .replace(/<\/?(script|iframe|object|embed|style|link|meta|form)\b[^>]*>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g, (m, tag) =>
+      ALLOWED_TAGS.has(String(tag).toLowerCase()) ? m : m.replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+}
+
 function renderNotes(md: string): string {
   const html = marked.parse(md, { gfm: true, async: false }) as string;
   return html
@@ -141,7 +150,7 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
             {latest.codename && <span class="codename">{latest.codename}</span>}
             <span class="lh-date">{latest.date}</span>
           </div>
-          <p set:html={latest.summary} />
+          <p set:html={escapeUnsafe(latest.summary)} />
           <div class="lh-links">
             <a href={latest.url}>Release notes on GitHub ↗</a>
             {latest.compare && <a href={latest.compare}>Full diff ↗</a>}
@@ -163,7 +172,7 @@ const description = `Every Hermes Agent release — ${total} tagged versions fro
                   <span class="r-date">{e.date}</span>
                 </summary>
                 <div class="rel-body">
-                  {e.summary && <p class="r-summary" set:html={e.summary} />}
+                  {e.summary && <p class="r-summary" set:html={escapeUnsafe(e.summary)} />}
                   {full
                     ? <div class="r-notes" set:html={renderNotes(e.body)} />
                     : <p class="r-more"><a href={e.url}>Full release notes for {e.version} on GitHub ↗</a></p>}
