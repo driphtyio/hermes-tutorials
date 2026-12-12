@@ -106,7 +106,7 @@ Unattended runs need limits, and these are the real ones:
 - **Budget warnings** — `agent.budget_warning_ratio` (off by default) warns when a conversation approaches its context budget.
 - **Rollback** — checkpoints are taken before destructive file operations, and `/rollback` restores one. `hermes checkpoints` inspects and prunes the store.
 
-There is no watchdog process that detects repeated identical tool calls and halts the agent. If you need that, it is a hook or a wrapper you write.
+Nothing in the current documentation describes a watchdog process that detects repeated identical tool calls and halts the agent; the four guardrails above are the documented ones. If you need that behaviour, it is a hook or a wrapper you write. (Searched the docs corpus on 2026-12-11, not the source tree.)
 
 ## Where to go deeper
 
