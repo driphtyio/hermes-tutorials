@@ -64,9 +64,10 @@ hermes doctor --fix
 
 **Symptoms:** Agent continues using a previous model despite config updates, or returns `Model Not Found`.
 
-- **Cache Flush:** Clear the model cache:
+- **Check what is actually resolved:**
   ```bash
-  hermes cache clear --models
+  hermes model                     # interactive provider + model picker
+  hermes config get model          # what the CLI will use right now
   ```
 - **Case Sensitivity:** Ensure the model string matches the provider's requirements (e.g., `gpt-4-turbo` vs `GPT-4-Turbo`)
 - **Availability:** Verify your account has access to the specific model version
@@ -125,10 +126,7 @@ hermes doctor --fix
 
 **Symptoms:** Random crashes, "Unexpected token" in config, or persistent hallucinations despite system prompt changes.
 
-- **State Reset:** Reset the agent's internal state without deleting config:
-  ```bash
-  hermes state reset
-  ```
+- **Repair first:** `hermes doctor --fix` checks config and dependencies and fixes what it can. There is no `hermes state reset` command — if the state database itself is damaged, take a `hermes backup` first, then remove `~/.hermes/state.db` and let it rebuild.
 - **Disk Space:** Ensure the drive containing `.hermes` is not full, preventing writes to the state database
 
 ---
@@ -140,7 +138,7 @@ When standard troubleshooting fails, follow these recovery paths in order of int
 ### Level 1: Configuration Reset
 
 1. Rename current config: `mv config.yaml config.yaml.bak`
-2. Generate default config: `hermes init`
+2. Regenerate config: `hermes setup`
 3. Gradually migrate settings from the backup
 
 ### Level 2: Full Reinstallation
@@ -153,7 +151,8 @@ When standard troubleshooting fails, follow these recovery paths in order of int
 ### Level 3: Backup Restore
 
 ```bash
-hermes restore --backup-path ./backups/hermes_2026_07_10.tar.gz
+hermes backup                                  # writes a zip of the Hermes home directory
+hermes import ~/hermes-backup-2026-07-10.zip   # restore from it
 ```
 
 ---
