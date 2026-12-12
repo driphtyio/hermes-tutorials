@@ -28,6 +28,7 @@ const description = `Every Hermes Agent tool across ${categories.length} categor
   stats={stats}
   count={tools.length}
   searchPlaceholder="Search tools…"
+  note="Counts user-facing toolsets only. Agent-internal tools — delegate_task, cronjob, skill_manage, memory — are documented in their own guides and are not listed here."
 >
   {tools.map((t) => (
     <article

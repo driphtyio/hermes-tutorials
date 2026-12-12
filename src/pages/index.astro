@@ -7,6 +7,7 @@ import { getCollection } from 'astro:content';
 import FormattedDate from '../components/FormattedDate.astro';
 import { changelog } from '../data/changelog';
 import releaseStats from '../data/release-stats.json';
+import { counts, countsText } from '../data/counts';
 
 const siteURL = Astro.site?.toString() || 'https://your-site.pages.dev';
 
@@ -63,14 +64,14 @@ const features = [
 	{ label: 'Getting Started', desc: 'Install v1.0 in 60 seconds and run your first Hermes session.', href: '/blog/getting-started/' },
 	{ label: 'Desktop & Webapp', desc: 'The v1.0 workspace: what the rail does and how sign-in works.', href: '/blog/hermes-desktop-webapp-guide/' },
 	{ label: 'Commands', desc: 'Complete CLI reference — every command and flag.', href: '/blog/commands-reference/' },
-	{ label: 'Providers', desc: '20+ providers — OpenRouter, local models, credential pools.', href: '/blog/provider-setup/' },
+	{ label: 'Providers', desc: `${countsText.providers} — OpenRouter, local models, credential pools.`, href: '/blog/provider-setup/' },
 	{ label: 'Gateway', desc: 'Run Hermes on Telegram, Discord, Slack, iMessage, and WhatsApp.', href: '/blog/gateway-setup/' },
 	{ label: 'Memory', desc: 'Profiles, persistent context, and session search.', href: '/blog/memory-profiles/' },
 	{ label: 'Multi-Agent', desc: 'Parallel delegation, worktree mode, kanban dispatch.', href: '/blog/multi-agent-setup/' },
 	{ label: 'Automation', desc: 'Cron, loops, webhooks, MCP, hooks, and the guardrails that exist.', href: '/blog/advanced-automation/' },
 	{ label: 'Skills', desc: 'Build, bundle, and discover reusable agent skills.', href: '/skills/' },
-	{ label: 'Plugins', desc: 'Browse 117 plugins — searchable and filterable.', href: '/plugins/' },
-	{ label: 'Tools', desc: 'Complete reference for all 42 toolsets across 60+ tools.', href: '/tools/' },
+	{ label: 'Plugins', desc: `Browse ${countsText.plugins} — searchable and filterable.`, href: '/plugins/' },
+	{ label: 'Tools', desc: `Complete reference for all ${counts.toolsets} across the tool catalog.`, href: '/tools/' },
 	{ label: 'Troubleshooting', desc: 'Fix common issues with hermes doctor and /diagnose.', href: '/blog/troubleshooting/' },
 ];
 
@@ -80,17 +81,17 @@ const starsK = Math.floor(releaseStats.stars / 1000);
 const whatsNew = [
 	{ label: `${latestRelease.version} — latest release`, href: '/changelog/' },
 	...(latestRelease.prs ? [{ label: `${latestRelease.prs} PRs merged in ${latestRelease.version}`, href: '/changelog/' }] : []),
-	{ label: '88 skills documented', href: '/skills/' },
+	{ label: `${countsText.skills} documented`, href: '/skills/' },
 	{ label: `${starsK}k★ on GitHub`, href: 'https://github.com/nousresearch/hermes-agent' },
 ];
 
 // ── Reference catalogs data (no emoji ── using SVG icons in template) ──
 const refCatalogs = [
-	{ name: 'Plugin Marketplace', desc: '117 plugins — search, filter, install.', href: '/plugins/' },
-	{ name: 'Tools Reference', desc: '60+ tools across 42 toolsets — capabilities, pitfalls, config.', href: '/tools/' },
+	{ name: 'Plugin Marketplace', desc: `${countsText.plugins} — search, filter, install.`, href: '/plugins/' },
+	{ name: 'Tools Reference', desc: `${counts.tools} toolsets — capabilities, pitfalls, config.`, href: '/tools/' },
 	{ name: 'Messaging Gateway', desc: 'Telegram, Discord, Slack, iMessage, and more.', href: '/gateway/' },
 	{ name: 'Hosting', desc: 'Self-host, desktop app, Docker, and cloud deployments.', href: '/hosting/' },
-	{ name: 'Providers', desc: '48 LLM providers — OpenRouter, local, Anthropic, OpenAI.', href: '/providers/' },
+	{ name: 'Providers', desc: `${countsText.providers} — OpenRouter, local, Anthropic, OpenAI.`, href: '/providers/' },
 	{ name: 'Skills System', desc: 'Build, share, and discover reusable agent skills.', href: '/skills/' },
 ];
 ---

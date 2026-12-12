@@ -23,11 +23,13 @@ interface Props {
   count?: number;
   searchPlaceholder?: string;
   sortable?: boolean;
+  note?: string;
 }
 
 const {
   title,
   description,
+  note,
   categories = [],
   stats = [],
   count = 0,
@@ -47,6 +49,7 @@ const {
       .page-header { padding: 1.25rem 0 0.5rem; }
       .page-header h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); color: var(--text-primary); margin-bottom: 0.3rem; }
       .page-header .subtitle { color: var(--text-secondary); font-size: 1rem; max-width: 720px; margin: 0 auto; }
+      .page-header .lede-note { color: var(--text-muted); font-size: 0.82rem; max-width: 720px; margin: 0.5rem auto 0; line-height: 1.5; }
       .stats-bar { gap: 2rem; margin: 1.25rem 0 0.75rem; }
       .ref-controls { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; margin: 0.25rem 0 1.25rem; }
       .ref-controls .search-box { position: relative; flex: 0 1 440px; max-width: 440px; margin: 0; }
@@ -168,6 +171,7 @@ const {
         <div class="page-header">
           <h1>{title}</h1>
           <p class="subtitle">{description}</p>
+          {note && <p class="lede-note">{note}</p>}
         </div>
 
         {stats.length > 0 && (
