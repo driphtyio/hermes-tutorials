@@ -199,18 +199,27 @@ const description = `Latest: ${latest.version} (${latest.date}). All ${total} He
     // A fragment like #v1-0-2 must open the release it points at: <details> does not
     // expand on hash navigation, so a deep link would otherwise land on a collapsed row.
     function openHashRelease() {
-      const el = document.getElementById(location.hash.slice(1));
-      if (el instanceof HTMLDetailsElement) {
-        el.open = true;
-        // Expanding the row changes the layout above it, so scroll after the reflow settles.
-        requestAnimationFrame(() => requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'instant' })));
-      }
+      const id = location.hash.slice(1);
+      if (!id) return;
+      const el = document.getElementById(id);
+      if (!(el instanceof HTMLDetailsElement)) return;
+      el.open = true;
+      // The document is still growing while assets load, so re-assert the position.
+      const jump = () => {
+        const root = document.documentElement;
+        const prev = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        el.scrollIntoView({ block: 'start' });
+        root.style.scrollBehavior = prev;
+      };
+      requestAnimationFrame(jump);
+      setTimeout(jump, 250);
+      setTimeout(jump, 1000);
     }
     openHashRelease();
     addEventListener('hashchange', openHashRelease);
-    // The parse-time call runs before the document reaches full height, so repeat once
-    // the page has finished loading — otherwise the browser's own fragment scroll wins.
     addEventListener('load', openHashRelease);
+    addEventListener('DOMContentLoaded', openHashRelease);
   </script>
 </body>
 </html>
