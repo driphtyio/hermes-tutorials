@@ -2,9 +2,9 @@
 title: "Troubleshooting Hermes Agent: Symptom, Check, Fix"
 description: "Find the error you are looking at, run the check that identifies it, and apply the fix the docs support — without deleting your sessions."
 pubDate: 2026-07-08
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-13"
 tags: [troubleshooting, hermes-agent, operations]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-13"
 ---
 
 Most troubleshooting pages list topics. This one lists **symptoms**: the text you are staring at, the one command that tells you what is wrong, and the fix that does not cost you your sessions.
@@ -143,7 +143,7 @@ Deleting the Hermes home directory is not on this list. It is the one step that 
 
 **The agent feels dumber than last week.** Usually a model change, a compaction, or a memory file that filled up. `hermes config get model`, then check whether `MEMORY.md` is at its character limit — the `memory` tool errors when full rather than dropping entries silently.
 
-**Can two agents run on one host?** Yes, each with its own home under `~/.hermes/profiles/`. Address them with `hermes -p <agent>`; one gateway serves one agent unless it is explicitly multiplexing.
+**Can two agents run on one host?** Yes, each with its own home under `~/.hermes/profiles/`. Address them with `hermes -p <agent>`. Multiplexing is the default: one gateway process serves every agent on the host, and a newly created agent is served without a restart. An agent opts out with the temporary `gateway.standalone: true` in its own `config.yaml`; to take a served agent offline without stopping the host, use `hermes -p <agent> gateway stop` (it parks the agent).
 
 **Should I delete the logs?** No — `hermes logs` reads them, and the first thing anyone helping you will ask for is the last 30 minutes of `errors.log`.
 

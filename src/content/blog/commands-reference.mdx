@@ -2,15 +2,15 @@
 title: "Hermes Commands Quick Reference"
 description: "Complete Hermes CLI reference — every command, subcommand, flag, and slash command organized by category with examples. Searchable, bookmarkable."
 pubDate: "2026-05-15"
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-13"
 tags: ["cli", "reference", "commands", "cheatsheet"]
 keywords: [hermes commands list, hermes CLI reference, hermes cheat sheet, hermes chat commands, hermes gateway commands, hermes session commands, hermes config commands, hermes slash commands]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-13"
 ---
 
 > **TLDR:** Hermes ships 68 top-level CLI command families — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
 
-Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-11 (v1.0.2). For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
+Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-13. For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
 
 ## Key Takeaways
 
@@ -41,6 +41,8 @@ Verified against the official [CLI Commands Reference](https://hermesagent.com/d
 hermes config                  # Show, edit, migrate, and query configuration files
 hermes config edit             # Open config.yaml in $EDITOR
 hermes config set key val      # Set a value (e.g., model.default "claude")
+hermes config get KEY          # Print a resolved value (--json / --raw)
+hermes config unset KEY        # Remove a user-set value, reverting to the default
 hermes config path             # Print config file path
 hermes config env-path         # Print .env path
 hermes config check            # Validate config
@@ -103,8 +105,9 @@ hermes gateway stop            # Stop the service
 hermes gateway restart         # Restart the service
 hermes gateway status          # Check if running
 hermes gateway setup           # Configure platforms
-hermes gateway logs            # Show recent logs
 ```
+
+The gateway log is read with `hermes logs gateway` (it maps to `~/.hermes/logs/gateway.log`); `hermes gateway` has no `logs` subcommand.
 
 ## Cron & Automation
 
@@ -142,7 +145,14 @@ hermes mcp add NAME            # Add server (--url or --command)
 hermes mcp remove NAME         # Remove a server
 hermes mcp test NAME           # Test connection
 hermes mcp configure NAME      # Toggle tool selection
-hermes mcp serve               # Run Hermes as an MCP server
+hermes mcp login NAME          # Re-authenticate an OAuth MCP server
+```
+
+Running Hermes itself *as* an MCP server moved out of `hermes mcp` into the official `mcp-serve` plugin — `hermes mcp serve` is no longer the current spelling. Install and run it with:
+
+```bash
+hermes plugins install mcp-serve   # Official plugin that exposes Hermes as an MCP server
+hermes mcp-serve                   # Start the MCP server (after the plugin is installed)
 ```
 
 ## Auth & Credentials
