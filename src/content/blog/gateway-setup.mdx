@@ -2,9 +2,9 @@
 title: Gateway Setup
 description: "Configure Hermes messaging channels the way the CLI works: the setup wizard, .env credentials, the full channel matrix, and what needs a restart."
 pubDate: 2026-07-17
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-13"
 tags: [gateway, messaging, hermes-agent, quickstart]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-13"
 ---
 
 The gateway is a single background process that connects Hermes to messaging platforms. It holds one session per chat, dispatches each inbound message to the agent, and ticks the cron scheduler every 60 seconds. One process serves every configured channel.
@@ -82,7 +82,7 @@ Voice = TTS replies and/or voice-message transcription. Threads and reactions ar
 | Telegram | ✅ | ✅ | ✅ | ✅ | — |
 | Discord | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Slack | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Google Chat | — | ✅ | ✅ | — | — |
+| Google Chat | — | ✅ | ✅ | ✅ | — |
 | WhatsApp | — | ✅ | ✅ | — | — |
 | WhatsApp Cloud API | ✅ | ✅ | ✅ | — | — |
 | Signal | — | ✅ | ✅ | — | — |
@@ -157,7 +157,7 @@ hermes -p coder gateway stop     # park coder; other agents keep running
 hermes -p coder gateway start    # serve it again
 ```
 
-The host rescans every 30 seconds, so a newly created agent is served without restarting anything. `gateway.standalone: true` exists for fleets that still need one process per agent; per-agent `gateway install` refuses without `--force`.
+The host rescans every 30 seconds, so a newly created agent is served without restarting anything. Multiplexing is on by default (`gateway.multiplex_profiles`); the old `false` value is retired and rewritten to `true`. An agent that still needs a process of its own sets the **temporary** `gateway.standalone: true` in its own `config.yaml` — a compatibility shim, not a supported topology — and per-agent `gateway install` refuses without `--force`.
 
 ## Troubleshooting
 
