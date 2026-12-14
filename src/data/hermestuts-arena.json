@@ -23396,7 +23396,11 @@
       ],
       "history_days": null,
       "notes": "All 9 lanes scored. Rescue hops: glm-5.3-flash vibe->zai 429 weekly limit->tokenharbor; mimo og->xiaomi; luna th->th2; minimax cline-pass->opendesign; hy4 opendesign->opencode-go; muse-ember og->tokenharbor. Judge spread <=1.95 all lanes (winner 0.35). QA (qa-glm53 via vibe zai-glm-5-3) PASS, 0 defects. Losers not committed. Leaderboard updated incrementally (rebuild-from-matches was rejected: it dropped 12 historical rows and rewrote 19 because older matches predate the results arrays). JUDGE RANK 1 = deepseek-v4.1-flash (9.48); shipped = minimax-m3.1-flash (9.47) for source-count and length compliance - the 0.01 gap is below any meaningful resolution of the instrument.",
-      "winner_selection": "judge ranked deepseek-v4.1-flash 9.48 vs minimax-m3.1-flash 9.47 (0.01 apart, both spread 0.35). Shipped draft = minimax: 12 unique external sources (deepseek had 11, below the >=12 rule), 151-char description, 3,114 words vs deepseek's 4,266 (over the 3,000 target)."
+      "winner_selection": "judge ranked deepseek-v4.1-flash 9.48 vs minimax-m3.1-flash 9.47 (0.01 apart, both spread 0.35). Shipped draft = minimax: 12 unique external sources (deepseek had 11, below the >=12 rule), 151-char description, 3,114 words vs deepseek's 4,266 (over the 3,000 target).",
+      "ship_override": true,
+      "word_count": 3103,
+      "external_sources": 12,
+      "counts_source": "arena_counts.py over the published .mdx (post-draft edits included)"
     }
   ],
   "leaderboard": [
