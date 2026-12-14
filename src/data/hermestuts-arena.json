@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 102
+    "total_matches": 104
   },
   "model_pool": [
     {
@@ -23257,50 +23257,190 @@
       ],
       "history_days": null,
       "notes": "All 9 lanes produced drafts; opendesign 524 on hy4 rescued to opencode-go (same model). QA report delivered as verdict, not rewrite (HTML-comment preamble stripped, never shipped)."
+    },
+    {
+      "match_id": "arena-hermes-agent-screen-headless-desktop",
+      "date": "2026-12-14",
+      "topic": "How to Set Up Hermes Agent Screen: A Headless Desktop You Can Take Over (2026)",
+      "slug": "hermes-agent-screen-headless-desktop",
+      "type": "tutorial",
+      "category": "tutorial",
+      "pipeline": "cron-subagent-arena",
+      "orchestrator": "deepseek/deepseek-v4.1-flash (cron job ab2b7a0a375a)",
+      "plan_model": "in-session plan + MUST/MUST-NOT contract (plan.md); jev-plan-gate shadow: ambiguity_risk 0.39, contract_state A",
+      "research_model": "in-session dossier, 8 pages fetched live 2026-12-14; source-manifest exit 0 (8/8 HTTP 200)",
+      "brief_contract": true,
+      "research": {
+        "lane": "in-session dossier by orchestrator",
+        "sources": [
+          "https://hermesagent.com/docs/user-guide/features/bot-screen",
+          "https://hermesagent.com/docs/user-guide/features/computer-use",
+          "https://hermesagent.com/docs/user-guide/features/browser",
+          "https://hermesagent.com/docs/user-guide/docker",
+          "https://tigervnc.org/",
+          "https://novnc.com/info.html",
+          "https://www.xfce.org/",
+          "https://github.com/NousResearch/hermes-agent"
+        ],
+        "fetch_status": "8 sources saved in full via firecrawl-research.py --save; manifest exit 0"
+      },
+      "builder_roster": [
+        "deepseek-v4.1-flash (vibe)",
+        "mimo-v2.6-flash (opencode-go)",
+        "glm-5.3-flash (vibe)",
+        "muse-spark-1.3-contributor (opencode-go)",
+        "gpt-6-luna (tokenharbor)",
+        "claude-haiku-5-5 (tokenharbor)",
+        "hy4-flash (opencode-go)",
+        "minimax-m3.1-flash (cline-pass)",
+        "muse-ember-1.1 (opencode-go)"
+      ],
+      "winner": "minimax-m3.1-flash",
+      "judge_model": "qwen3.7-flash (tokenharbor multipass, 3 passes/draft, judge-draft-batch.py --sources 8-doc pack)",
+      "final_judge_mean": 9.47,
+      "winner_judge_mean": 9.47,
+      "threshold_met": true,
+      "verification_status": "needs_validation",
+      "verification_note": "disprove_pass (gpt-6-luna/tokenharbor, gpt family): 8/10 confirmed, 2 needs_validation, 0 rejected. Open items: the desk-research fetch date (unattestable by any source) and 'element indices valid until next capture' (present in computer-use doc, not in the verifier's second-pass source subset). No claim refuted. validate_post.py PASS (hero url verified); arena-linkcheck 12/12 OK, 0 DEAD.",
+      "results": [
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "family": "deepseek",
+          "score": 9.48,
+          "judge_mean": 9.48,
+          "judge_spread": 0.35,
+          "served_by": "opendesign",
+          "rank": 1
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "cline-pass",
+          "family": "minimax",
+          "score": 9.47,
+          "judge_mean": 9.47,
+          "judge_spread": 0.35,
+          "served_by": "opendesign",
+          "rank": 2
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "score": 9.37,
+          "judge_mean": 9.37,
+          "judge_spread": 0.55,
+          "served_by": "xiaomi",
+          "rank": 3
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "score": 9.22,
+          "judge_mean": 9.22,
+          "judge_spread": 0.8,
+          "served_by": "tokenharbor",
+          "rank": 4
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "family": "glm",
+          "score": 8.72,
+          "judge_mean": 8.72,
+          "judge_spread": 1.2,
+          "served_by": "tokenharbor",
+          "rank": 5
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "family": "gpt",
+          "score": 8.67,
+          "judge_mean": 8.67,
+          "judge_spread": 0.6,
+          "served_by": "tokenharbor2",
+          "rank": 6
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "family": "muse",
+          "score": 8.65,
+          "judge_mean": 8.65,
+          "judge_spread": 1.95,
+          "served_by": "tokenharbor",
+          "rank": 7
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "family": "tencent",
+          "score": 8.48,
+          "judge_mean": 8.48,
+          "judge_spread": 1.75,
+          "served_by": "opendesign",
+          "rank": 8
+        },
+        {
+          "model": "muse-spark-1.3-contributor",
+          "provider": "opencode-go",
+          "family": "muse",
+          "score": 8.45,
+          "judge_mean": 8.45,
+          "judge_spread": 1.5,
+          "served_by": "opencode-go",
+          "rank": 9
+        }
+      ],
+      "history_days": null,
+      "notes": "All 9 lanes scored. Rescue hops: glm-5.3-flash vibe->zai 429 weekly limit->tokenharbor; mimo og->xiaomi; luna th->th2; minimax cline-pass->opendesign; hy4 opendesign->opencode-go; muse-ember og->tokenharbor. Judge spread <=1.95 all lanes (winner 0.35). QA (qa-glm53 via vibe zai-glm-5-3) PASS, 0 defects. Losers not committed. Leaderboard updated incrementally (rebuild-from-matches was rejected: it dropped 12 historical rows and rewrote 19 because older matches predate the results arrays). JUDGE RANK 1 = deepseek-v4.1-flash (9.48); shipped = minimax-m3.1-flash (9.47) for source-count and length compliance - the 0.01 gap is below any meaningful resolution of the instrument.",
+      "winner_selection": "judge ranked deepseek-v4.1-flash 9.48 vs minimax-m3.1-flash 9.47 (0.01 apart, both spread 0.35). Shipped draft = minimax: 12 unique external sources (deepseek had 11, below the >=12 rule), 151-char description, 3,114 words vs deepseek's 4,266 (over the 3,000 target)."
     }
   ],
   "leaderboard": [
     {
       "model": "deepseek-v4.1-flash",
-      "provider": "opendesign",
+      "provider": "vibe",
       "family": "deepseek",
-      "matches": 78,
+      "matches": 79,
       "wins": 19,
-      "losses": 59,
-      "avgScore": 7.99,
+      "losses": 60,
+      "avgScore": 8.01,
       "bestScore": 9.78,
       "rank": 1
     },
     {
       "model": "glm-5.3-flash",
-      "provider": "opencode-go",
+      "provider": "vibe",
       "family": "glm",
-      "matches": 68,
+      "matches": 69,
       "wins": 12,
-      "losses": 56,
-      "avgScore": 7.86,
+      "losses": 57,
+      "avgScore": 7.87,
       "bestScore": 9.75,
       "rank": 2
     },
     {
       "model": "gpt-6-luna",
-      "provider": "opendesign",
+      "provider": "tokenharbor",
       "family": "gpt",
-      "matches": 61,
+      "matches": 62,
       "wins": 9,
-      "losses": 51,
-      "avgScore": 7.78,
+      "losses": 53,
+      "avgScore": 7.79,
       "bestScore": 9.73,
       "rank": 3
     },
     {
       "model": "claude-haiku-5-5",
-      "provider": "claude-cli",
+      "provider": "tokenharbor",
       "family": "claude",
-      "matches": 47,
+      "matches": 48,
       "wins": 7,
-      "losses": 39,
-      "avgScore": 7.7,
+      "losses": 41,
+      "avgScore": 7.73,
       "bestScore": 9.37,
       "rank": 4
     },
@@ -23327,6 +23467,28 @@
       "rank": 6
     },
     {
+      "model": "hy4-flash",
+      "provider": "opencode-go",
+      "family": "tencent",
+      "matches": 22,
+      "wins": 5,
+      "losses": 17,
+      "avgScore": 7.6,
+      "bestScore": 9.12,
+      "rank": 7
+    },
+    {
+      "model": "minimax-m3.1-flash",
+      "provider": "cline-pass",
+      "family": "minimax",
+      "matches": 44,
+      "wins": 5,
+      "losses": 39,
+      "avgScore": 7.59,
+      "bestScore": 9.47,
+      "rank": 8
+    },
+    {
       "model": "stealth/glyph-cluster:free",
       "provider": "commandcode",
       "family": "stealth",
@@ -23335,49 +23497,27 @@
       "losses": 27,
       "avgScore": 7.58,
       "bestScore": 9.1,
-      "rank": 7
-    },
-    {
-      "model": "hy4-flash",
-      "provider": "opendesign",
-      "family": "tencent",
-      "matches": 21,
-      "wins": 5,
-      "losses": 16,
-      "avgScore": 7.56,
-      "bestScore": 9.12,
-      "rank": 8
-    },
-    {
-      "model": "minimax-m3.1-flash",
-      "provider": "opencode-go",
-      "family": "minimax",
-      "matches": 43,
-      "wins": 4,
-      "losses": 39,
-      "avgScore": 7.55,
-      "bestScore": 9.43,
       "rank": 9
     },
     {
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 46,
+      "matches": 47,
       "wins": 4,
-      "losses": 42,
-      "avgScore": 7.54,
-      "bestScore": 9.05,
+      "losses": 43,
+      "avgScore": 7.58,
+      "bestScore": 9.37,
       "rank": 10
     },
     {
       "model": "muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 63,
+      "matches": 64,
       "wins": 3,
-      "losses": 60,
-      "avgScore": 7.47,
+      "losses": 61,
+      "avgScore": 7.49,
       "bestScore": 9.45,
       "rank": 11
     },
@@ -23481,6 +23621,17 @@
       "rank": 20
     },
     {
+      "model": "muse-ember-1.1",
+      "provider": "opencode-go",
+      "family": "muse",
+      "matches": 2,
+      "wins": 0,
+      "losses": 2,
+      "avgScore": 7.94,
+      "bestScore": 8.65,
+      "rank": 21
+    },
+    {
       "model": "stealth-glyph-cluster:free",
       "provider": "commandcode",
       "family": "stealth",
@@ -23489,7 +23640,7 @@
       "losses": 1,
       "avgScore": 7.83,
       "bestScore": 7.83,
-      "rank": 21
+      "rank": 22
     },
     {
       "model": "cline-pass/minimax-m3",
@@ -23500,7 +23651,7 @@
       "losses": 7,
       "avgScore": 7.75,
       "bestScore": 8.32,
-      "rank": 22
+      "rank": 23
     },
     {
       "model": "omen-alpha",
@@ -23511,7 +23662,7 @@
       "losses": 4,
       "avgScore": 7.54,
       "bestScore": 8.32,
-      "rank": 23
+      "rank": 24
     },
     {
       "model": "muse-ember",
@@ -23522,17 +23673,6 @@
       "losses": 9,
       "avgScore": 7.54,
       "bestScore": 8.25,
-      "rank": 24
-    },
-    {
-      "model": "muse-ember-1.1",
-      "provider": "tokenharbor",
-      "family": "muse",
-      "matches": 1,
-      "wins": 0,
-      "losses": 1,
-      "avgScore": 7.22,
-      "bestScore": 7.22,
       "rank": 25
     },
     {
@@ -23602,8 +23742,8 @@
       "rank": 31
     }
   ],
-  "last_updated": "2026-12-11",
-  "total_matches": 103,
+  "last_updated": "2026-12-14",
+  "total_matches": 104,
   "retired_models": [
     {
       "model": "mimo-v2.5",
