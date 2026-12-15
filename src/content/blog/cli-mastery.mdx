@@ -2,23 +2,30 @@
 title: "CLI Mastery — Hermes Agent Commands and Flags"
 description: "Master Hermes CLI commands, flags, TUI mode, session handling, and slash commands. Configure plugins, skills, and health checks for smooth automation."
 pubDate: "2026-07-17"
+updatedDate: "2026-12-15"
 tags: ["cli", "commands", "hermes-agent", "quickstart"]
-lastVerified: "2026-07-17"
+lastVerified: "2026-12-15"
 ---
 
 Hermes Agent ships with a powerful command-line interface (CLI) that lets you interact with LLMs, manage sessions, configure models, and extend functionality through plugins and skills. This guide walks you through every flag, sub-command, and best practice for both interactive and automated workflows.
 
+> **Correction, 2026-12-15:** earlier versions of this page instructed `hermes --model`, `hermes --temperature`, `hermes chat -q --json`, `hermes plugins reload`, and `hermes skills create/edit/delete`. None of those exist. The corrected forms below come from the [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands).
+
 ## What is the Hermes CLI?
 
-The Hermes CLI is the primary entry point for all local LLM interactions. It can be invoked in three distinct modes:
+The Hermes CLI is the primary entry point for all local LLM interactions. It can be invoked in four distinct modes:
 
 | Mode | Command | Typical Use-Case |
 |------|---------|------------------|
 | **Interactive** | `hermes` | Launches a REPL-style chat where you type and receive responses in real time |
 | **Query (non-interactive)** | `hermes chat -q "<prompt>"` | One-off query useful for scripts, CI pipelines, or quick lookups |
+| **Scripted one-shot** | `hermes -z "<prompt>"` | Final answer text only — no banner, no spinner, nothing else on stdout |
 | **TUI (Terminal UI)** | `hermes --tui` | Full-screen, curses-based UI with panels for history, context, and model selection |
 
-All modes share a common set of global flags (`--model`, `--temperature`, `--tui`, etc.) that can be overridden per invocation.
+Global options apply to every subcommand: `-p/--profile <name>`, `-r/--resume <session>`,
+`-c/--continue [name]`, `--in <dir>`, `-w/--worktree`, `--yolo`, `--tui` / `--cli`,
+`--ignore-user-config`, `--ignore-rules`. There is no global `--model` or `--temperature`:
+the model is chosen per run with `-m/--model` on `hermes chat` or `hermes -z`.
 
 ## Session Management
 
@@ -27,19 +34,22 @@ Hermes automatically groups a series of exchanges into a **session**. Sessions p
 ### Starting a New Session
 
 ```bash
-hermes           # starts a fresh interactive session
-hermes --model gpt-4o   # start with a specific model
+hermes                                   # starts a fresh interactive session
+hermes chat -m claude-sonnet-4.6         # start with a specific model
 ```
 
-When you launch without `--resume`, Hermes creates a new session ID (UUID) and stores it under `~/.hermes/sessions/`.
+When you launch without `--resume`, Hermes creates a new session ID and stores its transcript in
+the SQLite state database at `~/.hermes/state.db`.
 
 ### Resuming an Existing Session
 
 ```bash
-hermes --resume <session-id>
+hermes --resume <session-id>     # by ID or title
+hermes --resume latest           # most recent session in this workspace
+hermes --continue                # same lookup, shorter spelling
 ```
 
-If you omit the ID and use `hermes --continue`, Hermes presents an interactive picker of recent sessions.
+`hermes sessions browse` is the interactive picker when you do not remember the ID.
 
 ### Listing Sessions
 
@@ -59,19 +69,22 @@ Inside any interactive or TUI session, Hermes recognises **slash commands** that
 
 | Slash | Description |
 |-------|-------------|
-| `/help` | Show cheat-sheet inside the session |
-| `/model` | Switch the active LLM model on the fly (opens picker) |
-| `/clear` | Erase current conversation history while keeping the session alive |
-| `/context` | Display or edit the system prompt and user-defined context blocks |
-| `/save` | Persist the current conversation to a markdown file |
-| `/skills` | List available skills; invoke with `/skills <name>` |
-| `/plugins` | Show installed plugins and enable/disable per session |
-| `/tools` | Expose tool-calling capabilities (web-search, code-exec) |
-| `/config` | Open inline editor for runtime configuration overrides |
-| `/doctor` | Run a health check |
+| `/help` | Show all available commands, grouped by category |
+| `/model` | Show or change the current model (opens the picker) |
+| `/clear` | Clear the screen and start a new session |
+| `/context` (alias `/ctx`) | Show the context and token breakdown for the session |
+| `/save <format> [filename] [redact]` | Export the current session — format is `json`, `md`, or `html` |
+| `/skills` | Search, install, inspect, or manage skills; also the review surface for pending skill writes |
+| `/plugins` | List installed plugins |
+| `/tools` | List currently available tools |
+| `/toolsets` | List available toolsets |
+| `/config` | Show current configuration |
 | `/quit` | Exit the current session cleanly |
 
 Type `/` followed by **Tab** to get auto-completion in the TUI.
+
+A skill is invoked by its own slash name (`/<skill-name>`), not `/skills <name>` — `/skills` is the
+management surface.
 
 ## Configuration Commands
 
@@ -80,10 +93,14 @@ Hermes stores persistent configuration in `~/.hermes/config.yaml`. The CLI provi
 ### Global Config Editor
 
 ```bash
-hermes config          # Opens your default $EDITOR with the config file
+hermes config          # show current configuration values
+hermes config edit     # open config.yaml in $EDITOR
+hermes config get KEY  # print one resolved value (--json / --raw)
+hermes config set KEY VALUE
+hermes config unset KEY
 ```
 
-Typical entries include default model, temperature, API keys, and plugin directories.
+Typical entries include default model, provider credentials, and plugin settings.
 
 ### Model Picker
 
@@ -94,12 +111,13 @@ hermes model          # Interactive selector of all models defined in config or 
 Specify a model directly:
 
 ```bash
-hermes --model claude-3-opus
+hermes chat -m claude-sonnet-4.6
+hermes -z "summarize this log" --provider openrouter --model openai/gpt-5.5
 ```
 
 ## Plugin Management
 
-Plugins augment Hermes with domain-specific capabilities (database connectors, custom parsers). They are installed as npm packages or local binaries.
+Plugins augment Hermes with domain-specific capabilities (database connectors, custom parsers, UI pages). They are installed from the plugin catalog by name, from a Git repository, or from a local path.
 
 ### List Installed Plugins
 
@@ -110,15 +128,22 @@ hermes plugins list
 ### Install a New Plugin
 
 ```bash
-hermes plugins install @hermes/plugin-redis
+hermes plugins install <catalog-entry-or-owner/repo>
 hermes plugins install ./my-custom-plugin
+hermes plugins enable <plugin-name>
+hermes plugins disable <plugin-name>
+hermes plugins update <plugin-name>
 ```
 
-After installation, run `hermes plugins reload` to make the plugin available without restarting the CLI.
+A newly installed plugin is loaded on the next start of Hermes — there is no in-place reload
+subcommand. To review what a plugin declares before enabling it, see the
+[plugin building guide](/blog/building-hermes-plugin/).
 
 ## Skills Commands
 
-**Skills** are reusable snippets of prompt engineering invoked via `/skills`. They are stored as YAML files under `~/.hermes/skills/`.
+**Skills** are on-demand instruction documents: a `SKILL.md` file with a name, a description, and the
+procedure the agent follows. The agent reads the short descriptions for free and loads a skill only when
+a task calls for it. Agent-created skills live under `~/.hermes/skills/`.
 
 ### List Skills
 
@@ -126,28 +151,36 @@ After installation, run `hermes plugins reload` to make the plugin available wit
 hermes skills list
 ```
 
-### Create a New Skill
+### Create a Skill
 
-```bash
-hermes skills create <skill-name>
-```
-
-The command launches an editor pre-filled with a scaffold:
+There is no `hermes skills create` — skills are written, not scaffolded by the CLI. The agent creates
+and edits them with its `skill_manage` tool, and you can also write the file yourself: a YAML
+frontmatter block with `name` and `description`, then the procedure as markdown.
 
 ```yaml
-name: <skill-name>
-description: "Brief description"
-prompt: |
-  # Write your prompt template here
-  {{input}}
+# ~/.hermes/skills/my-skill/SKILL.md
+---
+name: my-skill
+description: Use when <trigger>. <behavior>.
+---
 ```
 
-### Edit or Delete a Skill
+### Install, Publish and Group Skills
 
 ```bash
-hermes skills edit <skill-name>
-hermes skills delete <skill-name>
+hermes skills browse                 # paginated browser over skill registries
+hermes skills search react           # search a registry
+hermes skills inspect official/mcp/fastmcp
+hermes skills install official/mcp/fastmcp
+hermes skills check                  # upstream updates for installed hub skills
+hermes skills update
+hermes skills publish PATH           # publish your own
+hermes bundles create backend-dev --skill a --skill b   # one /backend-dev command
+hermes curator                       # background maintenance: status, run, pin
 ```
+
+See the [skill development guide](/blog/hermes-agent-skill-development-build-test-and-distribute-your-own-skills/)
+for authoring and distribution.
 
 ## Health Check
 
@@ -157,12 +190,9 @@ Running a health diagnostic ensures that API keys, network connectivity, and plu
 hermes doctor
 ```
 
-Typical output:
-```
-✔ API keys: OK
-✖ Redis plugin: Not found
-✔ Network latency: 42ms
-```
+The report names each check it ran and what is missing. Exit status is `0` when nothing is
+unresolved and `1` when at least one problem remains — including problems `--fix` could not repair —
+so it works as a health gate in CI.
 
 ### Auto-Fix Mode
 
@@ -170,58 +200,65 @@ Typical output:
 hermes doctor --fix
 ```
 
-The `--fix` flag attempts to resolve detected issues automatically (re-install missing plugins, prompt for missing keys).
+`--fix` attempts automatic repairs where it can. Some checks are warn-only: a malformed
+`custom_providers` value or a legacy entry with no matching `providers:` row is reported, not rewritten.
 
 ## Quick Query Mode for Automation
 
-Query mode (`hermes chat -q`) is designed for scripting and CI pipelines. It reads from stdin or a pipe and returns raw JSON if requested.
+Query mode is designed for scripting and CI pipelines. Pick the surface by what the caller needs back:
 
-### Example: Pipe Input
+| Need | Command |
+|---|---|
+| Just the final answer, as plain text | `hermes -z "<prompt>"` |
+| Answer plus tool output in the transcript | `hermes chat --oneshot -q "<prompt>"` |
+| Structured JSONL for a program | `hermes chat -q "<prompt>" --format stream-json` |
+| A usage/cost report after the run | `hermes -z "<prompt>" --usage-file report.json` |
 
-```bash
-echo "Summarize the following log file:" | hermes chat -q -i log.txt
-```
-
-### JSON Output
-
-```bash
-hermes chat -q "What is the weather in Paris?" --json
-```
-
-Result:
-```json
-{
-  "response": "Paris is currently 18°C with light rain.",
-  "model": "gpt-4o",
-  "usage": {"prompt_tokens": 12, "completion_tokens": 15}
-}
-```
-
-Combine with `jq` for downstream processing:
+### Reading the prompt from a file or stdin
 
 ```bash
-hermes chat -q "List all TODO items in the repo." --json | jq '.response'
+hermes chat --oneshot --query-file log.txt            # answer from a file, then exit
+cat log.txt | hermes chat --oneshot --query-file -    # ... or from stdin
 ```
+
+`--query-file` is never shell-interpreted, so quotes, `$(...)` and backticks in the input arrive
+verbatim — use it for programmatic or untrusted message bodies. `-` in place of a path reads stdin.
+
+### Structured output
+
+`--format stream-json` writes one JSON object per line; the terminal record is `type: "result"` and
+carries `session_id`, `exit_code`, `text` and token counts. Diagnostics stay on stderr.
+
+```bash
+hermes chat -q "List all TODO items in the repo." --format stream-json \
+  | jq -r 'select(.type=="result") | .text'
+```
+
+### Exit codes
+
+For a one-shot run the process exit code reports the turn's outcome: `0` completed, `1` failed or
+stopped partway (iteration budget, credentials, no text), `130` interrupted. Judge the run by the
+exit code, not by whether stdout is non-empty.
 
 ## Companion Guides
 
-- **[Getting Started](/guides/getting-started)** — Installation, first-run, and basic concepts
-- **[Providers](/guides/providers)** — Configuring OpenAI, Anthropic, Azure, and custom endpoints
-- **[Gateway](/guides/gateway)** — Using the Hermes Gateway for multi-agent orchestration
-- **[Memory](/guides/memory)** — Persistent context, vector stores, and retrieval augmentation
-- **[Multi-Agent](/guides/multi-agent)** — Running several agents in parallel and routing messages
-- **[Automation](/guides/automation)** — Advanced scripting, webhooks, and CI/CD integration
-- **[Troubleshooting](/guides/troubleshooting)** — Common errors, log locations, and debug tips
+- **[Commands Reference](/blog/commands-reference/)** — the full CLI surface in one page
+- **[Gateway Setup](/blog/gateway-setup/)** — messaging channels and the gateway service
+- **[Plugins Guide](/blog/hermes-plugins/)** — installing and writing plugins
+- **[Memory and Profiles](/blog/memory-profiles/)** — persistent context and per-agent state
+- **[Multi-Agent Setup](/blog/multi-agent-setup/)** — parallel agents and worktree mode
+- **[Advanced Automation](/blog/advanced-automation/)** — cron, loops, webhooks, hooks
+- **[Troubleshooting](/blog/troubleshooting/)** — symptom, check, fix
 
-All documentation: **[https://hermes-agent.nousresearch.com/docs](https://hermes-agent.nousresearch.com/docs)**
+All documentation: **[https://hermesagent.com/docs](https://hermesagent.com/docs)**
 
 ## Best Practices Checklist
 
-- **Pin a model** for production scripts (`--model gpt-4o-mini`) to avoid unexpected behavior
-- **Persist sessions** when you need reproducibility (`hermes --resume <id>`)
+- **Pin a model** for production scripts (`hermes -z "…" --model <name>`) to avoid unexpected behavior
+- **Resume by ID** when you need reproducibility (`hermes --resume <id>`)
 - **Leverage slash commands** for quick context tweaks without leaving the REPL
-- **Run `hermes doctor --fix`** after any plugin installation or configuration change
-- **Store reusable prompts** as skills; invoke them with `/skills <name>` for consistency
+- **Run `hermes doctor`** after a plugin installation or configuration change
+- **Store reusable procedures** as skills; invoke them by name (`/<skill-name>`) for consistency
 
 By mastering these commands and flags, you'll unlock the full potential of Hermes Agent — whether you're chatting interactively, automating workflows, or building sophisticated multi-agent systems.
 
