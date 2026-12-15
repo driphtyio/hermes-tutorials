@@ -23517,7 +23517,27 @@
       "qa_model": "glm-5.3",
       "qa_provider": "vibe",
       "threshold_met": true,
-      "threshold": 7.5
+      "threshold": 7.5,
+      "linkcheck": {
+        "ok": 10,
+        "blocked": 0,
+        "dead": 0,
+        "unique_external": 10,
+        "note": "arena-linkcheck.py --min-ok 10 on the shipped text: 10/10 unique external links HTTP 200. arena_counts external_sources counts link instances (16), not unique URLs (10)."
+      },
+      "hero": {
+        "status": "ok",
+        "provider": "lumenfall",
+        "model": "FLUX.1-schnell",
+        "url": "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-on-call-devops-assistant-1797352116.webp",
+        "http": 200
+      },
+      "final_judge_spread": 0.85,
+      "judge_passes": [
+        9.45,
+        8.6,
+        9.4
+      ]
     }
   ],
   "leaderboard": [
