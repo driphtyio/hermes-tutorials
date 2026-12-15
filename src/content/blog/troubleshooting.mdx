@@ -2,9 +2,9 @@
 title: "Troubleshooting Hermes Agent: Symptom, Check, Fix"
 description: "Find the error you are looking at, run the check that identifies it, and apply the fix the docs support — without deleting your sessions."
 pubDate: 2026-07-08
-updatedDate: "2026-12-13"
+updatedDate: "2026-12-15"
 tags: [troubleshooting, hermes-agent, operations]
-lastVerified: "2026-12-13"
+lastVerified: "2026-12-15"
 ---
 
 Most troubleshooting pages list topics. This one lists **symptoms**: the text you are staring at, the one command that tells you what is wrong, and the fix that does not cost you your sessions.
@@ -60,7 +60,7 @@ Symptoms: the bot is silent, the platform shows the bot online, and cron output 
 1. **Is the gateway running?** `hermes gateway status`. Saved is not running — a channel can be configured and off.
 2. **Did the change need a restart?** A new channel or new credentials require one; an API key edited in `.env` for an existing channel does not.
 3. **Is it paused?** `hermes pause` halts new turns, cron fires and kanban dispatch until `hermes resume`.
-4. **Check the logs:** `hermes logs --since 15m --level WARNING`. Repeated identical tool calls show up as the loop watchdog exiting; under a service supervisor that surfaces as exit **75** (`EX_TEMPFAIL`), which means "retried", not "crashed permanently".
+4. **Check the logs:** `hermes logs --since 15m --level WARNING`. A wedged turn surfaces as the stall watchdog (`agent.session_stall_timeout`, default 300 s) notifying you — it never kills the turn — or as `agent.turn_liveness` interrupting a turn that made no progress at all. Exit **75** (`EX_TEMPFAIL`) is the separate "retry me" code: a redundant `gateway run` under a service supervisor exits 75, and so does `hermes serve` when its port is taken, so the supervisor retries instead of parking the unit.
 5. **Two agents, one host:** `hermes -p <agent> gateway status` to confirm which agent owns the port.
 
 ## Desktop or Webapp stuck on sign-in
@@ -68,7 +68,7 @@ Symptoms: the bot is silent, the platform shows the bot online, and cron output 
 - `hermes webapp` prints a **one-use, 60-second loopback link**; an expired link is normal, not a bug — run it again.
 - A non-loopback `hermes webapp` host or a `public_url` needs a sign-in provider configured; without one the page shows a sign-in screen that cannot complete.
 - Signed out in one tab does not sign out the agent; a signed-out Webapp tab can sit beside a working CLI session.
-- If the desktop app will not update itself, `hermes desktop` from a terminal rebuilds and reopens it; the update also rewrites the gateway service definition.
+- If the desktop app will not update itself, quit it and run `hermes desktop` from a terminal, or use **Update now** in **Settings → About**, to rebuild and reopen it.
 
 ## MCP tools missing
 

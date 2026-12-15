@@ -2,15 +2,15 @@
 title: "Hermes Commands Quick Reference"
 description: "Complete Hermes CLI reference — every command, subcommand, flag, and slash command organized by category with examples. Searchable, bookmarkable."
 pubDate: "2026-05-15"
-updatedDate: "2026-12-13"
+updatedDate: "2026-12-15"
 tags: ["cli", "reference", "commands", "cheatsheet"]
 keywords: [hermes commands list, hermes CLI reference, hermes cheat sheet, hermes chat commands, hermes gateway commands, hermes session commands, hermes config commands, hermes slash commands]
-lastVerified: "2026-12-13"
+lastVerified: "2026-12-15"
 ---
 
-> **TLDR:** Hermes ships 68 top-level CLI command families — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
+> **TLDR:** The official CLI reference lists 69 top-level entries (one of them, `hermes login`, deprecated in favour of `hermes auth`) — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
 
-Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-13. For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
+Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-15. For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
 
 ## Key Takeaways
 
@@ -56,8 +56,10 @@ hermes setup gateway           # Just the gateway section
 
 ```bash
 hermes model                   # Interactive model picker
-hermes login --provider nous   # OAuth login for a provider
-hermes logout                  # Clear stored auth
+hermes auth add nous           # OAuth login for a provider (credential pool)
+hermes auth list               # Show pooled credentials
+hermes auth logout anthropic   # Clear stored auth for one provider
+hermes setup --portal          # Lowest-friction unattended setup (OAuth refresh is automatic)
 ```
 
 ## Sessions
@@ -112,14 +114,19 @@ The gateway log is read with `hermes logs gateway` (it maps to `~/.hermes/logs/g
 ## Cron & Automation
 
 ```bash
+hermes cron                    # Inspect and tick the cron scheduler
 hermes cron list               # List scheduled jobs
-hermes cron create SCHEDULE    # Create a job
-hermes cron edit JOB_ID        # Edit a job
+hermes cron create "every 2h" "Check server status"   # Create a job (--skill, --workdir, --name)
+hermes cron edit JOB_ID        # Edit schedule, prompt, delivery, skills
 hermes cron pause JOB_ID       # Pause a job
 hermes cron resume JOB_ID      # Resume a job
-hermes cron run JOB_ID         # Trigger manually
+hermes cron run JOB_ID         # Trigger on the next scheduler tick
 hermes cron remove JOB_ID      # Delete a job
 hermes cron status             # Scheduler health
+hermes cron runs JOB_ID        # Run history
+hermes cron incidents          # Failed runs and deliveries
+hermes cron doctor             # Read-only fleet health check (exit non-zero on issues)
+hermes cron tick               # Run due jobs once and exit
 ```
 
 ## Profiles
@@ -337,7 +344,7 @@ Type these during an interactive chat session:
 | `/cron` | Manage cron jobs |
 | `/plugins` | List plugins |
 | `/stop` | Kill background processes |
-| `/background prompt` | Run a prompt in the background |
+| `/bg <prompt>` | Run a prompt in a separate background session |
 | `/queue prompt` | Queue for next turn |
 | `/rollback [N]` | Restore filesystem from checkpoint |
 | `/agents` | Show active subagents |
