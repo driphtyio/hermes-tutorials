@@ -1,0 +1,367 @@
+---
+title: "Hermes Agent as an On-Call DevOps Assistant: Alert Triage, Deploy Verification, and Uptime Watchdogs (2026)"
+description: "A desk-researched tutorial for solo operators using Hermes Agent for alert triage, deploy verification, and uptime watchdogs with cron and webhooks."
+pubDate: 2026-12-15
+tags: ["tutorial", "hermes-agent", "devops", "cron", "webhooks"]
+keywords: ["Hermes Agent", "on-call DevOps", "alert triage", "deploy verification", "uptime watchdog", "cron", "webhooks"]
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-on-call-devops-assistant-1797352116.webp"
+---
+
+## The night shift nobody hired
+
+If you are a solo operator running one small service, the on-call problem is usually not a lack of dashboards. It is the absence of someone who can look at an alert, check a deploy, and decide whether a ping deserves a human. Hermes Agent can be that always-available assistant for three jobs: **alert triage**, **deploy verification**, and an **uptime watchdog**.
+
+Start with the documented install path for Linux / macOS / WSL2:
+
+```bash
+curl -fsSL https://hermesagent.com/install.sh | bash
+```
+
+Then run `hermes setup --portal`, as described in the [Hermes docs](https://hermesagent.com/docs). The automation material also publishes a catalog of ready-made patterns in the [Automation Blueprints Catalog](https://hermesagent.com/docs/reference/automation-blueprints-catalog).
+
+One useful constraint up front, quoted from the [Automation Blueprints guide](https://hermesagent.com/docs/guides/automation-blueprints): "Every blueprint works with **any model** — not locked to a single provider." That matters for beginners, because you can choose the model you already understand instead of redesigning your watcher around a provider.
+
+This guide stays inside the documented commands and behaviors. It is aimed at a true beginner who wants a practical mental model first, then three blueprints to adapt carefully.
+
+## Three ways to wake the agent
+
+The automation guide defines three trigger types [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints):
+
+| Trigger | How | Tool |
+| --- | --- | --- |
+| **Schedule** | Runs on a cadence (hourly, nightly, weekly) | `cronjob_manage` tool or `/cron` slash command |
+| **GitHub Event** | Fires on PR opens, pushes, issues, CI results | Webhook platform (`hermes webhook subscribe`) |
+| **API Call** | External service POSTs JSON to your endpoint | Webhook platform (config.yaml routes or `hermes webhook subscribe`) |
+
+"All three support delivery to Telegram, Discord, Slack, SMS, email, GitHub comments, or local files." [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints)
+
+That delivery list is the practical boundary for this article. A webhook can wake the agent, a schedule can wake the agent, and the result can land in a chat channel or a local file. If you are running a small service alone, that is enough to build a useful on-call loop without inventing a larger platform.
+
+One operational detail that shapes your expectations: the same gateway process "also runs the cron scheduler, ticking every 60 seconds to execute any due jobs" [Messaging Gateway](https://hermesagent.com/docs/user-guide/messaging). So an `every 30m` watchdog fires against a 60-second tick rather than at an exact second — and the scheduler lives in the gateway process, even though delivery itself needs no gateway (see the no-agent section below).
+
+The same guide repeats the model point: "Every blueprint works with **any model** — not locked to a single provider." [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints)
+
+## Lock the front door before you open it — webhook security
+
+Before exposing any endpoint, treat webhooks as inbound untrusted traffic. The webhook documentation supports several signature schemes [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks), and the route configuration decides what is accepted.
+
+### Choose a signature scheme
+
+| Scheme | Header or fields | Documented meaning |
+| --- | --- | --- |
+| GitHub | `X-Hub-Signature-256` | HMAC-SHA256 hex digest prefixed with `sha256=` |
+| GitLab | `X-Gitlab-Token` | plain secret string match |
+| Standard Webhooks | `webhook-id`, `webhook-timestamp`, `webhook-signature` | signed content `{id}.{timestamp}.{raw_body}` with a `v1,<base64-hmac-sha256>` signature |
+| Generic V2 (recommended) | `X-Webhook-Signature-V2` + `X-Webhook-Timestamp` | HMAC-SHA256 hex digest of `<timestamp>.<body>` |
+| Generic V1 (rejected) | `X-Webhook-Signature` | signs only the body, so a captured request remains valid once its delivery identity is no longer remembered |
+
+Generic V2 is the recommended generic recipe: the timestamp is Unix seconds and "must be within ±300 seconds of the server clock, which prevents captured requests from being replayed later." [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks)
+
+Generic V1 is not merely older; it is rejected. "V1-only requests receive the same `404` as an unknown route, including on loopback." [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks) That “including on loopback” detail is important: do not use local testing as a reason to accept a scheme the gateway rejects.
+
+### Secret per route, or startup failure
+
+The docs are strict here: "Every route must have a secret — either set directly on the route or inherited from the global `secret`. Routes without a secret cause the adapter to fail at startup with an error." [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks) If a secret is configured but no recognized signature header is present, the request is rejected.
+
+The documented route configuration looks like this [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks):
+
+```
+platforms:
+  webhook:
+    enabled: true
+    extra:
+      port: 8644
+      secret: "your-global-secret"
+      routes:
+        github-pr:
+          secret: "github-webhook-secret"
+          signature: github      # only X-Hub-Signature-256
+        deploy-hook:
+          secret: "deploy-secret"
+          signature: generic     # only X-Webhook-Signature-V2 + X-Webhook-Timestamp, or Standard Webhooks
+```
+
+For development and testing only, the docs allow `"INSECURE_NO_AUTH"` to skip validation entirely. But "`INSECURE_NO_AUTH` is only accepted when the gateway is bound to a loopback host (`127.0.0.1`, `localhost`, `::1`). If it is combined with a non-loopback bind such as `0.0.0.0` or a LAN IP, the adapter refuses to start." [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks) It is not safe off loopback.
+
+### HMAC proves the sender not the payload
+
+"**HMAC validation authenticates the _sender_, not the _content_.**" [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks) A valid signature means the request came from someone holding the secret; it does not mean the JSON inside is harmless.
+
+The docs recommend hardening the capability surface: sandbox the runtime with a Docker or SSH terminal backend, or a VM; scope the toolset by disabling `terminal`, `file`, and outbound-action tools on webhook-triggered sessions; keep approvals on; and template narrowly with named fields rather than `{__raw__}`. [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks) The approval layer itself is documented separately — `approvals.mode` in `~/.hermes/config.yaml` supports three modes, and `unattended_mode: deny` is the default for webhook sessions, where no human can answer a prompt [Security](https://hermesagent.com/docs/user-guide/security). The same page notes that "`hermes webhook subscribe` deliberately does **not** accept a toolsets flag. Granting elevated tools is a manual config-file edit, so an agent creating its own subscription at runtime cannot self-grant `terminal`." [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks)
+
+### Smoke test
+
+Only after the secret and signature choices are settled, check the transport. The docs say port `8644` must be open; the route path is `http://your-server:8644/webhooks/<route-name>`; and the `/health` endpoint confirms the server is running [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks).
+
+## Blueprint 1 — Alert triage
+
+The docs describe this blueprint as: "Correlate monitoring alerts with recent changes to draft a response. Works with Datadog, PagerDuty, Grafana, or any alerting system that can POST JSON." [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints)
+
+**Trigger:** API call (webhook)
+
+```bash
+hermes webhook subscribe alert-triage \
+  --prompt "Monitoring alert received:
+Alert: {alert.name}
+Severity: {alert.severity}
+Service: {alert.service}
+Message: {alert.message}
+Timestamp: {alert.timestamp}
+
+Investigate:
+1. Search the web for known issues with this error pattern
+2. Check if this correlates with any recent deployments or config changes
+3. Draft a triage summary with:
+   - Likely root cause
+   - Suggested first response steps
+   - Escalation recommendation (P1-P4)
+
+Be concise. This goes to the on-call channel." \
+  --deliver slack
+```
+
+The prompt fields are `Alert`, `Severity`, `Service`, `Message`, and `Timestamp`. The escalation ask is explicitly `P1-P4`. Delivery goes to Slack with `--deliver slack`.
+
+For a beginner, the important design choice is that the alerting system only needs to POST JSON. The blueprint itself documents no vendor endpoints, auth flows, or payload schemas — it shows a prompt template with five named fields and nothing else. Keep the payload narrow, map only the fields you need, and let the prompt produce a short triage summary.
+
+## Blueprint 2 — Deploy verification
+
+The docs describe this blueprint as: "Trigger smoke tests after every deployment. Your CI/CD pipeline POSTs to the webhook when a deploy completes." [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints)
+
+**Trigger:** API call (webhook)
+
+```bash
+hermes webhook subscribe deploy-verify \
+  --events "deployment" \
+  --prompt "A deployment just completed:
+Service: {service}
+Environment: {environment}
+Version: {version}
+Deployed by: {deployer}
+
+Run these verification steps:
+1. Check if the service is responding: curl -s -o /dev/null -w '%{http_code}' {health_url}
+2. Search recent logs for errors: check the deployment payload for any error indicators
+3. Verify the version matches: curl -s {health_url}/version
+
+Report: deployment status (healthy/degraded/failed), response time, any errors found.
+If healthy, keep it brief. If degraded or failed, provide detailed diagnostics." \
+  --deliver telegram
+```
+
+The three verification steps are in the prompt: check whether the service responds, search recent logs for error indicators in the deployment payload, and verify the version. The report should say `healthy`, `degraded`, or `failed`, include response time and any errors found, and keep healthy deploys brief. Delivery goes to Telegram with `--deliver telegram`.
+
+The docs show the CI side using the Generic V2 headers described earlier [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks):
+
+```bash
+BODY='{"service":"api","environment":"prod","version":"2.1.0","deployer":"ci","health_url":"https://api.example.com/health"}'
+TS=$(date +%s)
+SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac 'your-secret' | cut -d' ' -f2)
+curl -X POST http://your-server:8644/webhooks/deploy-verify \
+  -H "Content-Type: application/json" \
+  -H "X-Webhook-Timestamp: $TS" \
+  -H "X-Webhook-Signature-V2: $SIG" \
+  -d "$BODY"
+```
+
+The documented classification is API call (webhook). Keep that as the classification: the CI pipeline posts JSON to the route, and the route’s prompt asks the agent to verify the deployment.
+
+## Blueprint 3 — The uptime watchdog
+
+The docs describe the uptime monitor as: "Check endpoints every 30 minutes. Only notify when something is down." [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints)
+
+**Trigger:** Schedule (every 30 min)  
+**Script path:** `~/.hermes/scripts/check-uptime.py`
+
+The documented cron schedule syntax includes these expressions [Automate with cron](https://hermesagent.com/docs/guides/automate-with-cron):
+
+| Expression | Meaning |
+| --- | --- |
+| `every 30m` | Every 30 minutes |
+| `every 2h` | Every 2 hours |
+| `0 2 * * *` | Daily at 2:00 AM |
+| `0 9 * * 1` | Every Monday at 9:00 AM |
+| `0 9 * * 1-5` | Weekdays at 9:00 AM |
+| `0 3 * * 0` | Every Sunday at 3:00 AM |
+| `0 */6 * * *` | Every 6 hours |
+
+The script records status and elapsed milliseconds for each endpoint. It uses `timeout=10`, marks exceptions as `DOWN`, treats exceptions or `>=500` as down, and prints either `OUTAGE DETECTED` or `NO_ISSUES` [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints):
+
+```python
+import urllib.request, json, time
+
+ENDPOINTS = [
+    {"name": "API", "url": "https://api.example.com/health"},
+    {"name": "Web", "url": "https://www.example.com"},
+    {"name": "Docs", "url": "https://docs.example.com"},
+]
+
+results = []
+for ep in ENDPOINTS:
+    try:
+        start = time.time()
+        req = urllib.request.Request(ep["url"], headers={"User-Agent": "Hermes-Monitor/1.0"})
+        resp = urllib.request.urlopen(req, timeout=10)
+        elapsed = round((time.time() - start) * 1000)
+        results.append({"name": ep["name"], "status": resp.getcode(), "ms": elapsed})
+    except Exception as e:
+        results.append({"name": ep["name"], "status": "DOWN", "error": str(e)})
+
+down = [r for r in results if r.get("status") == "DOWN" or (isinstance(r.get("status"), int) and r["status"] >= 500)]
+if down:
+    print("OUTAGE DETECTED")
+    for r in down:
+        print(f"  {r['name']}: {r.get('error', f'HTTP {r[\"status\"]}')} ")
+    print(f"\nAll results: {json.dumps(results, indent=2)}")
+else:
+    print("NO_ISSUES")
+```
+
+The cron job then asks the agent to summarize outages and stay quiet otherwise [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints):
+
+```bash
+hermes cron create "every 30m" \
+  "If the script reports OUTAGE DETECTED, summarize which services are down and suggest likely causes. If NO_ISSUES, respond with [SILENT]." \
+  --script ~/.hermes/scripts/check-uptime.py \
+  --name "Uptime monitor" \
+  --deliver telegram
+```
+
+This is the reasoning version of the watchdog: the script gathers facts, and the agent decides how to summarize an outage. If you do not need that reasoning layer, the no-agent mode below is the leaner pattern.
+
+## Paying for judgment, not for pings — no-agent mode
+
+"Hermes calls this **no-agent mode**. It's the cron system minus the LLM." [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+The point is cost and simplicity for mechanical checks: "No LLM call. Zero tokens, zero agent loop, zero model spend." [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only) The docs summarize the model as: "Script is the job. The script decides whether to alert. Emit output → message gets sent. Emit nothing → silent tick." [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+Interpreter rules matter. "Bash or Python. `.sh` / `.bash` files run under `bash` from `PATH` when available, otherwise `/bin/bash`; any other extension runs under the current Python interpreter." [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only) Scripts "must resolve inside `~/.hermes/scripts/`". The docs also say, "We intentionally do NOT honour `#!/...` shebangs". [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+The output-to-delivery contract is explicit [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only):
+
+| Script behavior | Result |
+| --- | --- |
+| Exit 0, non-empty stdout | stdout is delivered verbatim |
+| Exit 0, empty stdout | Silent tick — no delivery |
+| Exit 0, stdout contains `{"wakeAgent": false}` on the last line | Silent tick (shared gate with LLM jobs) |
+| Non-zero exit code | Error alert is delivered (so a broken watchdog doesn't fail silently) |
+| Script timeout | Error alert is delivered |
+
+The documented CLI shape is [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only):
+
+```bash
+hermes cron create "every 5m" \
+  --no-agent \
+  --script memory-watchdog.sh \
+  --deliver telegram \
+  --name "memory-watchdog"
+```
+
+To test and inspect jobs, the docs give `hermes cron list` and `hermes cron run <job_id>`. [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+Delivery targets can be broad [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only):
+
+```
+--deliver telegram                       # platform home channel
+--deliver telegram:-1001234567890        # specific chat
+--deliver telegram:-1001234567890:17585  # specific Telegram forum topic
+--deliver discord:#ops
+--deliver slack:#engineering
+--deliver signal:+155****4567
+--deliver local                          # just save to ~/.hermes/cron/output/
+```
+
+"No running gateway is required at script-run time for bot-token platforms (Telegram, Discord, Slack, Signal, SMS, WhatsApp)." [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+The disk alert example used `*/15 * * * *` and `THRESHOLD=90`; the venv option is `--interpreter ~/venvs/hermes-reporting/bin/python`. [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+## Reliable silence
+
+Silence is a delivery decision, not a disappearance. The cron reference says: "If the agent's final response contains `[SILENT]`, delivery is suppressed entirely. The output is still saved locally for audit (in `~/.hermes/cron/output/`), but no message is sent to the delivery target." [Cron reference](https://hermesagent.com/docs/user-guide/features/cron)
+
+The marker is brittle by design. Damaged markers also stay silent, including one dropped, extra, or swapped letter such as `[SLENT]` or `[SLIENT]`, a missing closing bracket, padding or invisible characters, code formatting, or a reply cut off mid-marker. "A reply with any other words in it ... is delivered." [Cron reference](https://hermesagent.com/docs/user-guide/features/cron)
+
+Failures are treated differently. "Failed jobs always deliver regardless of the `[SILENT]` marker — only successful runs can be silenced." [Cron reference](https://hermesagent.com/docs/user-guide/features/cron) Delivery failures are a distinct status, and "`last_delivery_error` survives silent runs." [Cron reference](https://hermesagent.com/docs/user-guide/features/cron)
+
+The same reference documents `hermes cron doctor` as a fleet health check, "Failure incidents: alert once, remind on a cooldown, acknowledge", restart-safe workers under systemd, manual runs that are asynchronous, chaining jobs with `context_from`, and `TELEGRAM_CRON_THREAD_ID`. [Cron reference](https://hermesagent.com/docs/user-guide/features/cron)
+
+## Who watches the watcher? The OS-cron fallback
+
+An agent watching your service cannot be the only thing watching the agent. The docs compare the approaches this way [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only):
+
+| Approach | What runs | When to use |
+| --- | --- | --- |
+| `cronjob --no-agent` (this page) | Your script on Hermes' schedule | Recurring watchdogs / alerts / metrics that don't need reasoning |
+| `cronjob_manage` (default, LLM) | Agent with optional pre-check script | When the message content requires reasoning over data |
+| OS cron + `curl` to a [webhook subscription](https://hermesagent.com/docs/user-guide/messaging/webhooks) | Your script on the OS schedule | When Hermes might be unhealthy (the thing you're monitoring) |
+
+The rationale is quoted verbatim: "For critical system-health watchdogs that must fire _even when the gateway is down_, use OS-level cron with a plain `curl` to a Hermes webhook subscription (or any external alerting endpoint)". [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+That is the clean boundary: use Hermes schedules for ordinary reasoning and no-agent checks; use OS-level scheduling when the health of Hermes itself is part of the risk.
+
+## Pitfalls checklist
+
+Use this dossier before turning the watcher loose:
+
+- Do not treat HMAC as content validation. It authenticates the sender, not the payload.
+- Do not accept Generic V1-only requests; the docs say they receive the same `404` as an unknown route, including on loopback.
+- Do not use `"INSECURE_NO_AUTH"` with a non-loopback bind such as `0.0.0.0` or a LAN IP; the adapter refuses to start.
+- Do not expose the webhook route before configuring a route secret or inherited global secret.
+- Do not assume `hermes webhook subscribe` accepts a toolsets flag; the docs say it deliberately does not.
+- Do not template webhook payloads around `{__raw__}`; use named fields.
+- Do not forget that each route is rate-limited to 30 requests per minute by default, with over-limit requests getting `429 Too Many Requests`. [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks)
+- Do not forget that payloads exceeding 1 MB are rejected before the body is read. [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks)
+- Do not expect empty stdout to be delivered from a no-agent script; it is a silent tick.
+- Do not assume `[SILENT]` hides failed jobs; failed jobs always deliver.
+- Do not expect shebangs to be honoured in no-agent scripts; they are intentionally not honoured.
+- Do not place no-agent scripts outside `~/.hermes/scripts/`; they must resolve inside it.
+- Do not rely only on Hermes’ own schedule to watch Hermes’ own health; the docs point to OS cron for that case.
+- Do not invent alert thresholds; the threshold example in these docs is `THRESHOLD=90` for disk.
+- Do not add vendor API details for Datadog, PagerDuty, or Grafana; the documented claim stops at any alerting system that can POST JSON.
+
+## FAQ
+
+**Can I use any model with these blueprints?**  
+Yes. The automation guide says, "Every blueprint works with **any model** — not locked to a single provider." [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints)
+
+**Which delivery channels are documented for the three trigger types?**  
+All three support Telegram, Discord, Slack, SMS, email, GitHub comments, or local files. [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints)
+
+**Is `"INSECURE_NO_AUTH"` safe if I bind to a LAN address?**  
+No. The docs say it is only accepted on loopback hosts such as `127.0.0.1`, `localhost`, and `::1`, and that a non-loopback bind causes the adapter to refuse to start. [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks)
+
+**Does a valid HMAC mean the payload is safe?**  
+No. "HMAC validation authenticates the _sender_, not the _content_." The docs recommend sandboxing, scoped tools, approvals, and narrow templates. [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks)
+
+**What happens when a no-agent script exits with status 0 and empty stdout?**  
+It is a silent tick: no delivery. Non-empty stdout is delivered verbatim, and non-zero exits or script timeouts produce error alerts. [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+**Does `[SILENT]` suppress failed jobs?**  
+No. Failed jobs always deliver regardless of the marker; only successful runs can be silenced. [Cron reference](https://hermesagent.com/docs/user-guide/features/cron)
+
+**When should I use OS cron instead of a Hermes schedule?**  
+Use OS-level cron for critical system-health watchdogs that must fire even when the gateway is down. [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only)
+
+**What happens if a route has no secret?**  
+Routes without a secret cause the adapter to fail at startup with an error. [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks)
+
+## The Bottom Line
+
+For a solo operator with one small service, Hermes is a strong fit for the parts of on-call work that need a short judgment: drafting an alert triage summary, checking deploy verification output, and deciding whether an uptime result deserves a message. No-agent mode is the right choice when the script itself is the job and the output is already the alert.
+
+The position here is simple: use Hermes for reasoning over operational data, use no-agent mode for mechanical watchdogs, and use OS cron when Hermes’ own health is part of what you are watching. That is a design judgment based on the docs, not a measured-reliability claim.
+
+## How This Guide Was Built
+
+This guide was assembled by desk research only, with no hands-on testing. The source set was the Hermes documentation pages and public repository page: [Docs](https://hermesagent.com/docs), [GitHub repository](https://github.com/NousResearch/hermes-agent), [Automation Blueprints](https://hermesagent.com/docs/guides/automation-blueprints), [Webhooks](https://hermesagent.com/docs/user-guide/messaging/webhooks), [Cron script-only](https://hermesagent.com/docs/guides/cron-script-only), [Cron reference](https://hermesagent.com/docs/user-guide/features/cron), [Automate with cron](https://hermesagent.com/docs/guides/automate-with-cron), and [Automation Blueprints Catalog](https://hermesagent.com/docs/reference/automation-blueprints-catalog).
+
+The following are not established by those sources and are not asserted here as fact:
+
+- pricing, tiers, or cost figures
+- cloud-hosting behaviour
+- SLO/SLA or error-budget math
+- uptime percentages
+- recommended alert thresholds beyond the disk `THRESHOLD=90` example
+- PagerDuty/Datadog/Grafana endpoint, auth, and payload specifics
+- how alert triage internally correlates alerts with recent changes
+- what the `curl` POST to a webhook does if the gateway itself is down
