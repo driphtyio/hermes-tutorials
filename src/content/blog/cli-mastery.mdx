@@ -2,9 +2,9 @@
 title: "CLI Mastery — Hermes Agent Commands and Flags"
 description: "Master Hermes CLI commands, flags, TUI mode, session handling, and slash commands. Configure plugins, skills, and health checks for smooth automation."
 pubDate: "2026-07-17"
-updatedDate: "2026-12-15"
+updatedDate: "2026-12-17"
 tags: ["cli", "commands", "hermes-agent", "quickstart"]
-lastVerified: "2026-12-15"
+lastVerified: "2026-12-17"
 ---
 
 Hermes Agent ships with a powerful command-line interface (CLI) that lets you interact with LLMs, manage sessions, configure models, and extend functionality through plugins and skills. This guide walks you through every flag, sub-command, and best practice for both interactive and automated workflows.
@@ -18,9 +18,9 @@ The Hermes CLI is the primary entry point for all local LLM interactions. It can
 | Mode | Command | Typical Use-Case |
 |------|---------|------------------|
 | **Interactive** | `hermes` | Launches a REPL-style chat where you type and receive responses in real time |
-| **Query (non-interactive)** | `hermes chat -q "<prompt>"` | One-off query useful for scripts, CI pipelines, or quick lookups |
+| **Query (non-interactive)** | `hermes chat --oneshot -q "<prompt>"` | Answer once and exit — for scripts, CI pipelines, or quick lookups. Without `--oneshot`, `-q` seeds an interactive session on a real TTY |
 | **Scripted one-shot** | `hermes -z "<prompt>"` | Final answer text only — no banner, no spinner, nothing else on stdout |
-| **TUI (Terminal UI)** | `hermes --tui` | Full-screen, curses-based UI with panels for history, context, and model selection |
+| **TUI (Terminal UI)** | `hermes --tui` | Ink terminal UI: modal overlays for the model and session pickers, a live session panel, non-blocking input, mouse-friendly selection |
 
 Global options apply to every subcommand: `-p/--profile <name>`, `-r/--resume <session>`,
 `-c/--continue [name]`, `--in <dir>`, `-w/--worktree`, `--yolo`, `--tui` / `--cli`,
