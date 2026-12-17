@@ -1,0 +1,121 @@
+---
+title: "Hermes Agent state.db Housekeeping: prune vs optimize vs optimize-storage (2026)"
+description: "prune removes rows but usually returns no disk space; optimize does. What optimize-storage and archive really do, and the two traps in the 90-day filter."
+pubDate: "2026-12-17"
+tags: ["hermes", "guide"]
+keywords: [hermes state.db, prune vs optimize, optimize-storage, sessions archive, retention_days, state database size, sqlite vacuum hermes, session storage recovery]
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-state-db-housekeeping-2026-1797530095.webp"
+---
+
+If `~/.hermes/state.db` keeps growing, the short answer is this: `prune` removes rows but usually does not give disk space back to the operating system. `optimize` is the step that returns freed space to the disk. `optimize-storage` is a separate layout migration of the search index, not a general cleanup. `archive` hides sessions and deletes nothing, so it does not reclaim space at all. Run them in that order, behind a backup and a dry run, with every writer stopped for the steps that rewrite the store.
+
+This guide is built from the official Hermes documentation. We did not execute the reclaim commands while writing it.
+
+## Which Hermes release
+
+This guide covers the 1.0.x stable line. The [Hermes Agent release list](https://github.com/NousResearch/hermes-agent/releases) currently marks v1.0.6 as *Latest*. Check your installed version against that list before you start.
+
+## The four verbs
+
+| Command | What it does | What it does not do |
+|---|---|---|
+| `hermes sessions prune` | Deletes **only ended** sessions. Active sessions are never pruned. | Does not shrink the file by itself. The [Sessions](https://hermesagent.com/docs/user-guide/sessions) page says deleted history frees space inside `state.db`. |
+| `hermes sessions optimize` | "Reclaim disk space: merge FTS5 index segments + VACUUM. Non-destructive — no session data changes." ([CLI commands reference](https://hermesagent.com/docs/reference/cli-commands)) | Does not delete sessions. |
+| `hermes sessions optimize-storage` | "Migrate the full-text search index to the compact v23 external-content layout; on large databases this reclaims a large fraction of `state.db`." ([CLI commands reference](https://hermesagent.com/docs/reference/cli-commands)) | Is not a general vacuum and is not the first step. |
+| `hermes sessions archive` | Takes the same filters as prune but soft-hides matches. Messages and search stay intact. ([Sessions](https://hermesagent.com/docs/user-guide/sessions)) | Deletes nothing, so it does not reclaim disk space. |
+
+## Why deleting is not enough
+
+The [Sessions](https://hermesagent.com/docs/user-guide/sessions) page states the key fact directly: deleted history frees space inside `state.db`, and the automatic VACUUM rarely triggers after a single prune. You must run `hermes sessions optimize` to give that space back to the disk. A prune without an optimize can leave the file the same size on disk while the free pages sit unused inside it.
+
+`optimize-storage` is a different kind of step. The [CLI commands reference](https://hermesagent.com/docs/reference/cli-commands) describes it as a migration to the compact v23 external-content full-text index layout. It can reclaim a large fraction of the file on large databases, but it is a layout change. Treat it as a deliberate, separate operation after `optimize`, not as the routine fix.
+
+## Trap 1: any filter drops the 90-day default
+
+A bare `hermes sessions prune` keeps the 90-day default age bound. Any filter suppresses that default. The [Sessions](https://hermesagent.com/docs/user-guide/sessions) page gives the example that `prune --source cron` matches every cron session at every age.
+
+Two habits prevent surprises:
+
+- Always preview first with `--dry-run`. Every run without `--yes` shows the match count and the oldest and newest matching session before it asks.
+- Remember that pinned rows are protected unless you pass `--include-pinned`, and archived rows are excluded unless you pass `--include-archived`.
+
+Compression lineage also matters. A conversation that compression split into several sessions "is pruned as a unit: its older segments stay while any later segment does." So a filter that matches an old segment does not remove the whole conversation while a later segment still qualifies. The [Session storage (developer)](https://hermesagent.com/docs/developer-guide/session-storage) page explains that lineage runs through `parent_session_id`.
+
+## Trap 2: the refusal guard
+
+`optimize`, `optimize-storage` and `prune` rewrite the store and refuse while another process holds the database. The [Session storage recovery](https://hermesagent.com/docs/user-guide/session-storage-recovery) page prints this example:
+
+```
+Refusing `hermes sessions optimize-storage`: another process is using ~/.hermes/state.db.
+  PID 41230 (hermes gateway run): state.db, state.db-shm, state.db-wal
+  PID 41355 (hermes serve --profile work): state.db-wal
+Rewriting the database under a live writer is how every agent ends up refusing turns with the
+retired state.db-wal error. Nothing is lost.
+Stop them first (`hermes gateway stop`, quit the Desktop app, pause cron), then re-run.
+Override with --force if you accept the risk.
+```
+
+The page's remedy has three steps:
+
+1. Quit every process. Restarting one is not enough. Stop the gateway with `hermes gateway stop`, quit the Desktop app, run `hermes dashboard --stop`, and pause cron.
+2. Run `hermes doctor`. It prints each remaining holder as `PID N (command)`. While a holder exists, it skips health probes and `--fix` work.
+3. Start one process and resume.
+
+Two exceptions matter here:
+
+- `--dry-run` previews are never blocked.
+- `prune` is the exception while the gateway runs. The gateway shows a read-only preview and performs the deletes itself, skipping sessions with a turn still running. Prune refuses only when no gateway runs and another process holds the database.
+
+`--force` runs anyway. The docs say to use it only for processes you know are idle.
+
+## Do not do these
+
+The [Session storage recovery](https://hermesagent.com/docs/user-guide/session-storage-recovery) page lists these rules:
+
+- Do not run `hermes doctor --fix` while processes are running.
+- Never delete `state.db-wal` or `state.db-shm`. The log holds committed conversations that are not yet in `state.db`.
+- Never copy `state.db` alone. Use `hermes backup` or `hermes sessions recover`.
+- Do not ask the agent to repair its own store.
+
+A large `-wal` file is normal while the gateway or Desktop is running. It shrinks at the next checkpoint.
+
+## Safe order of operations
+
+1. **Back up.** Run `hermes backup`. The [Backup & Transfer](https://hermesagent.com/docs/user-guide/backup-and-transfer) page says it zips configuration, skills, sessions and data, excluding the codebase. The `--quick` flag covers critical state files only. For a fuller picture of backups and rollback, see the [Hermes backup and checkpoints guide](/blog/hermes-backup-checkpoints-guide/). Checkpoints are a file-restore mechanism for project files, not a session-store backup.
+2. **Preview.** Run your prune command with `--dry-run` and read the count and the oldest and newest matches.
+3. **Stop writers.** Before any store-rewriting verb, follow the three-step remedy above. If a step is refused, the [troubleshooting guide](/blog/troubleshooting/) covers the common failure paths.
+4. **Optimize.** Run `hermes sessions optimize`. It is non-destructive.
+5. **Verify.** Check the result before going further. The pack does not give a specific verification command, so confirm with your own check of the file and your session list.
+6. **Only then prune or archive.** Run `hermes sessions prune` with your filters if you accept losing ended sessions. Use `archive` if you only want sessions out of listings while keeping messages and search. Run `optimize` again afterward so the freed space reaches the disk.
+7. **Consider `optimize-storage` separately.** Use it only if you have decided you want the v23 index layout, and treat it as its own operation with its own checks.
+
+## Why the store grows
+
+The [Session storage (developer)](https://hermesagent.com/docs/developer-guide/session-storage) page says that in-place compaction archives old rows by setting `active=0` and inserts the retained context as `active=1`. A protected message can legitimately appear in both generations with identical content and timestamp. The docs warn: "Do not delete these archive rows as duplicates." The [context compression and caching](https://hermesagent.com/docs/developer-guide/context-compression-and-caching) page identifies the compression engine as the mechanism behind these archived generations.
+
+The docs do not give a size for tool-role messages, so this guide cannot say how much space they take. They do provide `--min-tool-calls` and `--max-tool-calls` filters for selecting sessions by tool activity.
+
+The [Sessions](https://hermesagent.com/docs/user-guide/sessions) page documents one failure mode of never pruning: "a 384 MB `state.db` with ~1000 sessions slowing down FTS5 inserts and `/resume` listing." That is the documentation's example, not a measurement from this guide.
+
+## Automation you should know about
+
+- **Auto-prune** is off by default. When `sessions.auto_prune` is on, ended sessions inactive for `sessions.retention_days` (default 90) are pruned at CLI, gateway, or cron startup. Active sessions are never auto-pruned.
+- **Idle sweep** is off by default. When `sessions.auto_archive` is on, sessions idle for `sessions.auto_archive_days` (default 3) are hidden, not deleted. Pinned sessions are exempt, and a hidden chat returns when resumed.
+- **Stale open sessions.** Each auto-prune pass closes open rows from state-owned sources (`cli`, `cron`, `kanban`, `acp`, `api_server`, `subagent`, `tool`, and `recovered` placeholders) whose last activity is older than `retention_days`. Closing is non-destructive and sets `end_reason: startup_orphan_reap`.
+- **One deletion exception.** An untitled, message-less open row from a fire-driven source (`cron`, `kanban`, `subagent`, `tool`, `recovered`) idle for 24 hours or more is deleted outright.
+- **Low-disk prompt.** While `config.yaml` has no `sessions.auto_prune` key, Hermes checks the disk holding `state.db` at session start. When free space is under 2 GB, or under 10% with less than 20 GB left, it asks once. Answer with `/autoprune on|off|later`.
+- **Retention validation.** `sessions.retention_days` must be a whole number of 0 or more. A negative or missing value is rejected, and the sweep is skipped with a warning.
+
+If you turn on auto-prune, the docs' guidance on ended sessions and the dry-run habit still applies. Automation runs the same retention rules without your preview.
+
+## What not to use for bulk cleanup
+
+Do not use `sessions delete` for bulk cleanup. The pack's guidance points to prune with filters, archive for hiding, and optimize for reclaiming space. Keep deletion of individual sessions for targeted cases.
+
+## How This Guide Was Built
+
+This article draws on nine pages fetched on 2026-12-17: the [Sessions](https://hermesagent.com/docs/user-guide/sessions) user guide, [Session storage recovery](https://hermesagent.com/docs/user-guide/session-storage-recovery), [Session storage (developer)](https://hermesagent.com/docs/developer-guide/session-storage), [State database and FTS recovery](https://hermesagent.com/docs/developer-guide/state-db-recovery), the [CLI commands reference](https://hermesagent.com/docs/reference/cli-commands), [Backup & Transfer](https://hermesagent.com/docs/user-guide/backup-and-transfer), [Context compression and caching](https://hermesagent.com/docs/developer-guide/context-compression-and-caching), [Checkpoints and /rollback](https://hermesagent.com/docs/user-guide/checkpoints-and-rollback), and the [Hermes Agent release list](https://github.com/NousResearch/hermes-agent/releases). Every command, figure and behavior comes from those pages. We did not execute the reclaim commands while writing this guide, and no byte counts or timings here were measured on our own systems.
+
+## The Bottom Line
+
+To get disk space back, run `prune` only with filters you have previewed, then run `optimize` to return freed space to the disk. Back up first, stop the gateway and other writers before store-rewriting verbs, and never delete the `-wal` or `-shm` files or copy `state.db` by itself. Use `optimize-storage` only as a deliberate index-layout migration, and use `archive` to hide sessions, not to free space.
