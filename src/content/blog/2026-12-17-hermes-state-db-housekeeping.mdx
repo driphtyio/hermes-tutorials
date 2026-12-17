@@ -85,7 +85,7 @@ A large `-wal` file is normal while the gateway or Desktop is running. It shrink
 2. **Preview.** Run your prune command with `--dry-run` and read the count and the oldest and newest matches.
 3. **Stop writers.** Before any store-rewriting verb, follow the three-step remedy above. If a step is refused, the [troubleshooting guide](/blog/troubleshooting/) covers the common failure paths.
 4. **Optimize.** Run `hermes sessions optimize`. It is non-destructive.
-5. **Verify.** Check the result before going further. The pack does not give a specific verification command, so confirm with your own check of the file and your session list.
+5. **Verify.** Run `hermes doctor`. It reports store health, prints any process still holding `state.db` as `PID N (command)`, and prints the explicit repair command when the search index has been detached. Note what the automatic reclaim will and will not do: after a prune that removed rows, `state.db` is `VACUUM`ed only when **both** gates pass — at least `sessions.min_vacuum_interval_days` (default 30) since the last successful `VACUUM`, and more than 25% of the file's pages reclaimable (`PRAGMA freelist_count / page_count`). A dense file never pays for a full rewrite to reclaim a few MB.
 6. **Only then prune or archive.** Run `hermes sessions prune` with your filters if you accept losing ended sessions. Use `archive` if you only want sessions out of listings while keeping messages and search. Run `optimize` again afterward so the freed space reaches the disk.
 7. **Consider `optimize-storage` separately.** Use it only if you have decided you want the v23 index layout, and treat it as its own operation with its own checks.
 
@@ -110,7 +110,7 @@ If you turn on auto-prune, the docs' guidance on ended sessions and the dry-run 
 
 ## What not to use for bulk cleanup
 
-Do not use `sessions delete` for bulk cleanup. The pack's guidance points to prune with filters, archive for hiding, and optimize for reclaiming space. Keep deletion of individual sessions for targeted cases.
+There is no bulk-delete verb in the documented CLI. Cleanup is `hermes sessions prune` with filters, `archive` for hiding sessions while keeping messages and search, and `optimize` for returning freed space to disk. The one dated export path, `export --delete-after-verified`, takes a single `--session-id`, so it is not a bulk tool either.
 
 ## How This Guide Was Built
 
