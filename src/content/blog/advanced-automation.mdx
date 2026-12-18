@@ -2,12 +2,14 @@
 title: "Advanced Automation — The Six Primitives and Where Each One Lives"
 description: "A map of Hermes automation: cron, loops, webhooks, MCP, hooks and the kanban dispatcher — one correct example each, plus the guardrails that actually exist."
 pubDate: 2026-07-17
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-18"
 tags: [automation, cron, mcp, hermes-agent, quickstart]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-18"
 ---
 
 Hermes has six automation surfaces, and they fail in different ways, so the first decision is which one the job needs. This page is the map: what each surface is for, the one call that proves you have it working, and a link to the post that goes deep.
+
+> **Correction, 2026-12-18:** this page previously called the cron tool `cronjob(...)`. The current name is `cronjob_manage(...)`; `cronjob` still resolves as an alias, but new code should use the current name.
 
 > **Correction, 2026-12-11:** earlier versions of this page documented a `cronjob` JSON action schema with `operation`/`params`, an MCP config in `hermes.config.json` with a `mcpServers` key, a "Guardian Watchdog" subsystem with Strict/Autonomous modes, and a "Master Blueprint" pipeline format. None of those exist. The forms below are the current ones.
 
@@ -15,7 +17,7 @@ Hermes has six automation surfaces, and they fail in different ways, so the firs
 
 | You need | Surface | Entry point |
 |---|---|---|
-| Something to happen on a schedule | Cron | `cronjob(action="create", …)` · `hermes cron` |
+| Something to happen on a schedule | Cron | `cronjob_manage(action="create", …)` · `hermes cron` |
 | A prompt to repeat while you watch | Loops | `/loop 10m <prompt>` |
 | An external service to trigger work | Webhooks | `platforms.webhook.extra.routes` |
 | The agent to reach a tool or data source | MCP servers | `mcp_servers:` in `config.yaml` · `hermes mcp add` |
@@ -25,7 +27,7 @@ Hermes has six automation surfaces, and they fail in different ways, so the firs
 ## Cron
 
 ```python
-cronjob(
+cronjob_manage(
     action="create",
     schedule="0 9 * * *",          # or "every 6h", "every 1d at 09:00"
     prompt="Audit open PRs, summarise CI health, post to #eng",
@@ -34,7 +36,9 @@ cronjob(
 )
 ```
 
-From a shell, the same thing: `hermes cron create "every 1d at 09:00" "…" --workdir …`. A job can preload skills (`skill="blogwatcher"` or `skills=[…]`) instead of inlining the procedure into the prompt.
+The agent-side tool is `cronjob_manage`; `cronjob` still resolves as an alias for older sessions.
+
+From a shell, the same thing: `hermes cron create "every 1d at 09:00" "…" --workdir …`. A job can preload skills (`skills=["blogwatcher"]`) instead of inlining the procedure into the prompt.
 
 Never patch `~/.hermes/cron/jobs.json` — use the tool, `hermes cron`, or `/cron`, which go through the supported API. The scheduler ticks every 60 seconds.
 
@@ -81,7 +85,7 @@ mcp_servers:
       GITHUB_PERSONAL_ACCESS_TOKEN: "…"
 ```
 
-For remote or OAuth servers, `hermes mcp add NAME --url https://…/mcp --auth oauth`. Disabling a server keeps it in config so you can re-enable it; changes take effect on the next gateway restart.
+For remote or OAuth servers, `hermes mcp add NAME --url https://…/mcp --auth oauth`. Disabling a server keeps it in config so you can re-enable it. A newly added server loads into a running session with `/reload mcp`; otherwise the change applies when the gateway next starts.
 
 ## Shell hooks
 
