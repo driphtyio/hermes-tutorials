@@ -2,9 +2,9 @@
 title: "CLI Mastery — Hermes Agent Commands and Flags"
 description: "Master Hermes CLI commands, flags, TUI mode, session handling, and slash commands. Configure plugins, skills, and health checks for smooth automation."
 pubDate: "2026-07-17"
-updatedDate: "2026-12-17"
+updatedDate: "2026-12-18"
 tags: ["cli", "commands", "hermes-agent", "quickstart"]
-lastVerified: "2026-12-17"
+lastVerified: "2026-12-18"
 ---
 
 Hermes Agent ships with a powerful command-line interface (CLI) that lets you interact with LLMs, manage sessions, configure models, and extend functionality through plugins and skills. This guide walks you through every flag, sub-command, and best practice for both interactive and automated workflows.
@@ -236,9 +236,12 @@ hermes chat -q "List all TODO items in the repo." --format stream-json \
 
 ### Exit codes
 
-For a one-shot run the process exit code reports the turn's outcome: `0` completed, `1` failed or
-stopped partway (iteration budget, credentials, no text), `130` interrupted. Judge the run by the
-exit code, not by whether stdout is non-empty.
+For a one-shot run the process exit code reports the turn's outcome, and the two surfaces number
+failures differently. `hermes chat -q` / `-Q`: `0` completed (even when the turn produced no text),
+`1` failed, stopped partway or hit the iteration budget. `hermes -z`: `0` completed, `2` failed,
+stopped partway or a usage error before the run, `1` a completed turn that produced no text at all.
+Both report `130` when interrupted. Judge the run by the exit code, not by whether stdout is
+non-empty.
 
 ## Companion Guides
 
