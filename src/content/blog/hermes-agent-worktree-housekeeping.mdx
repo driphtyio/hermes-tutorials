@@ -1,0 +1,109 @@
+---
+title: "Hermes Agent Worktree Housekeeping: What hermes worktree list Reaps and What prune Actually Removes (2026)"
+description: "Hermes worktree list and prune disagree in three reproducible ways on v1.0.2. A reproduction-driven guide to deleting stale worktrees safely."
+pubDate: "2026-12-18"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-agent-worktree-housekeeping-1797612540.webp"
+tags: ["hermes-agent", "git-worktrees", "worktree-prune", "developer-tools"]
+lastVerified: "2026-12-18"
+draft: false
+---
+
+`hermes worktree list` is an audit: it walks every tree in `.worktrees/` and prints a verdict, a reason, and a total of how much disk is "reclaimable now via `hermes worktree prune`". `hermes worktree prune` is the attended reclaim: it prints the same audit *plus* an age-tiered sweep table, applies an in-use gate that `list` does not have, and actually deletes. On Hermes Agent v1.0.2 (2026.9.24) those two commands disagree in three specific, reproducible ways.
+
+**Author note:** this is for developers running many parallel Hermes sessions who now have a `.worktrees/` directory full of stale trees and are unsure what is safe to delete. I ran these commands on Hermes Agent v1.0.2, on a throwaway repo with four trees, recorded 2026-12-18; `hermes --version` prints `Hermes Agent v1.0.2 (2026.9.24) · stable`. The documented contract cited throughout comes from the official [Git Worktrees guide](https://hermes-agent.nousresearch.com/docs/user-guide/git-worktrees).
+
+## The four verdicts
+
+The throwaway repo had four trees: `merged-clean` (merged into main, working tree clean), `dirty-tracked` (merged, then one tracked file edited), `dirty-untracked` (merged, one untracked file), `unpushed-commit` (one commit not merged and not pushed, no remote configured). Step 1 — `hermes worktree list`:
+
+```
+TREE                                AGE   SIZE VERDICT       REASON
+dirty-tracked                      0.0d     1M keep          uncommitted tracked changes (real work)
+dirty-untracked                    0.0d     1M reap-archive  merged/pushed; 1 untracked file(s) will be archived
+merged-clean                       0.0d     1M reap          clean and fully merged/pushed
+unpushed-commit                    0.0d     1M keep          unpushed commits not found upstream
+
+4 tree(s), 4M total — 2M reclaimable now via `hermes worktree prune`.
+```
+
+`reap` means the tree is clean and fully merged/pushed. `reap-archive` means merged/pushed but carrying an untracked file, so the archive happens first. `keep` shows up twice for two unrelated reasons: uncommitted tracked changes ("real work") and unpushed commits not found upstream.
+
+Per the guide, Hermes sweeps every repository it made a worktree in, at `hermes -w` startup and every 6 hours from the cron ticker. Age tiers: `hermes-*`/`subagent-*` trees at 24 h, named trees at 72 h. Idle past its tier and clean+merged/pushed → removed. Idle past its tier with uncommitted changes or unpushed commits → archived, then removed. Never touched: a live hermes lock owner or any live process whose cwd is inside the tree; file/HEAD/reflog activity younger than the tier; Kanban `t_<hex>` trees; submodules; embedded repositories; commits held only by per-worktree refs; an untracked file over `worktrees.archive_max_file_mb`.
+
+## The two print-engines in one `prune`
+
+Step 2 — `hermes worktree prune --dry-run`:
+
+```
+TREE                                        IDLE  DECISION             REASON
+dirty-tracked                               0.0h  skip-young           younger than its age tier
+dirty-untracked                             0.0h  skip-young           younger than its age tier
+merged-clean                                0.0h  skip-young           younger than its age tier
+unpushed-commit                             0.0h  skip-young           younger than its age tier
+Sweep totals: skip-young=4
+
+Preserved 2 tree(s) with real work:
+  dirty-tracked: uncommitted tracked changes (real work)
+  unpushed-commit: unpushed commits not found upstream
+Attended reclaim (`hermes worktree prune` only; the automatic sweep is the table above):
+  would remove dirty-untracked (merged/pushed; 1 untracked file(s) will be archived)
+  would remove merged-clean (clean and fully merged/pushed)
+2 action(s) planned.
+```
+
+Here is the sharp finding: the same young trees that `list` called `reap` and `reap-archive` are `skip-young` in the sweep table, yet the attended-reclaim block underneath still plans to remove two of them. Two decision engines print in one command — the age-tiered automatic sweep (which is refusing everything because nothing is 24 h old yet) and the attended reclaim (which acts now, on the verdicts). The `skip-young=4` total and the `2 action(s) planned` total describe different jobs.
+
+## The in-use gate lives only in `prune`
+
+With a live `sleep` process whose cwd was inside a clean+merged tree named `live-clean`:
+
+- `hermes worktree list` still printed `live-clean 0.0d 1M reap clean and fully merged/pushed` and counted it as reclaimable.
+- `hermes worktree prune` at the same moment printed "Nothing to reclaim — all trees/branches carry real work or are in use." and did **not** remove `live-clean`.
+- After the process exited, `hermes worktree prune --dry-run` printed "would remove live-clean (clean and fully merged/pushed)".
+
+So `list`'s "reclaimable" figure is a verdict-level estimate; only `prune` applies the live-process check the guide documents.
+
+## Archive and restore: two different archives
+
+Step 3 — `hermes worktree prune` (real run):
+
+```
+TREE                                        IDLE  DECISION             REASON
+dirty-tracked                               0.0h  skip-young           younger than its age tier
+dirty-untracked                             0.0h  skip-young           younger than its age tier
+merged-clean                                0.0h  skip-young           younger than its age tier
+unpushed-commit                             0.0h  skip-young           younger than its age tier
+Sweep totals: skip-young=4
+
+Attended reclaim (`hermes worktree prune` only; the automatic sweep is the table above):
+  archived 1 untracked file(s) → /home/techgeek/.hermes/archive/worktree-prune/dirty-untracked-20261218-083351
+  removed dirty-untracked
+  removed merged-clean
+3 action(s) done.
+```
+
+Step 4 — `hermes worktree list` after prune:
+
+```
+TREE                                AGE   SIZE VERDICT       REASON
+dirty-tracked                      0.0d     1M keep          uncommitted tracked changes (real work)
+unpushed-commit                    0.0d     1M keep          unpushed commits not found upstream
+
+2 tree(s), 2M total — 0M reclaimable now via `hermes worktree prune`.
+```
+
+The observed archive detail matters: the untracked file was copied to `~/.hermes/archive/worktree-prune/dirty-untracked-<ts>/note.txt` as plain files under `$HERMES_HOME`, not a git ref. `hermes worktree restore dirty-untracked` then failed with "no archive named dirty-untracked". Only a `refs/hermes/archive/<tree>` snapshot — the automatic-sweep / exit-time Archive path described in the guide — is restorable by name, and that is the path behind `archive_dirty: true` (with `archive_max_file_mb: 50`, `archive_retention_days: 30`, `max_total_gb: 0`). Also worth knowing: each worktree keeps its own checkpoint history derived from the worktree path, and checkpoint data under `~/.hermes/checkpoints/` is not automatically pruned when a worktree is removed — see the [Checkpoints and rollback guide](https://hermes-agent.nousresearch.com/docs/user-guide/checkpoints-and-rollback).
+
+## The failure mode
+
+Skipping `prune` lets idle trees accumulate, and each carries its own `node_modules`/`.venv`, so disk is the real cost. The sharper trap: on v1.0.2 an attended `prune` will **not** reclaim a tree whose only difference is an unpushed commit ("unpushed commits not found upstream") or tracked uncommitted changes — it preserves them and reports "0M reclaimable". A parallel-agent user can run `prune` forever and still keep growing, because the trees they actually need to resolve are the ones prune refuses to touch. The fix is to push or merge first, so the tree becomes clean+merged and reads `reap`, or to let the age-tiered automatic sweep archive-and-remove it after the 24 h / 72 h tier. And `list`'s reclaimable total overstates what `prune` will remove whenever a process is still live inside a tree.
+
+One flag-surface note: `hermes worktree prune --help` on v1.0.2 lists `--repo`, `--json`, `--older-than DAYS`, `--dry-run`, `--trees-only`, `--branches-only`. It does **not** list `--emergency`, which the docs site describes for newer builds.
+
+## Reproduce it checklist
+
+1. `hermes --version` — confirm `Hermes Agent v1.0.2 (2026.9.24) · stable`.
+2. Against a throwaway repo with the four tree states above, run `hermes worktree list`; note the verdicts and the reclaimable total.
+3. Run `hermes worktree prune --dry-run`; note `Sweep totals: skip-young=4` versus `2 action(s) planned`.
+4. Run `hermes worktree prune`, then `hermes worktree list` again; confirm only the two `keep` trees remain and the total reads `0M reclaimable`.
+5. Try `hermes worktree restore dirty-untracked` to see the archive-by-name failure, then start a `sleep` inside a clean+merged tree and re-run `list` versus `prune --dry-run` to see the gate.
