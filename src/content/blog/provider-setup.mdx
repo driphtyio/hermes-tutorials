@@ -2,12 +2,14 @@
 title: "Provider Setup 2026: Connecting 100+ LLMs to Hermes Agent"
 description: "Connect Hermes Agent to providers: Nous Portal OAuth, API-key providers, credential pools, fallback chains, local models and OpenRouter routing."
 pubDate: 2026-07-17
-updatedDate: 2026-11-11
-lastVerified: 2026-11-11
+updatedDate: "2026-12-19"
+lastVerified: "2026-12-19"
 tags: [guide, hermes-agent, providers, oauth, credential-pools, openrouter]
 ---
 
-Hermes Agent reaches models through one configuration layer: a provider ID, a credential, and a model name. Everything below comes from the official Hermes documentation pages listed at the end, fetched 2026-11-11. Where the documentation is silent, this guide says so instead of filling the gap.
+> **Correction, 2026-12-19:** this page previously listed **Qwen Portal OAuth** as a working subscription path and said Google consumer Gemini had "no documented path". Both were wrong: Qwen ended the OAuth free tier on 2026-04-15, so `qwen-oauth` only reads an existing `~/.qwen/oauth_creds.json` token and new logins cannot complete — use Alibaba Cloud (Token Plan / Coding Plan) or Qwen Cloud instead. And `hermes model` → **Sign in with Google (AI Ultra)** does exist for Google AI Ultra subscribers. Both rows below are corrected.
+
+Hermes Agent reaches models through one configuration layer: a provider ID, a credential, and a model name. Everything below comes from the official Hermes documentation pages listed at the end, fetched 2026-11-11 and re-checked against the docs corpus on 2026-12-19. Where the documentation is silent, this guide says so instead of filling the gap.
 
 ## Provider Overview
 
@@ -17,7 +19,7 @@ This guide groups providers into five practical families. The distinctions matte
 | --- | --- | --- | --- |
 | Nous Portal | OAuth login (`hermes setup --portal`, `hermes auth add nous`) | 300+ frontier agentic models plus the Tool Gateway | "The recommended way to run Hermes Agent"; paid subscribers: "No extra API keys needed" |
 | First-class API-key providers | An API key in `~/.hermes/.env`, then `--provider <id>` | Dedicated provider IDs with documented example models | Ten providers accept base-URL override env vars; Fireworks endpoint changes go through `model.base_url` in `config.yaml` |
-| OAuth / subscription providers | Browser or device-code login (`hermes model`) | Anthropic OAuth, ChatGPT/Codex OAuth, xAI Grok OAuth, Qwen Portal OAuth | Claude Pro cannot use the OAuth path; Vertex AI uses GCP billing |
+| OAuth / subscription providers | Browser or device-code login (`hermes model`) | Anthropic OAuth, ChatGPT/Codex OAuth, xAI Grok OAuth, MiniMax OAuth, Google AI Ultra | Claude Pro cannot use the OAuth path; Vertex AI uses GCP billing |
 | Local / self-hosted endpoints | `hermes model` → "Custom endpoint (self-hosted / VLLM / etc.)" or a `model:` block in `config.yaml` | Any OpenAI-compatible server you run yourself | `api_key` may be left empty for local servers |
 | Gateways | API key or cloud credentials | `ai-gateway`, `openrouter` | OpenRouter alone supports `provider_routing` |
 
@@ -58,7 +60,9 @@ For plan-dependent logins, the documentation is explicit about what is and is no
 | Claude Pro | No — Pro subscribers cannot use the OAuth path; use `ANTHROPIC_API_KEY` | Pay-per-token billing against that key's organization | Any Claude subscription allowance | — |
 | ChatGPT / Codex plan OAuth | Yes — `hermes model` → ChatGPT or Codex Subscription | _Not currently documented_ | _Not currently documented_ | Eligible plan tiers are _not currently documented_ |
 | xAI SuperGrok / X Premium+ OAuth | Yes — browser OAuth, no API key needed | Subscription quota (documented for X Search); inference quota semantics _not currently documented_ | API spend, when OAuth credentials are configured and preferred | `HTTP 403` after a successful login — xAI restricts OAuth API access to specific tiers; workaround is an `XAI_API_KEY` |
-| Google consumer Gemini | No documented path — `gemini` is API-key only (`GOOGLE_API_KEY` / `GEMINI_API_KEY`); Vertex AI uses GCP billing | — | — | Free-tier keys "can be exhausted after a handful of agent turns" |
+| Google — Google AI Ultra plan (`hermes model` → Sign in with Google) | Yes — requires an active Google AI Ultra subscription; Google AI Pro is not eligible | An included monthly allowance pooled across the supported Gemini release models, with cached input priced down | Gemini API-key / Google Cloud pay-per-token billing | Runs under the Gemini API Unpaid Services Terms (no Zero Data Retention) and sign-in grants expire every 7 days; a monthly `429` pauses every supported Gemini model together until the allowance resets |
+| Google consumer Gemini (non-Ultra plans) | No documented path — `gemini` is API-key only (`GOOGLE_API_KEY` / `GEMINI_API_KEY`); Vertex AI uses GCP billing | — | — | Free-tier keys "can be exhausted after a handful of agent turns" |
+| Qwen Portal OAuth | No — discontinued; Qwen ended the OAuth free tier on 2026-04-15 and new logins cannot complete | An existing `~/.qwen/oauth_creds.json` token only, while still accepted | Nothing new | Use Alibaba Cloud (Token Plan / Coding Plan) or Qwen Cloud (`alibaba`, `DASHSCOPE_API_KEY`) instead |
 
 The documentation marks unknown cells "_not currently documented_" and instructs: **"Don't assume — check your provider's billing dashboard."**
 
@@ -184,7 +188,7 @@ From the "Supported Providers" table in the [fallback providers](https://hermes-
 | xAI (Grok) | `xai` (alias `grok`) | `XAI_API_KEY` (optional: `XAI_BASE_URL`) |
 | xAI Grok OAuth (SuperGrok) | `xai-oauth` (alias `grok-oauth`) | `hermes model` → xAI Grok OAuth (browser login; SuperGrok subscription) |
 | AWS Bedrock | `bedrock` | Standard boto3 auth (`AWS_REGION` + `AWS_PROFILE` or `AWS_ACCESS_KEY_ID`) |
-| Qwen Portal (OAuth) | `qwen-oauth` | `hermes model` (Qwen Portal OAuth) |
+| Qwen Portal (OAuth) | `qwen-oauth` | Discontinued — existing `~/.qwen/oauth_creds.json` token only (optional: `HERMES_QWEN_BASE_URL`); use `alibaba` for new work |
 
 
 Slug corrections carried into this refresh: Qwen Cloud / DashScope is `alibaba`, NVIDIA NIM is `nvidia`, Tencent TokenHub is `tencent-tokenhub`, Tencent TokenPlan is `tencent-tokenplan`, Fireworks is `fireworks`, NovitaAI is `novita`, and Google AI Studio is `gemini`.
@@ -350,7 +354,7 @@ Install the labs plugin with `hermes plugins install github-copilot`, then run `
 Pools are tried first, rotating within one provider. Only when all pool keys are exhausted does the fallback provider activate. Pools and fallbacks are optional and work independently.
 
 ### Can I use Claude Pro or a Google consumer Gemini plan?
-Claude Pro cannot use the OAuth path — the documented alternative is `ANTHROPIC_API_KEY`, billed independently of the subscription. For Gemini, the `gemini` provider is API-key only; Vertex AI uses GCP billing, and a billing-enabled Google Cloud project is recommended for agent use.
+Claude Pro cannot use the OAuth path — the documented alternative is `ANTHROPIC_API_KEY`, billed independently of the subscription. For Google, `hermes model` → **Sign in with Google (AI Ultra)** works only on an active **Google AI Ultra** subscription (AI Pro is not eligible); otherwise the `gemini` provider is API-key only, and Vertex AI uses GCP billing.
 
 
 

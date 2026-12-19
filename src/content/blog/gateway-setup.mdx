@@ -2,9 +2,9 @@
 title: Gateway Setup
 description: "Configure Hermes messaging channels the way the CLI works: the setup wizard, .env credentials, the full channel matrix, and what needs a restart."
 pubDate: 2026-07-17
-updatedDate: "2026-12-13"
+updatedDate: "2026-12-19"
 tags: [gateway, messaging, hermes-agent, quickstart]
-lastVerified: "2026-12-13"
+lastVerified: "2026-12-19"
 ---
 
 The gateway is a single background process that connects Hermes to messaging platforms. It holds one session per chat, dispatches each inbound message to the agent, and ticks the cron scheduler every 60 seconds. One process serves every configured channel.
@@ -15,7 +15,7 @@ This page covers configuration as the current CLI actually does it — the setup
 
 ## The channel list is much larger than it looks
 
-28 channels appear in the official capability matrix. They split into three kinds, and the kind decides how you turn one on.
+29 channels appear in the official capability matrix. They split into three kinds, and the kind decides how you turn one on.
 
 | Kind | Examples | How it activates |
 |---|---|---|
@@ -79,7 +79,7 @@ Voice = TTS replies and/or voice-message transcription. Threads and reactions ar
 
 | Platform | Voice | Images | Files | Threads | Reactions |
 |---|---|---|---|---|---|
-| Telegram | ✅ | ✅ | ✅ | ✅ | — |
+| Telegram | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Discord | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Slack | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Google Chat | — | ✅ | ✅ | ✅ | — |
@@ -105,7 +105,7 @@ Voice = TTS replies and/or voice-message transcription. Threads and reactions ar
 
 If you need threads, voice and files together, the short list is Discord, Slack, Matrix, and Feishu/Lark.
 
-Not in the table above: **ntfy** (push notifications, no media), **IRC**, **Raft**, **Buzz**, and **WeCom Callback** — thin or notification-only channels that appear in the official matrix without media capabilities.
+Not in the table above: **ntfy** (push notifications, no media), **IRC**, **Raft**, **Buzz**, **A2A** (agent-to-agent, no media), and **WeCom Callback** — thin or notification-only channels that appear in the official matrix without media capabilities.
 
 ## Credentials by platform
 
@@ -142,7 +142,7 @@ There is also a loop-liveness watchdog: if the event loop stops dispatching, it 
 
 ## Silence tokens
 
-For group chats and automation, an agent with nothing to say can suppress delivery by making its entire reply one token: `[SILENT]`, `SILENT`, `NO_REPLY`, `NO REPLY`, or the Chinese renderings `[静默]`/`静默`/`[沉默]`/`沉默`. The whole response must be the token — a sentence containing it is delivered normally. The turn is still stored in the transcript, so the conversation keeps alternating.
+For group chats and automation, an agent with nothing to say can suppress delivery by making its entire reply one token: `[SILENT]`, `SILENT`, `NO_REPLY`, `NO REPLY`, the Chinese renderings `[静默]`/`静默`/`[沉默]`/`沉默`, or `[审核]`/`审核`. The whole response must be the token — a sentence containing it is delivered normally. The turn is still stored in the transcript, so the conversation keeps alternating.
 
 On a message from a person, a bare silence token is replaced with a short notice, because a message that needed a reply must not vanish.
 
