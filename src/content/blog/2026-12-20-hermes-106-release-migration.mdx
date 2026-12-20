@@ -1,0 +1,152 @@
+---
+title: "Hermes Agent v1.0.8: What a v1.0.2 Install Actually Crosses"
+description: "Six patch releases separate a v1.0.2 checkout from v1.0.8: what each window shipped, the observed update-check output, and the move that rolls a checkout backwards."
+pubDate: 2026-12-20
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/2026-12-20-hermes-106-release-migration-1797783271.webp"
+tags: ["release-notes", "hermes-agent", "migration", "update", "v1.0.8"]
+keywords: [hermes agent v1.0.8, hermes update, hermes update --check, hermes config migrate, hermes agent v1.0.2 upgrade, hermes release notes, hermes machines, hermes set-channel stable]
+lastVerified: "2026-12-20"
+---
+
+## The decision this guide makes for you
+
+You are running Hermes Agent **v1.0.2** from a git source checkout on the stable channel. The decision is binary: run the updater to **v1.0.8**, or stay on v1.0.2 and keep the checkout exactly as it is.
+
+The exact artifact everything below was built against is a git source install reporting `v1.0.2 (2026.9.24)`, local commit `750c82d8c6ea`, on Python 3.14.9, and the target release tag [v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8) at commit `a6a705983d77`. The updater you will use is `hermes update`, and the update phases it runs — snapshot, dependency sync, syntax validation with automatic rollback, gateway stop/start, config prompts — are the ones described in [the updating documentation](https://hermes-agent.nousresearch.com/docs/getting-started/updating).
+
+One thing to set expectations on: the [v1.0.8 release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8) say full curated notes ship later with v1.1.0. The v1.0.x line is not where you will find a hand-written feature list, so this guide gives you the published per-release windows, the patch-level items each release does carry, and the documented mechanics of the move.
+
+## The command sequence, with observed output
+
+These are the commands run against the v1.0.2 install, and what they actually printed, from the [first-party probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-v106-probe-1797782565.md) (run 2026-12-20).
+
+### Step 1 — Confirm which checkout you are on
+
+```
+$ hermes --version
+Hermes Agent v1.0.2 (2026.9.24) · stable · local 750c82d8c6ea
+Install directory: /home/techgeek/.hermes/hermes-agent
+Install method: git
+Python: 3.14.9
+OpenAI SDK: 2.54.0
+```
+
+**If you skip it:** you do not know which checkout the updater is going to act on, and you cannot tell later whether the local commit moved. The docs say a source checkout tracks the stable channel, so this line is how you confirm the channel your `hermes update` will follow.
+
+### Step 2 — Ask the updater what it would install
+
+```
+$ hermes update --check
+→ Update channel: stable
+→ Selected release available: stable v1.0.8 (a6a705983d77)
+  Run `hermes update` to install it.
+```
+
+**If you skip it:** you move without knowing the target commit the updater selected. The docs are explicit that `hermes update` and the Desktop update button "move only from one release to the next, never commit by commit" — so there is no supported way to close the gap by hand-picking commits, and `--check` is the documented way to see behindness before committing to the move.
+
+### Step 3 — Check your configuration before you move
+
+```
+$ hermes config check
+
+📋 Configuration Status
+
+  Config version: 57 ✓
+
+  Required:
+
+  Optional:
+    ○ NOUS_BASE_URL
+    ✓ OPENROUTER_API_KEY
+    ...
+```
+
+**If you skip it:** you reach the update prompt blind. The docs say `hermes update` detects new configuration options and prompts you to add them; if you skip that prompt, `hermes config check` lists the missing options and `hermes config migrate` adds them interactively. On this v1.0.2 install the pre-upgrade state was clean — config version 57, nothing missing under Required — so the risk here is the *new* options the target introduces, not the ones you already have. If `hermes memory status` or `hermes doctor` starts reporting built-in memory where a plugin used to serve, the docs say that is the sign a plugin was disabled — for an incompatible `requires-python`, a newer manifest version, or a dependency the resolver could not satisfy — not a memory setting you changed.
+
+### Step 4 — Run the update
+
+The probe did **not** execute the upgrade, so what follows is the documented behaviour of `hermes update`, not an observed run on that machine. The phases, in order, are described in [the updating documentation](https://hermes-agent.nousresearch.com/docs/getting-started/updating):
+
+1. **Pre-update snapshot** of state files: pairing data, cron jobs, `config.yaml`, `.env`, `auth.json`. Quick snapshots skip individual files over 1 GiB.
+2. **Dependency sync.**
+3. **Syntax validation** of the startup files the target lists in its `pyproject.toml`, run before *and* after the move — with **automatic rollback** if any file fails to parse.
+4. **Gateway stop/start** on Linux and macOS: `hermes update` stops every gateway running from this install right before it first changes the checkout, and starts exactly that set again on the new code. Bots are offline for the git update plus dependency sync.
+5. **New configuration options** are detected and you are prompted to add them.
+
+`hermes update --force` skips the wait for in-flight work and interrupts running chat turns, cron jobs, and background delegations. If any of those matter to you, run without `--force` and accept the downtime window. If the gateway keeps a fleet of platforms attached, the [gateway setup guide](/blog/gateway-setup/) covers what has to come back up afterwards.
+
+## What six patch releases actually changed
+
+The v1.0.2 → v1.0.8 span is six releases. The published windows are per-release, not cumulative — each row counts the work since the release named in the third column. A dash means the material reviewed does not state that figure; it is left blank rather than guessed.
+
+| Release | Released | Window since | Non-merge commits | Changed files | Lines | Merged PRs | Closed issues |
+|---|---|---|---|---|---|---|---|
+| v1.0.3 | 2026-12-12 | v1.0.2 | 1,660 | 2,366 | +133,324 / −28,734 | 372 | 145 |
+| v1.0.4 | 2026-12-13 | v1.0.3 | 480 | — | — | 146 | — |
+| v1.0.5 | 2026-12-16 | v1.0.4 | 1,413 | 1,694 | +67,467 / −12,060 | 358 | 44 |
+| v1.0.6 | — | v1.0.5 | — | — | — | — | — |
+| v1.0.7 | 2026-12-17 | v1.0.6 | 398 | 925 | +34,855 / −5,160 | 148 | 32 |
+| v1.0.8 | 2026-12-19 | v1.0.7 | 2,058 | 2,159 | +121,288 / −20,507 | 416 | 154 |
+
+The v1.0.6 window totals and date are not in the material reviewed here, so they stay blank; that release's notes describe behaviour rather than a commit window. Every other figure in the table is the total its own release notes report for that window, not a running sum.
+
+### v1.0.3 — the release that changes how updates behave on Windows
+
+[The v1.0.3 notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.3) document that the Windows Store-style in-app update fails with error **0x80073D02** while the background gateway is running, and that **from v1.0.3 on, in-app updates drain the gateway themselves** (#168133). This is the release that removes the failure you would otherwise hit on the very first step of the upgrade. The window is also the fattest one in the span: 1,660 non-merge commits across 2,366 changed files.
+
+### v1.0.4 — the Windows reopen step
+
+[The v1.0.4 notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.4) carry a Windows-specific instruction: a Windows desktop app on v1.0.3 installs v1.0.4 but cannot reopen it, so after the in-app update finishes you must launch Hermes again from Start. The notes state that nothing is lost, and that from v1.0.4 on the app reopens itself after updating.
+
+### v1.0.5 — remote machines and plugin review control
+
+[The v1.0.5 notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.5) add **named SSH machines as agent devices**, along with the `hermes machines` command, and let plugins keep skill edits out of automatic background reviews. On the Desktop side the window also keeps the latest reply in view when a long chat resizes.
+
+### v1.0.6 — mobile push, oversized requests, and timeout messages
+
+[The v1.0.6 notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.6) keep **outgoing mobile push notifications available in relay mode** and remember the result of a restart even when a new gateway process takes over. The notes tell you to retry mobile setup once the cloud gateway is on v1.0.6. On the chat side, Hermes shrinks inline images and guards against resetting the session when a provider rejects an oversized request (#167519), and gateway timeout messages name what did not answer instead of an internal method name. That oversized-request guard is the one item in this list with a direct cost if you stay put: without it, a rejected oversized request is handled by resetting the session.
+
+### v1.0.7 — Desktop composer, Portal plugins, local runtime
+
+[The v1.0.7 notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7) list **next-prompt ghost text in the Desktop composer with an off switch**, **Plugins calling Nous Portal through a credentialed provider request**, and **Inkling 2 Mini as a local-runtime option for 16 GB GPUs and 32 GB RTX Sparks**. The same window also speeds up chat opening and session switching in the Desktop app.
+
+### v1.0.8 — the target
+
+[The v1.0.8 notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8), measured at commit `a6a705983d77`, report the window since v1.0.7 as 2,058 non-merge commits across 2,159 changed files (+121,288 / −20,507), 416 merged PRs and 154 closed issues. It adds project sharing across agents, custom accent colours with a live preview during setup, staggered start times that scheduled jobs can opt into, webhooks that queue distinct events for a single run, and shell hooks that can wake idle sessions. The same notes point to v1.1.0 for full curated notes, and record that five Desktop core E2E (Linux) legs were auto-waived at publish.
+
+## The move that can take your checkout backwards
+
+This is the part of the documented mechanics that catches people out. The updating docs say a source checkout tracks the stable channel, and that `hermes update` and the Desktop update button move only release-to-release. But the docs also describe `--set-channel stable` as the move that **pins the checkout to the exact release commit** — and that it can pin to a commit that is *older* than the checkout, with the Desktop labelling that move a **rollback** and `hermes update --check` reporting the checkout as newer rather than announcing an update.
+
+So `--set-channel stable` is not a way to jump forward to a commit. Used casually against a checkout that is already ahead of the pinned release, it is the documented mechanism for putting the checkout back to a specific release commit. If you want v1.0.8, the supported path is plain `hermes update` after `hermes update --check` has confirmed the selected release.
+
+The docs also draw the boundary on what the updater will refuse: `hermes update` refuses a target that predates the gateway runtime while any agent's `state.db` holds gateway runtime history, and it stops before touching the checkout. A checkout whose `.git` data is damaged — a lost or empty `HEAD`, or a `.git` file pointing at a folder that is gone — cannot be updated at all until that is repaired, and the update says so instead of half-applying.
+
+## What breaks if you skip a step
+
+| Skipped step | Failure mode | Documented way back / forward |
+|---|---|---|
+| `hermes update --check` | You move without knowing the selected target commit, and the supported moves are release-to-release only | Run `hermes update --check`; it reports behindness |
+| `hermes config check` before updating | New configuration options stay unadded after the update prompt | `hermes config check` to list them, `hermes config migrate` to add them interactively |
+| The pre-update snapshot | No pre-update restore point for pairing data, cron jobs, `config.yaml`, `.env`, `auth.json` | `/backup snapshot restore <id>` for the newest snapshot, or `hermes import <backup.zip>` for a full backup taken with `hermes update --backup` |
+| A quick snapshot on a large store | A `state.db` larger than 1 GiB is skipped by quick snapshots, so that store is not in the snapshot | Take a full backup with `hermes update --backup`; large stores need the full backup |
+| Syntax validation | A target whose startup files fail to parse can stay in place with no automatic rollback | The documented validation runs before and after the move and rolls back automatically if any file fails to parse |
+| Gateway drain (`--force`) | `--force` skips the wait for in-flight work and interrupts running chat turns, cron jobs, and background delegations | Run without `--force`; the updater then waits for in-flight work |
+| Windows in-app update while the gateway runs | The Store-style in-app update fails with error 0x80073D02 | From v1.0.3 on, in-app updates drain the gateway themselves |
+| Windows reopen after the v1.0.3 → v1.0.4 step | v1.0.3's updater installs v1.0.4 but cannot reopen it | Open Hermes again from Start after the in-app update finishes; nothing is lost |
+
+If something does go wrong after the move, the [troubleshooting guide](/blog/troubleshooting/) is the place to start before re-running the updater; a second `hermes update --force` cannot cut short an update that is already waiting, because that update holds the update lock.
+
+## Bottom Line
+
+**Upgrade, but do it in the documented order and do not touch the channel pin.** From a v1.0.2 git source checkout, `hermes update --check` names `stable v1.0.8 (a6a705983d77)` as the selected release, and `hermes update` is the supported way to reach it: it snapshots your state files, syncs dependencies, syntax-validates the startup files before and after the move with automatic rollback on a parse failure, stops and restarts exactly your gateways, and prompts for new configuration options. The cost is a window of bot downtime covering the git update plus dependency sync — and `--force` is the wrong lever if you have live chat turns, cron jobs, or background delegations in flight.
+
+Three specific traps: (1) `--set-channel stable` pins the checkout to an exact release commit and the Desktop calls it a rollback — it is not a forward-jump tool; (2) on Windows, the first in-app update from v1.0.2 can fail with 0x80073D02 while the gateway is running, and the v1.0.3 → v1.0.4 step installs but cannot reopen, so launch from Start again; (3) if the new-configuration prompt gets skipped, `hermes config check` and `hermes config migrate` are the documented repair.
+
+What you are *not* getting is a curated v1.0.x feature list — the release notes point to v1.1.0 for that, and the v1.0.8 publish auto-waived five Desktop core E2E (Linux) legs. Judge the upgrade on the documented update mechanics and the per-release windows above, not on a changelog that does not exist yet.
+
+## How This Guide Was Built
+
+Fetched and checked on 2026-12-20: the [v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8), [v1.0.7](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7), [v1.0.6](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.6), [v1.0.5](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.5), [v1.0.4](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.4) and [v1.0.3](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.3) release notes on GitHub; [the updating documentation](https://hermes-agent.nousresearch.com/docs/getting-started/updating); and the [first-party probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-v106-probe-1797782565.md).
+
+The probe ran `hermes --version`, `hermes update --check` and `hermes config check` on a git source install and reported the output shown above. **No upgrade was executed** — `hermes update` was never run on that install, so every description of the update phases, the gateway downtime, the automatic rollback, and the rollback-labelled channel pin comes from the updating documentation, not from an observed run. No test result, benchmark, or duration is claimed anywhere in this guide; the five auto-waived Desktop core E2E (Linux) legs are reported as the v1.0.8 notes report them.
