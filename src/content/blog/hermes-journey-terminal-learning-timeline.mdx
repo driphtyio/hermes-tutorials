@@ -1,0 +1,168 @@
+---
+title: "How to Read the Hermes Agent Learning Timeline with hermes journey (2026)"
+description: "Use hermes journey to read your agent's learning timeline, reconcile the chart with the JSON payload, and decide whether to leave, edit, or prune a node."
+pubDate: "2026-12-19"
+tags: ["hermes-agent", "journey", "memory", "skills", "tutorial"]
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-journey-terminal-learning-timeline-1797698302.webp"
+lastVerified: "2026-12-19"
+---
+
+Hermes Agent's learning journey is a timeline of the skills and memory entries an agent has accumulated, plotted oldest at the top and newest at the bottom and rendered in the terminal by `hermes journey` ([Hermes memory docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory)). It exists because the agent builds that inventory itself — the project README describes a closed learning loop of agent-curated memory with periodic nudges, autonomous skill creation after complex tasks, and skills that self-improve during use ([NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent)).
+
+You open that timeline for one practical reason: something on it — a lonely node, a strange bar, a stale label — made you wonder whether it should stay. The timeline is good at showing *when* things were learned and *how* they connect; it is not a verdict, a health score, or a to-do list. This walkthrough takes a single recorded probe, decodes the terminal chart, reconciles it against the JSON payload, and ends at a leave / edit / prune decision for one node identified by its exact ID.
+
+## How This Guide Was Built
+
+This guide is based on the official Hermes Agent documentation, the project repository, and a recorded terminal probe on this machine — no hands-on benchmark was run by the author. The numeric examples come from that first-party probe on Hermes Agent v1.0.2 (2026.9.24), run 2026-12-19, and are labeled as supplied probe evidence wherever they appear; everything about flags, inclusion rules, subcommand behavior, and curator thresholds comes from the documentation pages linked at the claim.
+
+## What does `hermes journey` actually show?
+
+`hermes journey` shows a timeline of saved skills and memory entries rather than a complete skill inventory — the docs describe it as a timeline view of everything Hermes has learned, oldest at top and newest at bottom, with a playable constellation scrubber that replays the build-up ([Hermes memory docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory)). That "saved" qualifier is the whole game: what you see is a record of learning activity, not a directory listing.
+
+The same graph data drives three surfaces ([Hermes memory docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory)): the classic CLI (`hermes journey`, with aliases `hermes learning` and `hermes memory-graph`), a TUI overlay (`/journey`, aliased `/learning` and `/memory-graph`), and the desktop Star Map panel. The CLI accepts `--play` to animate the build-up (`--fps` tunes the speed), `--width` / `--height` to override render size, `--no-color`, and `--json` to dump the raw payload ([Hermes memory docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory)). Stay in the terminal for this walkthrough; the JSON view is where the counts actually get settled.
+
+### What earns a skill a place on the timeline
+
+A node appears on the timeline as soon as the skill has a learning signal: it was created in this agent (a `/learn` result or a foreground `skill_manage create`), created by the background review, or used at least once ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)). Bundled skills and hand-written skills that have never been used stay off the timeline entirely ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)).
+
+Two consequences matter before you read a single bar. First, absence from Journey does not mean absence from the skill library — a hand-written skill you have never invoked is invisible here by design, and if you want to know how such a skill is authored and loaded, see the [skills authoring walkthrough](https://hermes-tutorials.dev/blog/skills-system/). Second, a hand-written skill that *was* used does appear, so the timeline is not a list of agent-generated artifacts either.
+
+## How do you read the monthly bars and scrubber?
+
+Reading the monthly bars and scrubber means treating each bar as a composed count of skills plus memories, and treating the reveal indicator as a separate measurement — in the supplied v1.0.2 probe, December's bar read `83+9`, and `--reveal 0.5` reported `39/161 revealed · 50%` on Hermes Agent v1.0.2 (2026.9.24), run 2026-12-19 ([supplied probe output](https://hermesagent.com/docs/user-guide/features/memory#learning-journey-journey)).
+
+Start with a plain render at a fixed size:
+
+```bash
+hermes journey --no-color --width 100 --height 40
+```
+
+The supplied probe recorded these lines (excerpt: one row per recorded line, not the full framed layout):
+
+```text
+✦ Journey · learned skills & memories over time
+Jun 2026 │ 1━━━━━━━━━━━  14
+Jul 2026 │ 2━━━━━━━  9
+Aug 2026 │ 3━━━━━━  8
+Sep 2026 │ 4━◆━━━◆  1+7
+Oct 2026 │ 5━━━━━━━━━━━━━  16
+Nov 2026 │ 6━━━━━━━━━━━  14
+Dec 2026 │ ✦━...◆━━━━━◆  83+9  ◀ now
+trajectory ·······✦···✦··✦·······✦······✦···✦
+◷ 19 Dec 2026   161/161 revealed · 100%
+145 learned skills · 16 memories · 22 skill links
+59 memory↔skill links · busiest day 19 Dec · 24 learned
+```
+
+Read the bars in four passes.
+
+**The header** names what is being plotted: learned skills *and* memories. That is why September reads `1+7` and December reads `83+9` — the first number is skills for that month, the second is memories ([supplied probe output](https://hermesagent.com/docs/user-guide/features/memory#learning-journey-journey)). The probe's recount of the JSON timestamps matches the bars month for month: June 14 skills, July 9, August 8, September 1 skill plus 7 memories, October 16, November 14, December 83 skills plus 9 memories ([supplied probe output](https://hermesagent.com/docs/user-guide/features/memory#learning-journey-journey)). September is the only month here where the memory count is large enough to stand out beside the skill count — a compositional fact, not a signal about quality.
+
+**The `trajectory` line** is the scrubber track below the months, the visual counterpart of the playable constellation scrubber the docs describe ([Hermes memory docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory)).
+
+**The footer** is where the totals live: `145 learned skills · 16 memories · 22 skill links`, then `59 memory↔skill links · busiest day 19 Dec · 24 learned`, then the reveal counter ([supplied probe output](https://hermesagent.com/docs/user-guide/features/memory#learning-journey-journey)). Note that the footer already distinguishes two kinds of link — 22 between skills and 59 between memories and skills — a split you will need when reconciling the JSON.
+
+**The `50%` label is not "half the nodes."** The probe's `--reveal 0.5` run recorded:
+
+```text
+◷ 11 Sep 2026   39/161 revealed · 50%
+```
+
+Two numbers in one line describe two different things: `39/161` is how many entries are on screen at that cut, and the cut is anchored to a *date* — 11 Sep 2026 — not to a fraction of the node list ([supplied probe output](https://hermesagent.com/docs/user-guide/features/memory#learning-journey-journey)). Because the timeline is chronological, a 50% reveal lands wherever the date boundary falls, and the entry count at that boundary need not be half of the total: 39 is well short of half of 161. Scrubber position is a *when*; share of nodes revealed is a *how many* — they coincide only by accident.
+
+## How do you reconcile the JSON counts?
+
+The supplied v1.0.2 JSON probe reports 161 entries in `nodes` because that array includes memories too, while `stats.nodes` reports 145 because it counts skill nodes only — on Hermes Agent v1.0.2 (2026.9.24), run 2026-12-19 ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)). Almost every "the numbers don't match" confusion on this command dissolves once you keep three containers straight.
+
+```bash
+hermes journey --json
+```
+
+Recorded summary lines and the stats block from that payload ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)):
+
+```text
+top-level keys: ['nodes', 'edges', 'clusters', 'memory', 'stats']
+nodes: 161  memory: 16  edges: 81  clusters: 17
+node kinds: {'skill': 145, 'memory': 16}
+node states: {'active': 154, 'stale': 7}
+node keys: ['id', 'label', 'kind', 'timestamp', 'category', 'useCount', 'state', 'createdBy', 'pinned']
+stats block: {"nodes": 145, "related_edges": 22, "edges_per_node": 0.152, "linked_nodes": 28, "isolated_pct": 80.7, "categories": 16, "agent_created": 40, "used": 145, "top_categories": [["software-development", 38], ["devops", 29], ["skills", 20], ["productivity", 12], ["blog-templates", 11], ["autonomous-ai-agents", 9], ["research", 7], ["blog-empire-lessons", 4]], "memory_nodes": 16, "memory_skill_edges": 59, "learned_skills": 145}
+```
+
+### The three reconciliations
+
+**Node totals.** `145 skills + 16 memory nodes = 161 graph nodes`. The `nodes` array is the full graph; `stats.nodes` is the skill-only view ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)). The separate top-level `memory` array holds 16 chunks with `source`, `timestamp`, `title`, `body`, and `fingerprint` fields ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)) — those are the *same* 16 memory nodes already counted inside `nodes`, described from the memory side. Do not add them again to reach 177. If you want the difference between a memory chunk and a profile file, that is a separate topic covered in [Memory and Profiles](https://hermes-tutorials.dev/blog/memory-profiles/).
+
+**Edge totals.** `22 skill-to-skill edges + 59 memory↔skill edges = 81 edge rows`, which is exactly the length of the `edges` array and exactly the two link figures in the terminal footer ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)). The `stats` keys `related_edges` (22) and `memory_skill_edges` (59) are the same split.
+
+**Why `learned_skills` (145) exceeds `agent_created` (40).** 145 − 40 = 105 skills in this payload were not created in-agent, which is consistent with the inclusion rule that a hand-written skill enters the timeline once it has been used ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)). The timeline is a record of use, not of authorship.
+
+### Fields that pay rent when you investigate one node
+
+Each node carries `id`, `label`, `kind`, `timestamp`, `category`, `useCount`, `state`, `createdBy`, and `pinned`; memory nodes add `memorySource` ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)). For triage, five of those do the work: `id` (what you pass back verbatim), `kind` (skill or memory — the consequences of removal differ), `useCount` (whether it is being exercised), `state` (active or stale), and `pinned` (whether automatic transitions are suppressed).
+
+## Which signals are worth investigating?
+
+The supplied JSON probe reports `isolated_pct: 80.7` alongside `used: 145`, so low linkage does not establish that a skill was unused — on Hermes Agent v1.0.2 (2026.9.24), run 2026-12-19, isolation and disuse are simply different measurements ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)).
+
+The isolation figure has a skill-only denominator: `(145 − 28) / 145 × 100 ≈ 80.7%`, where 28 is `linked_nodes` ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)). Dividing by 161 would mix memories into a skill statistic and produce a different, wrong number. And `used: 145` says every one of those skills has a use signal — an isolated skill can absolutely have been used, because isolation counts edges, not invocations.
+
+| What you see | What it is fair to suggest | What it does not establish |
+|---|---|---|
+| `isolated_pct: 80.7`, `linked_nodes: 28` | Most skills sit outside the related-skill graph; linkage is sparse | That isolated skills are unused (`used: 145`) or low-value |
+| December bar `83+9` | A lot was learned recently | That anything improved, or that quantity implies quality |
+| `node states: {'active': 154, 'stale': 7}` | Seven entries are review candidates | That 7 skills should be deleted — and these counts span skills *and* memories, not skills alone |
+| `edges_per_node: 0.152` | The graph is sparsely wired | A threshold below which a node is disposable |
+
+The December spike deserves the most restraint. It tells you where to *look* — recent additions — not what to conclude: a month with 83 new skills is a month to sample, not a month to grade. Likewise `stale` is a documented state with a documented transition (below), not an instruction.
+
+## When should you leave, edit, or prune a node?
+
+The memory and curator docs distinguish four different actions: opening a node's content in `$EDITOR`, manually archiving a skill (restorable), removing a memory chunk, and letting the curator archive an eligible unused skill automatically ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)). They are not interchangeable, and the node's type decides which ones are even available.
+
+### Step 1: get the exact ID
+
+```bash
+hermes journey list
+```
+
+The list prints node IDs — skill names, and `memory:<source>:<index>:<fingerprint>` IDs for memory chunks, which you pass back exactly as printed ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)). Supplied list rows from the probe show the two shapes side by side, with a long memory label cut off by an ellipsis ([supplied list output](https://hermesagent.com/docs/user-guide/features/memory#learning-journey-journey)):
+
+```text
+stop-slop  ● stop-slop  28 Aug 2026
+memory:profile:9:0b9000f9b20c  ◆ Decisive terse operator. 'yes'/'delegate and …  28 Sep 2026
+```
+
+The glyph and the shape tell you what you are looking at before you act: a bare skill name versus a `memory:` ID. Cross-check the row against the JSON node's `kind`, `state`, `useCount`, and `pinned` fields rather than trusting the visual alone ([supplied probe output](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory#learning-journey-journey)).
+
+### Step 2: choose leave, edit, or prune
+
+**Leave it alone.** This is the correct answer more often than the other two. An isolated but used skill is still a used skill (`used: 145` with `isolated_pct: 80.7` in the probe). A pinned node is deliberately exempt from automatic transitions ([curator docs](https://hermesagent.com/docs/user-guide/features/curator)). A node that is stale but referenced by a cron job — including a paused or disabled job — is protected from auto-transitions ([curator docs](https://hermesagent.com/docs/user-guide/features/curator)); if that is your situation, check the schedule shape in the [cron job patterns guide](https://hermes-tutorials.dev/blog/cron-job-patterns-2026/) before touching the skill.
+
+**Edit it.** When the node is worth keeping but its content is wrong, `hermes journey edit <node>` opens the skill's `SKILL.md` or the memory chunk in `$EDITOR` ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)). Syntax as documented, not an executed transcript:
+
+```bash
+hermes journey edit <node>
+```
+
+Editing is the underused middle option: it fixes a useful node without changing the graph's shape. If the node is a preference or profile memory rather than a skill, the [memory vs profiles walkthrough](https://hermes-tutorials.dev/blog/memory-profiles/) explains what belongs where before you rewrite anything.
+
+**Prune it.** Only after you have confirmed the exact ID *and* the node type, because the consequences differ by `kind`. The documented syntax ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)):
+
+```bash
+hermes journey delete <node> [-y]
+```
+
+For a **skill**, delete archives it restorably — it is recoverable ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)). For a **memory chunk**, delete removes the chunk ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)). `-y` skips the confirmation prompt ([Hermes memory docs](https://hermesagent.com/docs/user-guide/features/memory)); treat it as a scripting convenience, not the default path — the confirmation is the last place an off-by-one ID gets caught.
+
+The supplied probe's only delete invocation used an ID that does not exist, and it recorded `skill 'no-such-node-xyz' not found` with exit code `1` on Hermes Agent v1.0.2 (2026.9.24), run 2026-12-19 ([supplied probe output](https://hermesagent.com/docs/user-guide/features/memory#learning-journey-journey)). That proves the not-found behavior and nothing else — no successful edit, archive, restore, or deletion was performed.
+
+### Step 3: know what the curator will do on its own
+
+Manual pruning is separate from curator policy, and the curator is more conservative than most people assume. Skills unused for `stale_after_days` (14) become `stale`; skills unused for `archive_after_days` (30) are moved to `~/.hermes/skills/.archive/`, which is recoverable ([curator docs](https://hermesagent.com/docs/user-guide/features/curator)). Pinned skills and any skill referenced by a cron job — including paused or disabled jobs — are skipped entirely ([curator docs](https://hermesagent.com/docs/user-guide/features/curator)). And the curator **never auto-deletes**: the worst outcome is archival into that recoverable directory ([curator docs](https://hermesagent.com/docs/user-guide/features/curator)).
+
+So `stale` on a node is not a countdown to loss, and it is not an invitation to run delete yourself. The deeper lifecycle — what the background review does, when it runs, and how it decides — is covered in the [autonomous curator post](https://hermes-tutorials.dev/blog/autonomous-curator/); this walkthrough only needs the two thresholds and the exemptions.
+
+## The Bottom Line
+
+Read the chart for *when*, the JSON for *what*, and `journey list` for the *exact handle*. A composed bar like `83+9` is skills plus memories; `stats.nodes` is skills only; `isolated` means unlinked, not unused; `stale` means eligible for a documented transition, not condemned. Then make one decision per node: **leave** anything useful — including isolated and pinned entries — **edit** anything useful whose content is wrong via `$EDITOR`, and **prune** only after confirming the exact ID and the node type, knowing that a skill delete archives the skill restorably while a memory chunk delete removes the chunk. Keep `-y` out of the walkthrough and let the curator handle the 14-day and 30-day transitions it already owns.
