@@ -1,4 +1,4 @@
-// AUTO-GENERATED from NousResearch/hermes-agent GitHub releases (78 releases, 2026-03-12..2026-12-20).
+// AUTO-GENERATED from NousResearch/hermes-agent GitHub releases (79 releases, 2026-03-12..2026-12-20).
 // Regenerate via scripts/gen-changelog.py — do not hand-edit entries.
 export interface ChangelogLink {
   url: string;
@@ -20,6 +20,24 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  {
+    "tag": "canary.20261220T080916Z-v1.0.8",
+    "version": "canary.20261220T080916Z-v1.0.8",
+    "codename": "",
+    "date": "2026-12-20",
+    "summary": "",
+    "highlights": [],
+    "prs": "",
+    "url": "https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261220T080916Z-v1.0.8",
+    "compare": "https://github.com/NousResearch/hermes-agent/compare/v1.0.8...canary.20261220T080916Z-v1.0.8",
+    "links": [
+      {
+        "url": "https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261220T080916Z-v1.0.8",
+        "label": "Release notes (canary.20261220T080916Z-v1.0.8)"
+      }
+    ],
+    "body": "## Downloads\n\n### Hermes Desktop\n\n| OS | Architecture | Download |\n|---|---|---|\n| macOS | Apple Silicon (M-series) | [DMG](https://hermes-assets.nousresearch.com/releases/tag/canary.20261220T080916Z-v1.0.8/HermesBundled-1.0.8_canary.20261220T080916Z-mac-arm64.dmg) |\n| Windows | x86 (64-bit) | [MSIXBUNDLE (manual install and updates)](https://hermes-assets.nousresearch.com/releases/tag/canary.20261220T080916Z-v1.0.8/HermesBundled-1.0.8_canary.20261220T080916Z-win-x64.msixbundle) |\n| Windows | ARM (arm64 / aarch64) | [MSIXBUNDLE (manual install and updates)](https://hermes-assets.nousresearch.com/releases/tag/canary.20261220T080916Z-v1.0.8/HermesBundled-1.0.8_canary.20261220T080916Z-win-arm64.msixbundle) |\n\n### Native install/chat smoke\n\nDownload availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.\n\n| Packages | Smoke status |\n|---|---|\n| macOS DMG + ZIP (arm64) | Passed |\n| Windows MSIX (arm64) | Passed |\n| Windows MSIX (x64) | Passed |\n\n**Full Changelog**: [0ca4bd844f4b52eb3fe55c058fd444e551bed117...canary.20261220T080916Z-v1.0.8](https://github.com/NousResearch/hermes-agent/compare/0ca4bd844f4b52eb3fe55c058fd444e551bed117...canary.20261220T080916Z-v1.0.8)"
+  },
   {
     "tag": "v1.0.8",
     "version": "v1.0.8",
