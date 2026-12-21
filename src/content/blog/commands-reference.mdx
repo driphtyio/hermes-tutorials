@@ -2,15 +2,17 @@
 title: "Hermes Commands Quick Reference"
 description: "Complete Hermes CLI reference — every command, subcommand, flag, and slash command organized by category with examples. Searchable, bookmarkable."
 pubDate: "2026-05-15"
-updatedDate: "2026-12-18"
+updatedDate: "2026-12-21"
 tags: ["cli", "reference", "commands", "cheatsheet"]
 keywords: [hermes commands list, hermes CLI reference, hermes cheat sheet, hermes chat commands, hermes gateway commands, hermes session commands, hermes config commands, hermes slash commands]
-lastVerified: "2026-12-18"
+lastVerified: "2026-12-21"
 ---
 
-> **TLDR:** The official CLI reference has a top-level entry for every subsystem (one of them, `hermes login`, deprecated in favour of `hermes auth`) — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
+> **TLDR:** The official CLI reference has a top-level entry for every subsystem (`hermes login` has been removed in favour of `hermes auth`) — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
 
-Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-18. For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
+> **Correction, 2026-12-21:** two entries here were wrong. `hermes security` was described as "security configuration helpers"; the CLI reference documents it as an on-demand supply-chain audit against OSV.dev with a single `audit` subcommand. And `hermes login` was described as merely deprecated — the reference states it has been removed, so the old credential commands no longer resolve.
+
+Verified against the official [CLI Commands Reference](https://hermesagent.com/docs/reference/cli-commands) and [Slash Commands Reference](https://hermesagent.com/docs/reference/slash-commands) on 2026-12-21. For the plugin commands in this list, see the [Plugin Catalog](https://hermesagent.com/docs/user-guide/features/plugin-catalog).
 
 ## Key Takeaways
 
@@ -71,7 +73,7 @@ hermes sessions browse         # Interactive picker
 hermes sessions rename ID T    # Rename a session
 hermes sessions delete ID      # Delete a session
 hermes sessions prune          # Clean up old sessions
-hermes sessions export FILE    # Export to JSONL
+hermes sessions export FILE    # Export sessions (JSONL by default; --format md|qmd|html|trace)
 hermes sessions stats          # Storage statistics
 ```
 
@@ -120,7 +122,7 @@ hermes cron create "every 2h" "Check server status"   # Create a job (--skill, -
 hermes cron edit JOB_ID        # Edit schedule, prompt, delivery, skills
 hermes cron pause JOB_ID       # Pause a job
 hermes cron resume JOB_ID      # Resume a job
-hermes cron run JOB_ID         # Trigger on the next scheduler tick
+hermes cron run JOB_ID         # Run a job now and print the outcome
 hermes cron remove JOB_ID      # Delete a job
 hermes cron status             # Scheduler health
 hermes cron runs JOB_ID        # Run history
@@ -258,7 +260,8 @@ hermes pets                     # Petdex mascots
 hermes secrets                  # External secret sources (Bitwarden Secrets Manager)
 hermes egress                   # Credential-injection firewall for remote sandboxes (iron-proxy)
 hermes approvals                # Mine approval history into allowlist proposals
-hermes security                 # Security configuration helpers
+hermes security                 # On-demand supply-chain audit against OSV.dev
+hermes security audit --json    # Machine-readable audit (--fail-on low|moderate|high|critical)
 hermes auth add                 # Add a credential to the pool
 hermes auth list                # List pooled credentials
 ```
@@ -310,12 +313,13 @@ work, kanban dispatch, and gateway turns at once.
 
 ## Renamed and folded commands
 
-Several commands moved in the v1.0 line. The old names still work where noted, but new scripts should
-use the current one.
+Several commands moved in the v1.0 line. A renamed slash command runs nothing: typing the old name
+answers one line pointing at the new one. `hermes login` went further — it has been removed, not kept
+as an alias.
 
 | Old | Now |
 |---|---|
-| `hermes login` / `hermes logout` | `hermes auth` (login/logout deprecated) |
+| `hermes login` / `hermes logout` | `hermes auth` (`hermes login` has been removed) |
 | `/platform`, `/gateway` | `/platforms` |
 | `/export`, `/import` | `/backup export`, `/backup import` |
 | `/reload-mcp`, `/reload-skills` | `/reload mcp`, `/reload skills` |
