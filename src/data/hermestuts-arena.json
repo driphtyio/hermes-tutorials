@@ -23631,6 +23631,118 @@
       "word_count": 2084,
       "external_sources": 7,
       "final_judge_spread": 0.0
+    },
+    {
+      "match_id": "arena-hermes-security-audit-doctor-ci-gate",
+      "date": "2026-12-21",
+      "topic": "hermes security audit vs doctor advisories: the OSV supply-chain scan, its exit-code CI gate, and why doctor's 'no advisories' is not a clean venv",
+      "slug": "hermes-security-audit-doctor-ci-gate",
+      "winner": "deepseek-v4.1-flash",
+      "ship_override": false,
+      "winner_selection": "rank-1 draft shipped: deepseek-v4.1-flash had the highest canonical judge mean of the 6 eligible drafts (draft judge 9.167, final-file judge 8.95 / spread 0.375) and passed judge, independent QA, the claims verifier and the receipt gate on unchanged bytes",
+      "judge_model": "qwen3.7-flash (tokenharbor2) \u2014 3 passes per draft",
+      "plan_model": "gpt-6.2-sol (openai-codex, planner lane; served)",
+      "orchestrator": "cron job ab2b7a0a375a (deepseek-v4.1-flash)",
+      "final_judge_mean": 9.167,
+      "results": [
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "score": 9.167,
+          "judge_spread": 0.375,
+          "judge_verdict": "PASS",
+          "shipped": true,
+          "rank": 1,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-21-hermes-security-audit-supply-chain/drafts/arena-hermes-security-audit/vibe-deepseek-v4.1-flash.mdx",
+          "word_count": 1209,
+          "external_sources": 4
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "score": 9.017,
+          "judge_spread": 0.5,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 2,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-21-hermes-security-audit-supply-chain/drafts/arena-hermes-security-audit/vibe-glm-5.3-flash.mdx",
+          "word_count": 1401,
+          "external_sources": 4
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "score": 8.933,
+          "judge_spread": 0.375,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 3,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-21-hermes-security-audit-supply-chain/drafts/arena-hermes-security-audit/opencode-go-mimo-v2.6-flash.mdx",
+          "word_count": 802,
+          "external_sources": 4
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "score": 8.917,
+          "judge_spread": 0.125,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 4,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-21-hermes-security-audit-supply-chain/drafts/arena-hermes-security-audit/opencode-go-hy4-flash.mdx",
+          "word_count": 1059,
+          "external_sources": 4
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "score": 8.75,
+          "judge_spread": 0.375,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 5,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-21-hermes-security-audit-supply-chain/drafts/arena-hermes-security-audit/tokenharbor-claude-haiku-5-5.mdx",
+          "word_count": 900,
+          "external_sources": 4
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "score": 8.733,
+          "judge_spread": 0.125,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 6,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-21-hermes-security-audit-supply-chain/drafts/arena-hermes-security-audit/opencode-go-muse-ember-1.1.mdx",
+          "word_count": 1466,
+          "external_sources": 4
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "score": null,
+          "judge_verdict": "DNF",
+          "shipped": false,
+          "rank": null,
+          "note": "lane failed at call time: tokenharbor HTTP 402 Pass allowance exhausted (resets 2026-12-22 00:01 UTC) \u2014 did not substitute",
+          "word_count": null,
+          "external_sources": null
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opendesign",
+          "score": null,
+          "judge_verdict": "DNF",
+          "shipped": false,
+          "rank": null,
+          "note": "lane failed at call time: opendesign HTTP 524 \u2014 6/8 lanes produced a draft",
+          "word_count": null,
+          "external_sources": null
+        }
+      ],
+      "notes": "Pipeline: research (GitHub PR #31460, Hermes security docs supply-chain section, osv.dev) + first-party CLI probe (hermes security audit / doctor / fail-on matrix / direct OSV query, transcript on R2) -> canonical dossier.json (4 items) -> planner gpt-6.2-sol (contract_ok, JEV ambiguity 0.34/A) -> 8-lane roster, 6 drafts -> canonical qwen3.7-flash 3-pass judge (all 6 PASS) -> independent QA glm-5.3/zai PASS -> disprove_pass verifier gpt-6.2-sol 7/7 confirmed -> receipt (mean 8.95, spread 0.375) -> gate PASS.",
+      "word_count": 1209,
+      "external_sources": 4
     }
   ],
   "leaderboard": [

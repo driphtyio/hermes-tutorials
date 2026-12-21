@@ -1,0 +1,87 @@
+---
+title: "Run Hermes Security Audit and Gate CI in 2026, Even When Doctor Reports No Advisories"
+description: "Two supply-chain checks disagree by design: how hermes security audit reads OSV, how doctor reads a curated catalog, and the exit-code gate for honest CI."
+pubDate: 2026-12-21
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-security-audit-doctor-ci-gate-1797869688.webp"
+tags: ["guide", "security", "hermes-agent", "supply-chain", "ci"]
+keywords: [hermes security audit, hermes doctor advisories, OSV.dev scan, hermes supply chain, fail-on threshold, hermes CI gate]
+lastVerified: "2026-12-21"
+draft: false
+---
+Hermes can report two apparently contradictory security results on the same machine: `hermes security audit` found 35 known vulnerability findings across 205 components, while `hermes doctor` printed "No active security advisories" — both observed on 2026-12-21 against Hermes CLI v1.0.2 on Python 3.14.9 ([first-party probe transcript (2026-12-21)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-audit-probe-1797869049.md)). They are not two views of one scanner. One queries OSV.dev for every installed Python distribution; the other checks a curated catalog of known-compromised versions.
+
+## Why Doctor Can Report No Advisories When Audit Finds 35
+
+Doctor reports no advisories while the audit finds 35 because doctor's advisory check is a separate curated scanner, not the OSV scanner: Hermes ships a built-in advisory scanner that flags Python packages in the active venv matching a curated catalog of known-compromised versions, with the implementation in `hermes_cli/security_advisories.py`, running at CLI startup, inside `hermes doctor`, and at gateway startup ([Hermes security docs](https://hermes-agent.nousresearch.com/docs/user-guide/security)). The `hermes security audit` command is a different subsystem entirely — a one-shot OSV.dev scan of the surfaces a Hermes user controls ([hermes-agent PR #31460](https://github.com/NousResearch/hermes-agent/pull/31460)). So "No active security advisories" means no curated catalog match on this venv; it is not a statement that the dependency tree is clean, and it should not be read as a clean bill of health.
+
+The acknowledgement path belongs to the curated scanner only. Advisories are dismissed with `hermes doctor --ack <advisory-id>`, persisted to `config.security.acked_advisories`, and the ack survives restart ([Hermes security docs](https://hermes-agent.nousresearch.com/docs/user-guide/security)). That records a decision about a curated advisory. It has nothing to do with OSV findings and does not change the audit's exit status.
+
+## Run the Audit and Read What It Scanned
+
+`hermes security audit` on CLI v1.0.2 reported 35 known vulnerability findings across 205 components, with the severity breakdown `{'MODERATE': 7, 'LOW': 26, 'UNKNOWN': 2}`, all drawn from the venv source ([first-party probe transcript (2026-12-21)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-audit-probe-1797869049.md)). The reproduction sequence below is the run itself; each step's observed result is noted, along with what you lose by skipping it.
+
+```bash
+# 1. Pin the runtime that produced the numbers
+hermes --version          # v1.0.2
+python --version          # Python 3.14.9
+
+# 2. Run the OSV-backed audit
+hermes security audit
+# Found 35 known vulnerability finding(s) across 205 component(s)
+#   by severity {'MODERATE': 7, 'LOW': 26, 'UNKNOWN': 2}
+#   30 attributed to filelock==4.2.6, 5 to hermes-agent==0.19.0
+
+# 3. Run the curated advisory check on the same machine
+hermes doctor
+# No active security advisories
+```
+
+Skipping step 1 makes the counts unattributable: the CLI reports v1.0.2 while the audit's venv section lists `hermes-agent==0.19.0`, and without recording both you cannot tell which runtime produced the finding set. That version difference is an observation, not a diagnosis — the probe does not establish its cause. Skipping step 2 leaves you with curated-feed signal only. Skipping step 3 loses the contrast that this article exists to explain.
+
+The audit covers three surfaces: PyPI distributions installed into the running Python, plugin requirement and pyproject pins under `~/.hermes/plugins/`, and pinned npx/uvx MCP servers in `config.yaml`. It is stdlib-only (urllib, importlib.metadata, tomllib), needs no auth, and uses the OSV batch API ([hermes-agent PR #31460](https://github.com/NousResearch/hermes-agent/pull/31460)). Three skip flags narrow the scope: `--skip-venv`, `--skip-plugins`, `--skip-mcp`. Deliberately out of scope, per the same PR: globally-installed pip and npm packages, editor and browser extensions, daily background scans, and auto-blocking installs. This is on-demand only, and it sees only what those three surfaces expose.
+
+## Read Exit Codes and Set a CI Threshold
+
+The audit returns 0 for a clean result, 1 for a finding at or above the threshold, and 2 for invalid arguments or an OSV error, with `--fail-on {low,moderate,high,critical}` selecting the threshold and `critical` as the default ([hermes-agent PR #31460](https://github.com/NousResearch/hermes-agent/pull/31460)). The observed matrix on this install was:
+
+| Command | Exit | Why |
+| --- | --- | --- |
+| `hermes security audit --fail-on critical` | 0 | no CRITICAL findings |
+| `hermes security audit --fail-on high` | 0 | no HIGH findings |
+| `hermes security audit --fail-on moderate` | 1 | 7 MODERATE findings at threshold |
+| `hermes security audit --fail-on low` | 1 | LOW findings at threshold |
+
+`--json` emits the same run in machine-readable form for CI consumption. Note what exit 0 means here: it does **not** mean zero findings. With the default `critical` threshold, this host still had 35 findings and exited 0 because none reached CRITICAL. That is precisely why a gate must choose its threshold deliberately and must not conflate "passed policy" with "clean."
+
+```bash
+set -uo pipefail
+hermes security audit --json --fail-on moderate > audit.json
+status=$?
+case "$status" in
+  0) echo "OK: no findings at or above moderate" ;;
+  1) echo "POLICY FAILURE: finding at or above moderate"; exit 1 ;;
+  *) echo "SCAN ERROR (exit $status) — failing the build"; exit 2 ;;
+esac
+```
+
+The wildcard branch is the point: exit 2 is an OSV or argument error, not a pass, and swallowing it would turn an unreadable scan into a green build. For adjacent operational guidance, see [security and privacy hardening](/blog/security-privacy) and the [command reference](/blog/commands-reference).
+
+## Verify the filelock Count Directly in OSV
+
+A direct OSV `/v1/query` for the exact PyPI package version `filelock` 4.2.6 returned 30 vulnerability entries — the same count the audit attributed to that package ([first-party probe transcript (2026-12-21)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-audit-probe-1797869049.md)). OSV aggregates databases that adopt its schema, including GitHub Security Advisories and PyPA, and exposes a public API to query all known vulnerabilities by package version ([osv.dev](https://osv.dev/)).
+
+```bash
+curl -s https://api.osv.dev/v1/query \
+  -d '{"package":{"name":"filelock","ecosystem":"PyPI"},"version":"4.2.6"}'
+# → 30 vulnerability entries returned
+```
+
+What matched is the count at package-version granularity: 30 returned entries against 30 audit findings for `filelock==4.2.6`. That parity is a count match, not a per-advisory reconciliation — it does not prove the two lists name the same advisories, only that OSV returns the same number of entries for that version on that date.
+
+## The Bottom Line
+
+Run `hermes security audit` when you need the OSV view, and read `hermes doctor` as a curated-catalog check rather than a clearance: on this 2026-12-21 install, 7 MODERATE and 26 LOW and 2 UNKNOWN findings coexisted with "No active security advisories" ([first-party probe transcript (2026-12-21)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-audit-probe-1797869049.md)). Gate CI on an explicit `--fail-on` threshold, preserve exit 1 and exit 2 as distinct failures, and cross-check a package count in OSV when you want a second opinion. These are dated counts from one machine, not a forecast for yours.
+
+## How This Guide Was Built
+
+This guide is based on a first-party command run, not a synthetic review: the commands and outputs above were captured on 2026-12-21 against Hermes CLI v1.0.2 (git install, Python 3.14.9), and the raw record is available in the [first-party probe transcript (2026-12-21)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-audit-probe-1797869049.md). Claims about scan scope, flags, thresholds, and exit codes come from [hermes-agent PR #31460](https://github.com/NousResearch/hermes-agent/pull/31460); claims about the curated advisory scanner and acknowledgement come from the [Hermes security docs](https://hermes-agent.nousresearch.com/docs/user-guide/security); the OSV description comes from [osv.dev](https://osv.dev/). No advisory IDs, patched versions, or exploit details are asserted here, and no results are extrapolated beyond the captured run.
