@@ -2,10 +2,10 @@
 title: "Hermes Desktop and Webapp: The v1.0 Workspace Explained"
 description: "The redesigned Hermes Desktop workspace became the default in v1.0. What the rail does, how the Webapp differs, and how sign-in links work."
 pubDate: "2026-12-11"
-updatedDate: "2026-12-17"
+updatedDate: "2026-12-22"
 tags: ["hermes-agent", "desktop", "webapp", "tutorial"]
 keywords: [hermes desktop, hermes webapp, hermes v1.0 workspace, hermes desktop app, hermes webapp sign-in, hermes classic interface]
-lastVerified: "2026-12-17"
+lastVerified: "2026-12-22"
 ---
 
 > **Correction, 2026-12-17:** an earlier version of this page said the Desktop app starts at login on new installs and that Chromium is no longer bundled. Both were wrong. The onboarding switch starts the *gateway* service in the background, and installs still get a pinned Chromium from Hermes's package manager.
@@ -22,7 +22,7 @@ This guide covers what the layout gives you, the difference between Desktop and 
 
 | Interface | Command | What it is |
 |---|---|---|
-| **Desktop app** | `hermes desktop` | Native app (macOS, Windows, Linux) with the graphical workspace |
+| **Desktop app** | `hermes desktop` | Native app (macOS, Windows; on Linux, source install then `hermes desktop`) with the graphical workspace |
 | **Webapp** | `hermes webapp` | The same workspace served by the gateway to a browser |
 | **CLI** | `hermes` | Classic terminal interface |
 | **TUI** | `hermes --tui` | Ink terminal UI with overlays and mouse support |
@@ -92,7 +92,7 @@ Your saved skin, including custom skins, and light/dark/system appearance apply 
 ## Practical notes
 
 - **Onboarding turns on "Run Hermes in the background at login" by default.** That switch starts the *gateway* service in the background, not the app window — and with it off, mobile, messaging and routines stop at logout or reboot. Change it later in **Settings → System → Startup**; the stored answer is `gateway.service_install_choice`.
-- **Chromium comes from Hermes's package manager, not from inside the app.** Installs fetch a pinned Chromium (Chrome for Testing) that Hermes launches for local browsing; where PM has no Chromium build (Android/Termux, musl Linux) Hermes uses a system `chromium` on `PATH` instead. `--skip-browser` leaves it out at install time, and `hermes pm install chromium` adds it back.
+- **Chromium comes from Hermes's package manager, not from inside the app.** Installers and `hermes update` fetch a pinned Chromium (Chrome for Testing) that Hermes launches for local browsing; the macOS and Linux desktop bundles do not ship it, so the first browser use downloads it (about 200 MB) on its own. Where PM has no Chromium build (Android/Termux, musl Linux) Hermes uses a system `chromium` on `PATH` instead. `--skip-browser` leaves it out at install time, and `hermes pm install chromium` adds it back.
 - **First-run setup is a guide, not a chat,** when the redesigned interface is on: appearance, optional metrics, then a model check. It resumes after a reload, and **Settings → Advanced → Run again** replays it.
 - **Sessions started in the Webapp run in the profile's gateway**, which is why resuming them from the CLI or messaging lands in the same place.
 

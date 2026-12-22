@@ -2,9 +2,9 @@
 title: Gateway Setup
 description: "Configure Hermes messaging channels the way the CLI works: the setup wizard, .env credentials, the full channel matrix, and what needs a restart."
 pubDate: 2026-07-17
-updatedDate: "2026-12-19"
+updatedDate: "2026-12-22"
 tags: [gateway, messaging, hermes-agent, quickstart]
-lastVerified: "2026-12-19"
+lastVerified: "2026-12-22"
 ---
 
 The gateway is a single background process that connects Hermes to messaging platforms. It holds one session per chat, dispatches each inbound message to the agent, and ticks the cron scheduler every 60 seconds. One process serves every configured channel.
@@ -101,11 +101,12 @@ Voice = TTS replies and/or voice-message transcription. Threads and reactions ar
 | Yuanbao *(Labs)* | ✅ | ✅ | ✅ | — | — |
 | Microsoft Teams | — | ✅ | — | ✅ | — |
 | LINE | — | ✅ | ✅ | — | — |
+| Buzz | — | ✅ | — | ✅ | — |
 | SimpleX | ✅ | ✅ | ✅ | — | — |
 
-If you need threads, voice and files together, the short list is Discord, Slack, Matrix, and Feishu/Lark.
+If you need threads, voice and files together, the short list is Telegram, Discord, Slack, Mattermost, Matrix, and Feishu/Lark.
 
-Not in the table above: **ntfy** (push notifications, no media), **IRC**, **Raft**, **Buzz**, **A2A** (agent-to-agent, no media), and **WeCom Callback** — thin or notification-only channels that appear in the official matrix without media capabilities.
+Not in the table above: **ntfy** (push notifications, no media), **IRC**, **Raft**, and **A2A** (agent-to-agent, no media), plus **WeCom Callback** — thin or notification-only channels that appear in the official matrix without media capabilities.
 
 ## Credentials by platform
 
@@ -122,7 +123,9 @@ MATRIX_HOMESERVER=…  MATRIX_USER_ID=…  MATRIX_ACCESS_TOKEN=…
 Allowlists are per platform (`*_ALLOWED_USERS`, `*_ALLOWED_CHANNELS`, `*_ALLOW_ALL_USERS`) and enforced at the adapter. Pairing is how an unknown user gets approved:
 
 ```bash
-hermes pairing            # approve or revoke a pending code
+hermes pairing approve telegram ABC12DEF   # approve a pending code
+hermes pairing list                         # pending + approved users
+hermes pairing revoke telegram 123456789    # remove access
 ```
 
 ## Verifying, and what "enabled" means
