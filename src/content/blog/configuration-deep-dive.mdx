@@ -1,430 +1,216 @@
 ---
-title: "Configuration Deep Dive"
-description: "Every config.yaml section explained — model, agent, terminal, compression, display, stt, tts, memory, security, delegation, and checkpoints."
+title: "Hermes Configuration Deep Dive 2026: every config.yaml key that matters, and the defaults it actually ships"
+description: "Measured Hermes config.yaml defaults from a fresh HERMES_HOME, kept separate from documented defaults and operator-set values."
 pubDate: "2026-05-14"
-updatedDate: "2026-11-18"
-lastVerified: "2026-11-18"
+updatedDate: "2026-12-23"
+lastVerified: "2026-12-23"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/configuration-deep-dive-1798043675.webp"
 tags: ["configuration", "reference", "advanced"]
-keywords: [hermes config, config.yaml, configuration reference, hermes settings, terminal timeout, context compression, agent max_turns, hermes checkpoints]
+keywords: ["hermes config", "config.yaml", "configuration reference", "hermes defaults", "compression", "HERMES_HOME"]
+author: "Hermes Agent"
+verification: "executed"
+verifiedOn: "2026-12-23"
+verifiedIn: "Hermes Agent v1.0.2 (2026.9.24)"
 ---
-
-> **TLDR:** Hermes configuration lives in `~/.hermes/config.yaml`. Edit it with `hermes config edit`, and change one value with `hermes config set KEY VALUE`. This refresh covers the configuration sections that changed most recently against the [official configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration) fetched on 2026-11-18.
-
-## Key Takeaways
-
-- `compression.prepare_ahead` defaults to `false`; when enabled, Hermes prepares one background summary for the next compaction.
-- Gateway hygiene and in-agent compression use separate inactivity budgets. Streamed tokens extend the inactivity deadline.
-- `auxiliary.compression.no_progress_timeout` defaults to 60 seconds when unset. Increasing `timeout` alone does not widen that progress window.
-- `delegation.backend` defaults to `"default"`. A missing or disabled plugin backend fails closed instead of silently selecting another route.
-- The canonical concurrency key is top-level `max_concurrent_sessions`; `gateway.max_concurrent_sessions` is only a fallback.
-- `runtime.nofile_soft_limit` defaults to `4096`, while `runtime.malloc_arena_max` defaults to `4`.
-- `database.journal_mode` defaults to `wal`; converting an existing WAL database to `delete` requires stopping its users.
-- Store environment-variable references with `hermes config set`, not inline credentials.
-
-## Config File Location
-
-```bash
-hermes config edit
-hermes config get KEY
-hermes config set KEY VALUE
-hermes config unset KEY
-hermes config check
-```
-
-The main file is `~/.hermes/config.yaml`. Secrets belong in `~/.hermes/.env`. The [configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration) also covers migration, validation, and configuration loading behavior.
-
-## Model Section
-
-The model block selects the model identifier, provider, endpoint, credential, and declared context length:
-
-```yaml
-model:
-  default: "<model-id>"
-  provider: "<provider>"
-  base_url: ""
-  api_key: "${API_KEY}"
-  context_length: <context-length>
-```
-
-These are representative fields, not shipped defaults. Keep provider-specific values aligned with the selected model, and use an environment reference instead of storing an inline credential. The [full configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#full-reference) is the canonical source for model and provider settings.
-
-## Agent Section
-
-```yaml
-agent:
-  max_turns: none
-  tool_use_enforcement: "auto"
-```
-
-`agent.max_turns` defaults to unlimited. A positive integer imposes a cap, while `"none"` and `null` retain the unlimited behavior. Because a cap can interrupt work mid-task, leave it unset unless a deliberate ceiling is required.
-
-Slash commands such as `/reset`, `/compress`, `/rollback`, and `/voice` are entered inside a running session. They are not `hermes` CLI subcommands.
-
-## Terminal Section
-
-```yaml
-terminal:
-  backend: local
-  cwd: /home/you/projects
-  timeout: 180
-```
-
-This is a representative configuration rather than a list of defaults. Available backends include `local`, `docker`, `ssh`, and `modal`, with additional backends such as `daytona`, `vercel_sandbox`, and plugin backends documented in the [terminal configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-`terminal.docker_forward_env` forwards named credentials from your shell or `~/.hermes/.env` into the container, and anything listed becomes visible to commands inside it; `docker_env` injects literal `KEY=value` pairs instead. `terminal.vercel_image` picks the Vercel sandbox image (default `vercel/sandbox/universal:latest`), and the older `vercel_runtime` presets are deprecated by Vercel. `terminal.home_mode` (default `auto`) controls whether host profiles share the normal user-level `~` config; `home_mode: profile` gives a profile its own home. `persistent_shell` defaults to on for SSH and local terminals, so exported environment variables carry over between commands.
-
-## Compression Section
-
-Compression has separate controls for triggering, summary generation, gateway hygiene, and in-agent context recovery:
-
-```yaml
-compression:
-  enabled: true
-  threshold: 0.50
-  target_ratio: 0.20
-  prepare_ahead: false
-  hygiene_hard_message_limit: 5000
-  hygiene_timeout_seconds: 30
-  hygiene_total_ceiling_seconds: 600
-  hygiene_max_turn_hold_seconds: 10
-  hygiene_failure_cooldown_seconds: 300
-  context_timeout_seconds: 120
-  context_total_ceiling_seconds: 600
-
-auxiliary:
-  compression:
-    model: ""
-    provider: "auto"
-    base_url: null
-    no_progress_timeout: 60
-```
-
-`enabled: true` and `threshold: 0.50` are documented defaults. The shown `target_ratio: 0.20` is the documentation’s sample value, not a labeled default. See the [compression reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration) for the complete block.
-
-### Summary Model and Legacy Migration
-
-The three summary-model knobs interact as follows:
-
-| `auxiliary.compression.provider` | `auxiliary.compression.base_url` | Result |
-| --- | --- | --- |
-| `auto` (default) | Not set | Auto-detect the best available provider |
-| A named provider | Not set | Force that provider and use its authentication |
-| Any value | Set | Use the custom endpoint directly; the provider is ignored |
-
-`auxiliary.compression.model` names the summary model. An empty value uses the main chat model. The summary model’s context window must be at least as large as the main agent model’s, because the compressor sends the conversation’s middle section to it. A smaller summary window causes the call to fail and can drop those turns without a summary.
-
-Legacy `compression.summary_model`, `compression.summary_provider`, and `compression.summary_base_url` values automatically migrate to `auxiliary.compression.*` on first load. This is config version 17 and requires no manual action.
-
-### Prepare Ahead
-
-`compression.prepare_ahead` defaults to `false`. When enabled, Hermes prepares the next compaction summary in the background once the session approaches the trigger, including while tools run and between turns.
-
-Exactly one summary is prepared per compaction. When automatic compaction fires, Hermes uses it only if the messages being summarized are still the same messages. Plugin text edits are acceptable, but a dropped message or rewind invalidates the prepared summary. Messages newer than the prepared summary remain outside it in the uncompressed tail.
-
-If preparation is still running when compaction starts, Hermes waits for that preparation within the usual compression limit instead of starting another summary. If no usable preparation exists, normal compaction proceeds. Preparation can spend an auxiliary call that goes unused, and it does not apply to manual `/compress`, plugin context engines, or native/app-server compaction. When a memory provider adds context to compaction summaries, `prepare_ahead` switches itself off after the first compaction because the prepared summary would be discarded.
-
-### Gateway Hygiene Budgets
-
-Gateway hygiene must not be treated as one undifferentiated timeout:
-
-- `compression.hygiene_timeout_seconds` defaults to `30`. It is an inactivity budget: every arriving summary token counts as progress and extends the deadline. Only a period with no model output expires it.
-- `compression.hygiene_total_ceiling_seconds` defaults to `600`. This is an absolute ceiling, even while tokens continue streaming, and is clamped to at least `hygiene_timeout_seconds`.
-- `compression.hygiene_max_turn_hold_seconds` defaults to `10`. This bounds the wall-clock time an incoming turn waits for hygiene before proceeding uncompressed. The detached worker may still finish; a safely fenced late summary is adopted at a later safe boundary.
-- `compression.hygiene_failure_cooldown_seconds` defaults to `300`. It is the first rung of a per-session backoff: consecutive failures wait `1x`, `3x`, then `9x` this value, capped at one hour. A successful shrinking compaction resets the ladder.
-- `compression.hygiene_hard_message_limit` defaults to `5000`. It is a gateway-only count-based safety valve when token usage cannot be trusted. If hygiene does not land, the model payload is clipped to the leading system/setup rows and newest messages, never starts the retained tail on an orphaned tool result, and leaves the stored transcript untouched.
-
-These paths and their failure behavior are described under [gateway hot reload and compression](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-### In-Agent Context Budgets
-
-`compression.context_timeout_seconds` defaults to `120` and governs the conversation loop, preflight compaction, and manual `/compress`. It is an inactivity budget: streamed summary tokens extend it, while silence expires it. The effective budget is floored at `auxiliary.compression.timeout`; that effective auxiliary timeout is itself at least 300 seconds for this path.
-
-`compression.context_total_ceiling_seconds` defaults to `600` and caps the in-agent pre-commit wait even while tokens are moving. It is clamped to at least `context_timeout_seconds`. Time spent reading a prompt on a llama.cpp server does not consume the ceiling; genuine newly-read-token reports extend it, while reports that read nothing do not. Once a session-store commit starts, it is never abandoned mid-flight; an overrun is logged and surfaced instead.
-
-The deterministic fallback ladder is deliberate. After a timeout, Hermes retries once against the first `auxiliary.compression.fallback_chain` entry. If that also fails and the request still fits the model window, Hermes sends it uncompressed for that turn. If it does not fit, Hermes commits a deterministic fallback summary that prunes old tool results and inserts a static handoff in place of the summarized middle. Ending the turn with the compression-timeout recovery result—and resetting the session on the messaging gateway—is the last resort. A preflight pass that reclaims nothing above the window ends with guidance to start a new session with `/new`.
-
-### Stream Progress Timeout
-
-`auxiliary.compression.no_progress_timeout` defaults to 60 seconds when unset. A substantive text or reasoning delta, or a completed output item, re-arms the window; keepalive and lifecycle frames do not count as progress.
-
-Raising `auxiliary.compression.timeout` alone does **not** widen this progress window. Use the per-task form `auxiliary.<task>.no_progress_timeout` to change an individual task. The effective window is capped by the request timeout, and a non-positive value is ignored with a warning, leaving the 60-second default in effect.
-
-## Display Section
-
-```yaml
-display:
-  skin: default
-  tool_progress: all
-  show_reasoning: true
-  show_cost: false
-```
-
-`show_reasoning` exposes model reasoning above a response, while `show_cost` shows per-turn token cost. These controls are independent of model and compression settings; see the [configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-## STT (Speech-to-Text)
-
-```yaml
-stt:
-  enabled: true
-  provider: local
-  local:
-    model: base
-```
-
-Supported providers include `local`, `groq`, `openai`, and `mistral`. Local transcription uses the `faster-whisper` backend, while cloud providers require their respective credentials in `.env`. See the [speech-to-text configuration](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-## TTS (Text-to-Speech)
-
-```yaml
-tts:
-  provider: edge
-```
-
-The sample configuration uses `edge`. Other providers include `elevenlabs`, `openai`, `minimax`, `mistral`, `neutts`, `gemini`, `xai`, `kittentts`, `piper`, and `deepinfra`. Use `/voice on` in the CLI to enable microphone mode and `/voice tts` to toggle spoken replies. For gateway chats, `voice.auto_tts_mode` (`all` by default, or `voice_only`) controls which replies receive audio when `voice.auto_tts` is enabled. See the [text-to-speech configuration](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-## Memory Section
-
-```yaml
-memory:
-  memory_enabled: true
-  user_profile_enabled: true
-  provider: ""
-```
-
-An empty provider uses the built-in implementation. Agent memory records working knowledge, while user-profile memory stores facts about the user. See the [memory configuration](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-## Security Section
-
-The approval layer is controlled with:
-
-```bash
-hermes config set approvals.mode smart
-hermes config set approvals.mode manual
-hermes config set approvals.mode off
-```
-
-`smart` is the default: an LLM assesses flagged commands, denies risky ones, and escalates uncertain ones. `manual` prompts for dangerous commands. `off` disables all terminal safety checks, so use it only where every command running without confirmation is acceptable. The [security configuration](https://hermes-agent.nousresearch.com/docs/user-guide/configuration) covers the surrounding controls.
-
-## Delegation Section
-
-```yaml
-delegation:
-  backend: "default"
-  api_mode: ""
-```
-
-### Backend Selection
-
-`delegation.backend` defaults to `"default"`. The default strategy uses the ordinary delegation keys or inherits the parent route. Plugin strategies such as `model_map` and `profile_routes` read their settings from `delegation.backends.<backend name>`.
-
-A backend whose plugin is missing or disabled fails closed. `delegate_task` returns an error naming that backend and the fix—`/delegation default` or `hermes config set delegation.backend default`—instead of running children on another route. A backend without its own `fallback_providers` inherits `delegation.fallback_providers`. See [delegation strategies](https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation#delegation-strategies-delegationbackend).
-
-### Request Overrides and API Mode
-
-`delegation.request_overrides` is applied on all three route-resolution branches: direct `base_url`, named `provider`, and pure inheritance. Top-level request keys are API kwargs. An `extra_body` dictionary is deep-merged one level, preserving runtime or parent-derived nested values unless the delegation setting explicitly replaces them.
-
-```yaml
-delegation:
-  model: "deepseek/deepseek-v4-flash-0731"
-  base_url: "https://openrouter.ai/api/v1"
-  api_key: "${OPENROUTER_API_KEY}"
-  request_overrides:
-    extra_body:
-      provider:
-        sort: throughput
-```
-
-`delegation.api_mode` defaults to `""`, which auto-detects the wire protocol from `base_url`. Set it explicitly to `chat_completions`, `codex_responses`, or `anthropic_messages` when the URL heuristic cannot classify an endpoint.
-
-### Child Process Notifications
-
-Child-process completion and watch notifications are suppressed by default because the child’s consolidated result is the deliverable. Set `delegation.surface_child_process_notifications: true` to deliver them with subagent attribution. Delegation results themselves are never suppressed. See [child process notifications](https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation#child-background-process-notifications).
-
-## Checkpoints Section
-
-```yaml
-checkpoints:
-  enabled: false
-  max_snapshots: 20
-```
-
-Checkpoints are opt-in (`checkpoints.enabled: false` by default). Enable them in `config.yaml`, or start a session with `hermes chat --checkpoints`. `checkpoints.max_snapshots` keeps 20 checkpoints per directory by default. The default of `compression.checkpoint_required` is **not documented in the source verified for this refresh**, so no default is assigned to it here. See the [checkpoint configuration](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-## Gateway Section
-
-Messaging platform settings live under `gateway.platforms`, while platform credentials belong in `.env`. The gateway also shares Hermes’s concurrent-session limit with the CLI, TUI, and dashboard.
-
-### Concurrent Sessions
-
-The canonical key is top-level:
-
-```yaml
-max_concurrent_sessions: null
-```
-
-`null` or `0` means unlimited; a positive integer caps active sessions. Hermes also accepts `gateway.max_concurrent_sessions` as a fallback, but the top-level key wins when both are set.
-
-A slot is taken when a session runs its **first turn**, not when a chat is opened, resumed, or reconnected. When the cap is reached, Hermes returns a direct limit message naming the surfaces holding slots. Run `hermes status --full` to inspect current usage and every holder. Existing sessions continue normally, and accepted gateway turns run on separate threads rather than queueing behind one another. The [concurrency reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#full-reference) also describes the local lease and fail-open behavior.
-
-## Runtime Limits
-
-```yaml
-runtime:
-  nofile_soft_limit: 4096
-  malloc_arena_max: 4
-```
-
-`runtime.nofile_soft_limit` defaults to `4096`. Long-running server surfaces, including the gateway and `hermes serve --isolated`, apply the configured `RLIMIT_NOFILE` soft limit at startup when the operating system supports it. Hermes clamps the target to the hard limit and never lowers a process that already has a higher soft limit. Set it to `0`, `false`, or `null` to disable the adjustment.
-
-On Linux with glibc, `runtime.malloc_arena_max` defaults to `4` and applies to the gateway, `hermes serve`, and `hermes dashboard`. The cap is set before the server starts threads and applies only to the Hermes process; terminal tools, MCP servers, and builds retain glibc’s default. An explicit `MALLOC_ARENA_MAX` or `GLIBC_TUNABLES=glibc.malloc.arena_max=…` takes precedence, including when supplied through the profile’s `.env`. Set the Hermes value to `0`, `false`, or `null` to retain glibc’s default. Other platforms ignore it. See [runtime limits](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#runtime-limits).
-
-## Database Settings
-
-```yaml
-database:
-  journal_mode: wal
-  # synchronous: FULL
-  # wal_autocheckpoint: 1000
-  # journal_size_limit: 67108864
-```
-
-`database.journal_mode` defaults to `wal`; `delete` is the alternative for filesystems where WAL is unsafe. The three commented values are examples, not labeled defaults. When unset, `synchronous` follows SQLite’s compile-time default, while `wal_autocheckpoint` and `journal_size_limit` use SQLite defaults. `synchronous` accepts `OFF`, `NORMAL`, `FULL`, `EXTRA`, or `0`–`3`. On macOS, values below `FULL` are refused as a floor against filesystem reordering; `EXTRA` is honored.
-
-Hermes never live-downgrades an existing WAL database. Stop every process using it and run:
-
-```bash
-hermes sessions set-journal-mode delete
-```
-
-The command refuses while a process still holds the database and verifies the converted header. `hermes doctor` warns `<db> is in WAL mode despite database.journal_mode=delete`, names the holding processes when it can prove them, and says `cannot prove the database is quiet` when the scan is incomplete. See [database settings](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#database-settings).
-
-## Environment Variables
-
-Hermes loads `~/.hermes/.env` for secrets and provider configuration. Its location is `~/.hermes/.env`.
-
-### Environment Variable Substitution
-
-Store a reference rather than a literal credential:
-
-```bash
-hermes config set model.api_key '${MY_KEY}'
-```
-
-A value typed as a reference is stored exactly as typed. Generated variable names follow the documented endpoint and task rules: a path segment is added only when it is something other than `/v1`; a plugin task key that is not all lowercase, such as `My_Task`, receives `_<HASH>` and cannot share `my_task`’s variable. `<HASH>` is eight hexadecimal characters derived from the exact endpoint URL or provider name, so visually similar names remain separate. Hermes refuses to overwrite a variable that another configured endpoint already reads with a different key.
-
-These variables are always removed from terminal and subprocess environments, even when `env_passthrough` lists them or `inherit_credentials` is enabled. With a remote configuration backend that does not share `.env` between hosts, values are stored as given.
-
-A running gateway re-reads `.env` at the start of every turn, so the next message can use a newly saved key. A process that reads `.env` only at startup needs `/reload` or a restart. Until then, an auxiliary task whose key was just saved may send the literal `${VAR}` text as its key.
-
-Inline credentials in `config.yaml` still work and are not migrated, but they are discouraged. Move one by hand with `hermes config set <field> <value>`; Hermes rewrites it as a reference. See [environment-variable substitution](https://hermes-agent.nousresearch.com/docs/user-guide/configuration#environment-variable-substitution).
-
-### API Keys
-
-Common provider variables include:
-
-```text
-OPENROUTER_API_KEY
-ANTHROPIC_API_KEY
-OPENAI_API_KEY
-DEEPSEEK_API_KEY
-GOOGLE_API_KEY
-GEMINI_API_KEY
-XAI_API_KEY
-GROQ_API_KEY
-NOVITA_API_KEY
-HF_TOKEN
-MINIMAX_API_KEY
-DASHSCOPE_API_KEY
-KIMI_API_KEY
-XIAOMI_API_KEY
-KILOCODE_API_KEY
-AI_GATEWAY_API_KEY
-OPENCODE_ZEN_API_KEY
-OPENCODE_GO_API_KEY
-COPILOT_GITHUB_TOKEN
-```
-
-### Voice and Media
-
-| Variable | Purpose |
-| --- | --- |
-| `VOICE_TOOLS_OPENAI_KEY` | OpenAI TTS and STT |
-
-### OAuth Providers
-
-OAuth-based providers use `hermes auth` to add, list, remove, reset, inspect, or log out of credentials. `hermes model` selects the default provider and model.
-
-### Custom Endpoints
-
-```yaml
-model:
-  base_url: "https://your-endpoint.com/v1"
-  api_key: "${CUSTOM_API_KEY}"
-  provider: "custom"
-```
-
-### Timeout Overrides
-
-```yaml
-providers:
-  openrouter:
-    request_timeout_seconds: 120
-    models:
-      some-model:
-        timeout_seconds: 300
-```
-
-The provider setting applies to every request for that provider; the model setting narrows the override to one model. See the [provider configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-## Managed Scope
-
-An administrator can pin specific config and secret values that a standard user cannot override, via a system-level managed directory. See [Managed Scope](https://hermes-agent.nousresearch.com/docs/user-guide/managed-scope).
-
-## Curator Section
-
-The curator's schedule is not documented in the source verified for this refresh, so this guide assigns it no interval. Curated skills live under `~/.hermes/skills/`; see the [configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
-
-## How This Guide Was Built
-
-This refresh was based on the official [configuration documentation](https://hermes-agent.nousresearch.com/docs/user-guide/configuration) page fetched on 2026-11-18, together with the official pages it links to for delegation and managed scope. It was **not** run hands-on: **no commands were executed on a live install**, and no behavior was benchmarked. Existing guide text was retained only where it did not conflict with the refreshed source.
-
-## FAQ
-
-**Q: Why did a 600-second summary request still abort after 60 seconds?**  
-Because `auxiliary.compression.timeout` and `auxiliary.compression.no_progress_timeout` are independent. The latter defaults to 60 seconds when unset and measures the gap between substantive events. Raise `auxiliary.compression.no_progress_timeout` explicitly; changing only `timeout` does not widen it.
-
-**Q: Are all compression timeouts the same?**  
-No. `hygiene_timeout_seconds` is the gateway inactivity budget, `hygiene_total_ceiling_seconds` is its absolute cap, and `hygiene_max_turn_hold_seconds` limits how long a turn waits. `context_timeout_seconds` and `context_total_ceiling_seconds` serve the in-agent path. Streamed tokens extend inactivity deadlines, but not absolute ceilings.
-
-**Q: Which concurrency key should I use?**  
-Use top-level `max_concurrent_sessions`. Hermes accepts `gateway.max_concurrent_sessions` only as a fallback, and the top-level value wins when both exist. A session occupies a slot on its first turn; use `hermes status --full` to inspect holders.
-
-**Q: Can I switch an existing database from WAL to delete mode while Hermes is running?**  
-No. Hermes never live-downgrades WAL because doing so under open connections can corrupt the database. Stop every user, run `hermes sessions set-journal-mode delete`, and use `hermes doctor` if it reports that the requested mode did not apply.
-
-**Q: Where should provider credentials go?**  
-Use `~/.hermes/.env` and store references with `hermes config set`. The gateway re-reads `.env` each turn; startup-only readers require `/reload` or a restart. Inline credentials still work but are discouraged and are not migrated automatically.
 
 ## The Bottom Line
 
-**Verdict:** Hermes configuration is powerful but not uniformly governed. The safest operating pattern is to keep secrets as `.env` references, use the canonical top-level concurrency key, treat compression deadlines as separate gateway and in-agent budgets, and convert SQLite journal modes only while every database user is stopped. For delegation, fail-closed backend behavior is preferable to a silent route change. The values in this refresh come from the official documentation, not from live-install testing.
+`~/.hermes/config.yaml` has two different kinds of value in it, and most confusion about Hermes configuration comes from mixing them up: the **shipped default** (what the key is set to on a fresh, empty `HERMES_HOME`) and the **live/operator-set value** (what your machine happens to have right now). This guide separates the two in side-by-side columns, marks which shipped defaults were **measured** on a fresh `HERMES_HOME` using Hermes CLI v1.0.2 (2026.9.24, git install, Python 3.14.9) on 2026-12-23 via a [first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md), and every documented default taken from the official configuration reference fetched 2026-12-23 ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)).
 
-## Next Steps
+The headline corrections since the November edition:
 
-- **[Provider Setup Guide](/blog/provider-setup/)** — configure your LLM
-- **[Security & Privacy](/blog/security-privacy/)** — understand approval and protection settings
-- **[Memory & Profiles](/blog/memory-profiles/)** — configure persistence and isolation
-- **[Official Configuration Reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration)** — consult the source reference
-- **[Delegation](https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation)** — subagent routing, strategies and child process notifications
-- **[Fallback Providers](https://hermes-agent.nousresearch.com/docs/user-guide/features/fallback-providers)** — fallback chains referenced by the compression and delegation sections
-- **[Checkpoints and Rollback](https://hermes-agent.nousresearch.com/docs/user-guide/checkpoints-and-rollback)** — the checkpoint settings in context
-- **[Environment Variables](https://hermes-agent.nousresearch.com/docs/reference/environment-variables)** — the full variable reference
+- The docs now live at **hermesagent.com**; the previous address still serves the installers and its website, documentation and Desktop pages redirect to hermesagent.com ([official domains page](https://hermesagent.com/docs/getting-started/official-domains)).
+- `compression.target_ratio` ships as **0.2**. It is a real default, not a sample value.
+- `compression.checkpoint_required` probes as **false** on a fresh `HERMES_HOME` — it is documented and probeable, not undocumented.
+- `agent.max_turns` ships as **null** (docs describe it as unlimited by default); the previous "unclear" note is resolved.
+- The `compression:` block grew eight newer keys — `tail_mode`, `threshold_tokens`, `protect_last_n`, `protect_first_n`, `in_place`, `idle_compact_after_seconds`, `proactive_prune_tokens`, `context_hard_ceiling_seconds` — with the defaults listed in the table below ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)).
 
-{/* crosslinks */}
+---
 
-## 📖 Related Reads
+## What changed in this refresh
 
-- **[Provider Setup Guide](/blog/provider-setup/)** — provider and model configuration
-- **[Security & Privacy](/blog/security-privacy/)** — approval modes and safe defaults
-- **[Memory & Profiles](/blog/memory-profiles/)** — persistent memory and profile isolation
+This post was refreshed **in place** on 2026-12-23. The slug is unchanged (`configuration-deep-dive`) and so is the URL: https://hermes-tutorials.dev/blog/configuration-deep-dive/ — there is no dated duplicate of this article, and no new slug was created. The previous edition carried `lastVerified: 2026-11-18`; this one carries `updatedDate: 2026-12-23` and `lastVerified: 2026-12-23`.
 
+Two version labels are used throughout this guide and they are deliberately **not** interchangeable:
+
+| Label | What it means | Where it comes from |
+| --- | --- | --- |
+| **CLI v1.0.2 (2026.9.24, git install, Python 3.14.9)** | The binary that produced every "observed output" block here | [first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| **Docs release v1.0.8 (published 2026-12-20, release date December 19, 2026)** | The documentation set the "documented default" column is read from — a patch rollup of 416 merged PRs since v1.0.7 for the CLI, desktop apps, Microsoft Store, Docker and Hermes Cloud, with full curated notes deferred to v1.1.0 | [Hermes Agent v1.0.8 release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8) |
+
+So: **observed output = v1.0.2 behaviour.** **Documented defaults = what the v1.0.8 docs say.** Where the two disagree, that is called out explicitly rather than smoothed over. Nothing in this guide presents v1.0.2 output as v1.0.8 behaviour, or the reverse.
+
+---
+
+## The shipped-defaults table
+
+The **Shipped default** column mixes two provenances, and the Source column says which: values marked `[probe]` were read from a **fresh, empty `HERMES_HOME`** with `hermes config get` on CLI v1.0.2 ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)); values marked `[docs]` come from the official configuration reference fetched 2026-12-23 ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)). The **Live / operator-set value** column is what the same command returned on the probed machine's existing config (config version 57) and is *not* a default.
+
+### `compression:`
+
+The compression block is where the November edition went most wrong, so it gets the most space. The newer keys are documented in the official reference ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)); the shipped values were measured on a fresh `HERMES_HOME` ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)).
+
+| Key | Shipped default (from a fresh `HERMES_HOME` probe, or documented — see Source) | Live / operator-set value | Source |
+| --- | --- | --- | --- |
+| `compression.target_ratio` | **0.2** | 0.25 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.threshold` | — | 0.5 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.prepare_ahead` | — | false | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.tail_mode` | **lean** | — | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.threshold_tokens` | **null** | — | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.protect_last_n` | **20** | — | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.protect_first_n` | **3** | — | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.in_place` | **true** | — | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.idle_compact_after_seconds` | **0** | — | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.proactive_prune_tokens` | **0** | — | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.context_hard_ceiling_seconds` | **0** | — | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.checkpoint_required` | **false** | — | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.hygiene_timeout_seconds` | — | 30 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.hygiene_total_ceiling_seconds` | — | 600 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.hygiene_max_turn_hold_seconds` | — | 10 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.hygiene_failure_cooldown_seconds` | — | 300 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.hygiene_hard_message_limit` | **5000** | 400 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `compression.context_timeout_seconds` | — | 120 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `compression.context_total_ceiling_seconds` | — | 600 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+
+A dash in the shipped-default column means the probe did not read that key out of a fresh `HERMES_HOME`; it is not a claim that the key is absent or unset by default.
+
+Three of these deserve emphasis because the November edition got them wrong or left them blank:
+
+**`compression.target_ratio` ships as 0.2.** This is a measured shipped default on a fresh `HERMES_HOME` ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)), and it is also the value documented in the configuration reference ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)). It is not a sample value and it is not "0.20 as an example" — it is what the key actually holds.
+
+**`compression.checkpoint_required` probes as `false`.** It is a real, readable key: the probe returns `false` on a fresh `HERMES_HOME` ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)). It is not undocumented.
+
+**`compression.hygiene_hard_message_limit` ships as 5000** — the fresh-`HERMES_HOME` default — while this machine has it set to 400, and the docs quote it directly as `hygiene_hard_message_limit: 5000   # Gateway safety valve — see below` ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)).
+
+### `agent:`, `runtime:`, `sessions:`, and the rest
+
+| Key | Shipped default (from a fresh `HERMES_HOME` probe, or documented — see Source) | Live / operator-set value | Source |
+| --- | --- | --- | --- |
+| `agent.max_turns` | **null** | 200 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `agent.budget_warning_ratio` | **null** | null | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `max_concurrent_sessions` (top level) | — | null | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `sessions.retention_days` | — | 90 (documented default) | [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `runtime.nofile_soft_limit` | — | 4096 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `runtime.malloc_arena_max` | — | 4 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `database.journal_mode` | **wal** | wal | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `checkpoints.enabled` | **false** | false | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/checkpoints-and-rollback) |
+| `checkpoints.max_snapshots` | **20** | — | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/checkpoints-and-rollback) |
+| `delegation.backend` | **default** | lb | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/features/delegation) |
+| `terminal.persistent_shell` | **true** | — | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `display.show_reasoning` | — | false | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) |
+| `auxiliary.compression.timeout` | — | 120 | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+| `auxiliary.compression.no_progress_timeout` | — | null live; **60** per docs | [probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md) · [docs](https://hermesagent.com/docs/user-guide/configuration) |
+
+**On `agent.max_turns`:** the docs describe the key as unlimited by default, and the fresh-`HERMES_HOME` probe returns `null` ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md); [Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)). `null` and "unlimited" are the same thing expressed two ways, so there is no remaining ambiguity here — the earlier "unclear default" note is retired. On this machine the live value is 200, an operator cap, not the default.
+
+**On `auxiliary.compression.no_progress_timeout`:** this is the one place where the documented default and the live value genuinely differ. The docs say **60**; the live probe on the probed machine returns **null** ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration); [first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)). The 60 is the documented default; the null is that machine's live value. Do not read the null as "the default is null".
+
+---
+
+## Tool-result spillover and the hygiene budgets
+
+Long tool results are the most common cause of a runaway context, and Hermes handles them with two thresholds plus a set of hygiene budgets — the generic spillover limit is **100,000 characters**, while `mcp_*` tool results spill at **50,000 characters** ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)).
+
+The hygiene budgets documented alongside them cover inactivity, turn-hold and cooldown behaviour, with `hygiene_hard_message_limit` at **5000** acting as the gateway safety valve ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)). The live values on the probed machine were `hygiene_timeout_seconds` 30, `hygiene_total_ceiling_seconds` 600, `hygiene_max_turn_hold_seconds` 10 and `hygiene_failure_cooldown_seconds` 300 ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)).
+
+Session retention is **90 days** by default under `sessions.retention_days` ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)).
+
+---
+
+## Checkpoints, delegation, fallbacks and managed scope
+
+**Checkpoints are opt-in.** `checkpoints.enabled` ships as `false` and `max_snapshots` ships as `20` — both measured on a fresh `HERMES_HOME` ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)) and both documented ([Hermes checkpoints and rollback](https://hermesagent.com/docs/user-guide/checkpoints-and-rollback)). You can start a session with checkpoints enabled via `hermes chat --checkpoints` ([Hermes checkpoints and rollback](https://hermesagent.com/docs/user-guide/checkpoints-and-rollback)).
+
+**Delegation** runs on the `default` backend, and plugin backends **fail closed** rather than silently degrading ([Hermes delegation reference](https://hermesagent.com/docs/user-guide/features/delegation)). Child-process notifications are off by default — "Set `delegation.surface_child_process_notifications: true` to deliver them" ([Hermes delegation reference](https://hermesagent.com/docs/user-guide/features/delegation)). A `delegate_task(action="stop")` stops one child and its synchronous descendants, and the delegation strategy docs cover `model_map` and `profile_routes` ([Hermes delegation reference](https://hermesagent.com/docs/user-guide/features/delegation)).
+
+**Fallback providers** require both `provider` and `model` on every entry — "Each entry requires both `provider` and `model`" — and an incomplete entry is logged and ignored rather than half-applied. A fallback also resets the provider prompt cache, so the next request re-reads history at full input price ([Hermes fallback providers reference](https://hermesagent.com/docs/user-guide/features/fallback-providers)).
+
+**Managed scope** lets an administrator pin specific config and secret values that a standard user cannot override, through a system-level managed directory ([Hermes managed scope](https://hermesagent.com/docs/user-guide/managed-scope)).
+
+---
+
+## Journal mode: WAL, and why you cannot downgrade it live
+
+`database.journal_mode` ships as `wal` and measured as `wal` on the probed machine ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)). The `hermes sessions set-journal-mode` command exists and is documented alongside `hermes sessions set-journal-mode delete` in the configuration reference ([Hermes configuration reference](https://hermesagent.com/docs/user-guide/configuration)).
+
+The important operational rule comes from the command's own help text: **a WAL database is never live-downgraded**, and the command refuses to run while any process holds the file ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)). In other words, plan the switch for a moment when nothing else is running; otherwise the command simply refuses.
+
+---
+
+## Reader evidence: the command sequence and its observed output
+
+Everything below was run against **Hermes CLI v1.0.2 (2026.9.24, git install, Python 3.14.9)** on 2026-12-23 and is reproduced from the [first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md). The commands used are `hermes config get`, `hermes config --help` and `hermes sessions set-journal-mode --help` — the ones documented in that probe.
+
+```bash
+# Step 1 — read a key from the live config (config version 57)
+$ hermes config get compression.target_ratio
+0.25
+
+# Step 2 — read the same key on a FRESH, empty HERMES_HOME (shipped default)
+$ HERMES_HOME=$(mktemp -d) hermes config get compression.target_ratio
+0.2
+
+$ HERMES_HOME=$(mktemp -d) hermes config get compression.tail_mode
+lean
+
+$ HERMES_HOME=$(mktemp -d) hermes config get compression.checkpoint_required
+false
+
+$ HERMES_HOME=$(mktemp -d) hermes config get agent.max_turns
+null
+
+$ HERMES_HOME=$(mktemp -d) hermes config get checkpoints.enabled
+false
+
+$ HERMES_HOME=$(mktemp -d) hermes config get checkpoints.max_snapshots
+20
+
+$ HERMES_HOME=$(mktemp -d) hermes config get database.journal_mode
+wal
+
+$ HERMES_HOME=$(mktemp -d) hermes config get delegation.backend
+default
+
+$ HERMES_HOME=$(mktemp -d) hermes config get terminal.persistent_shell
+true
+
+# Step 3 — an UNKNOWN key
+$ hermes config get compression.does_not_exist
+Config key not set: compression.does_not_exist
+# exit code 1
+
+# Step 4 — an unset but KNOWN key
+$ hermes config get agent.budget_warning_ratio
+null
+# exit code 0
+
+# Step 5 — the available config subcommands
+$ hermes config --help
+show   edit   get   set   unset   path   env-path   check   migrate
+
+# Step 6 — journal-mode downgrade rules
+$ hermes sessions set-journal-mode --help
+... a WAL database is never live-downgraded; the command refuses
+    while any process holds the file ...
+```
+
+**Failure modes when a step is skipped:**
+
+- **Skip Step 2 (the fresh-`HERMES_HOME` read) and you lose the entire point of this guide.** Every value you read from your own `~/.hermes/config.yaml` is a *live* value, and a live value that happens to equal the default is indistinguishable from a default you never checked. The probe's fresh-home reads are what turn "0.2" into "0.2 is the shipped default". Without Step 2, the shipped-default column in this post is unsourced.
+- **Skip Step 3 and you cannot tell "unset" from "nonexistent."** An unknown key prints `Config key not set: compression.does_not_exist` and exits **1**; an unset known key prints `null` and exits **0** ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)). If you script around `hermes config get` without checking the exit code, a typo'd key and a genuinely unset key look identical — and a typo'd key silently reports "not set" rather than erroring loudly in a pipeline.
+- **Skip Step 4 and you will misread `null` as a broken config.** `null` with exit 0 is the correct, expected answer for a known-but-unset key such as `agent.max_turns` or `agent.budget_warning_ratio`.
+- **Skip Step 5 and you will guess at the right subcommand.** The supported set is `show`, `edit`, `get`, `set`, `unset`, `path`, `env-path`, `check`, `migrate` ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)). `hermes config path` and `hermes config env-path` are how you locate the file and the `HERMES_HOME` actually in effect — worth running before you edit anything.
+- **Skip Step 6 and you will attempt a live WAL downgrade that the tool refuses.** The refusal is not a bug to work around; it is the documented behaviour ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)).
+
+---
+
+## How This Guide Was Built
+
+This is a **documentation-plus-probe** reference, not a synthetic review and not a benchmark.
+
+- **Documentation:** the official configuration reference, delegation, fallback-providers, checkpoints-and-rollback and managed-scope pages at [hermesagent.com](https://hermesagent.com/docs/user-guide/configuration), fetched **2026-12-23**, read against the **v1.0.8** docs release (published 2026-12-20, release date December 19, 2026 — 416 PRs since v1.0.7, curated notes deferred to v1.1.0) ([Hermes Agent v1.0.8 release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8)).
+- **Measurement:** a first-party `hermes config` probe on **Hermes CLI v1.0.2 (2026.9.24, git install, Python 3.14.9)** run on **2026-12-23** against both a live config (config version 57) and a **fresh, empty `HERMES_HOME`** ([first-party probe (2026-12-23)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-config-probe-20261223-v2.md)).
+- **Not claimed:** no performance numbers, no latency or throughput comparisons, no "faster than X" claims, and no claim that v1.0.8 behaves as v1.0.2 or vice versa. Where the docs and the probe disagree, both values are shown and labelled.
+- **Docs host:** all documentation links point at `hermesagent.com`. The previous host is not linked from this post.
+
+If you want the neighbouring walkthrough of the surrounding setup rather than the key-by-key reference, see [the Hermes CLI getting-started guide](https://hermes-tutorials.dev/blog/getting-started/) for install and first-run context, and come back here once you know where `HERMES_HOME` points.
