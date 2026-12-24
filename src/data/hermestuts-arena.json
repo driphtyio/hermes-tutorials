@@ -23982,7 +23982,7 @@
           "external_sources": 4
         }
       ],
-      "notes": "Pipeline: in-session research (firecrawl --save of CLI reference, configuration docs, PR #134298, PR #172077) + first-party probe on Hermes CLI v1.0.2 (2026-12-24, transcript hosted on R2) -> canonical dossier.json (4 items) -> planner gpt-6.2-sol/openai-codex (contract_ok) -> 8-lane roster, 8/8 drafts -> canonical qwen3.7-flash 3-pass judge (6 PASS of 8; gpt-6-luna 8.82 and muse-ember-1.1 8.78 top, minimax 8.77 failed on spread 1.00, hy4 6.90 below mean) -> independent QA glm-5.3/zai PASS on the final bytes -> disprove_pass verifier gpt-6.2-sol 10/10 confirmed -> receipt (mean 8.883, spread 0.0) -> gate PASS.",
+      "notes": "Pipeline: in-session research (firecrawl --save of CLI reference, configuration docs, PR #134298, PR #172077) + first-party probe on Hermes CLI v1.0.2 (2026-12-24, transcript hosted on R2) -> canonical dossier.json (4 items) -> planner gpt-6.2-sol/openai-codex (contract_ok) -> 8-lane roster, 8/8 drafts -> canonical qwen3.7-flash 3-pass judge (6 PASS of 8; gpt-6-luna 8.82 and muse-ember-1.1 8.78 top, minimax 8.77 failed on spread 1.00, hy4 6.90 below mean) -> independent QA glm-5.3/zai PASS on the final bytes -> disprove_pass verifier gpt-6.2-sol 10/10 confirmed -> receipt (mean 8.883, spread 0.0) -> gate PASS. Leaderboard NOT REBUILT: hermestuts has no canonical leaderboard rebuilder in arena-finalize.py (same gap as the 2026-12-23 match); match appended to matches[] and the arena page renders it, leaderboard counts unresolved.",
       "word_count": 1464,
       "external_sources": 4
     }
