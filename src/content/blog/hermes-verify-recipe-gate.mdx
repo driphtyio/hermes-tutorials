@@ -1,0 +1,109 @@
+---
+title: "Run a Hermes Verify Recipe Gate in 2026: Detect, Inspect, Then Trust Exit 0"
+description: "Run hermes verify in the right order: detect the recipe first, inspect it, then trust exit zero as a CI gate for Hermes Agent v1.0.2."
+pubDate: "2026-12-24"
+lastVerified: "2026-12-24"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-verify-recipe-gate-1798130007.webp"
+tags: ["tutorial", "cli", "verification", "hermes-agent"]
+keywords: ["hermes verify", "verify-on-stop", "environment.json", "CI gate"]
+draft: false
+---
+
+Use `hermes verify` as a recipe gate, not a magic pass button: first detect and inspect the recipe it will run, then run the full sequence and trust exit 0 only when readiness is also recorded. Observed commands, outputs, and exits below are pinned to Hermes CLI v1.0.2 (2026.9.24, git install, Python 3.14.9) and probed on 2026-12-24 [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). Keep the [Hermes commands reference](/blog/commands-reference) open beside this walkthrough for the compact flag table; that table is a reference point, not a substitute for the detected recipe or the run evidence that follow.
+
+## Detect before you execute with --detect-only --json
+
+`hermes verify --detect-only --json` is the detect-before-execute preview because it prints the detected recipe and runs no project commands [official CLI reference](https://hermesagent.com/docs/reference/cli-commands).
+
+On the Vite fixture, the probe recorded this detected recipe and exit 0 [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md):
+
+```bash
+$ hermes verify --detect-only --json
+{"source": "detected", "recipe": {"name": "Vite", "kind": "vite", "bootstrap": ["npm install"], "build": ["npm run build"], "test": ["npm run test", "npm run check"], "start": "npm run dev", "port": 4321, "readinessPath": "/", "evidence": ["Detected package.json", "Scripts: dev, build, test, check"]}}
+exit=0
+```
+
+Read it before you run anything: bootstrap is `npm install`, build is `npm run build`, tests are `npm run test` followed by `npm run check`, start is `npm run dev`, port is 4321, and readiness path is `/` [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). The recipe itself carries detection evidence — `Detected package.json` and `Scripts: dev, build, test, check` [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+**If you skip this preview,** you lose inspect-before-execute: the later phases run the project's own install, build, test, and start commands, which is why the CLI reference tells you to check the recipe first [official CLI reference](https://hermesagent.com/docs/reference/cli-commands).
+
+In an empty directory, that preview cannot invent a recipe: the probe recorded `{"ok": false, "error": "no-recipe", ...}` as an excerpt and exit 1 [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). The human-readable form says no recognizable project was found and directs you to create `.hermes/environment.json` under the project root to define a recipe manually [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+The same probe also recorded make, fastapi (uvicorn start, port 8000), python (uv sync), and go recipes for Makefile, pyproject, uv.lock, and go.mod fixtures [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+## Save or hand-write .hermes/environment.json
+
+`--save` persists the detected recipe in a wrapper with keys `version`, `recipe`, and `updatedAt` in `.hermes/environment.json`, and that file can be edited by hand to define or correct a recipe [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) [official CLI reference](https://hermesagent.com/docs/reference/cli-commands).
+
+A successfully loaded manifest is distinguishable in JSON output by `"source": "manifest"`, as in the `demo-web` run below [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). By contrast, when the probe ran a corrupt manifest, it fell back to detection rather than treating that file as a usable recipe [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+Treat that corrupt-manifest result as the observed fallback in that probe run, not as a guaranteed hard failure [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). Skipping `--save` also does not prevent a detected run, because the documented flow either detects a project or loads the saved recipe [official CLI reference](https://hermesagent.com/docs/reference/cli-commands).
+
+**If you skip saving or hand-writing,** you have no persisted editable recipe under `.hermes/environment.json` to correct before a full run [official CLI reference](https://hermesagent.com/docs/reference/cli-commands).
+
+## Run the full demo-web manifest to HTTP 200 readiness
+
+The hand-written `demo-web` manifest run is the full gate, recording `"source": "manifest"`, readiness at `http://127.0.0.1:8765/` with HTTP 200, and exit 0 [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+Documented lifecycle for a full run is bootstrap → build → test → start the app in the background → poll until ready → tear it down [official CLI reference](https://hermesagent.com/docs/reference/cli-commands). The probe-observed part of the `demo-web` run was bootstrap, build, test, the readiness poll at `http://127.0.0.1:8765/` returning HTTP 200, and exit 0 [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). Teardown is documented lifecycle behavior; the transcript excerpt does not independently prove teardown, so do not cite this run as teardown evidence [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+Machine-readable excerpt as recorded (abbreviated in the source transcript, not a complete payload):
+
+```bash
+$ hermes verify --json
+{"recipe": "demo-web", "ok": true, ... "readiness": {"url": "http://127.0.0.1:8765/", "ready": true, "statusCode": 200, ...}, "source": "manifest"}
+exit=0
+```
+
+**If you skip the full run,** detection alone proves neither phase success nor HTTP readiness; `--json` is the machine-readable output to inspect for `ok`, `source`, and the readiness fields quoted above [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+## Use exit codes 0, 1, and 2 as the CI decision
+
+Exit codes make `hermes verify` usable as a CI gate: 0 for a passing run, 1 for a failing test or no recipe, and 2 for a bad path [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) [PR #134298](https://github.com/NousResearch/hermes-agent/pull/134298).
+
+| Exit | Observed case | Decision |
+|---|---|---|
+| 0 | `demo-web` full manifest, HTTP 200 readiness [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) | Pass the full gate within the scope actually run |
+| 0 | `--phase test --skip-start`, only test ran [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) | Pass only that test scope; do not treat it as readiness |
+| 1 | Failing test, `readiness: null`, no start phase [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) | Fail before any start or readiness claim |
+| 1 | Empty directory, `no-recipe` [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) | Fail; create a recipe first |
+| 2 | Bad path [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md); the PR recorded `error: not a directory` [PR #134298](https://github.com/NousResearch/hermes-agent/pull/134298) | Fail as a path error; fix the path |
+
+That split matters. A failing test exited 1 with `readiness: null` and no start phase in the probe, so CI must not continue to a readiness claim after that result [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). By contrast, `--phase test --skip-start` ran only the test phase and exited 0 in the probe [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md), but `--skip-start` by definition skips starting the app and the readiness poll [official CLI reference](https://hermesagent.com/docs/reference/cli-commands), so that partial pass cannot gate application readiness.
+
+Documented flag behavior, separate from probe observations, is: `--phase` accepts `bootstrap`, `build`, `test`, or `start` and is repeatable; `--timeout` has a documented per-phase default of 600; `--ready-timeout` has a documented default of 60; `--port PORT` appears in the documented syntax; and `path` defaults to the current directory [official CLI reference](https://hermesagent.com/docs/reference/cli-commands).
+
+**If you skip a phase,** whatever did not run is unverified, and a test-only exit 0 must never be relabelled as ready [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+## Keep the ledger separate: verify-on-stop off versus on
+
+The verify-on-stop ledger is separate from verification itself: the live install read `agent.verify_on_stop` as `false`, and a fresh-`HERMES_HOME` full pass created no `verification_evidence.db` while the guard was off [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+Live config readings as recorded:
+
+```bash
+hermes config get
+agent.verify_on_stop false
+agent.max_verify_nudges 3
+agent.verify_guidance true
+```
+
+Configuration documentation says `verify_on_stop` accepts `true`, `false` (the default), or `"auto"` for legacy surface-aware behavior, fresh installs ship `false`, `verify_guidance` defaults to `true`, `max_verify_nudges` defaults to `3`, and `HERMES_VERIFY_ON_STOP` overrides the config value when set [official configuration documentation](https://hermesagent.com/docs/user-guide/configuration).
+
+With `HERMES_VERIFY_ON_STOP=1`, the same full run created the database and recorded exactly one row — `('verify', 'full', 'passed', 0, 'hermes verify')` — in the probe [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md). That matches the documented semantics that the ledger in `~/.hermes/verification_evidence.db` is only written or created while the guard is enabled, and with `verify_on_stop: false` nothing is recorded [official configuration documentation](https://hermesagent.com/docs/user-guide/configuration). The configuration documentation also notes that an existing ledger file can be deleted freely while the guard is off [official configuration documentation](https://hermesagent.com/docs/user-guide/configuration).
+
+**If you skip guard activation,** verification can still pass with exit 0, but that pass will not be recorded in the ledger [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) [official configuration documentation](https://hermesagent.com/docs/user-guide/configuration).
+
+## The Bottom Line
+
+The bottom line is to trust exit 0 only after you have inspected the detected or saved recipe and seen the phases and readiness you intended to gate actually run [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) [official CLI reference](https://hermesagent.com/docs/reference/cli-commands).
+
+Detect with `--detect-only --json`, save or hand-write `.hermes/environment.json` if you need a persisted recipe, run the full manifest for HTTP 200 readiness, fail CI on exit 1 or 2, and enable verify-on-stop separately if you need ledger evidence [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md) [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) [official configuration documentation](https://hermesagent.com/docs/user-guide/configuration).
+
+## How This Guide Was Built
+
+This guide was built from the official CLI and configuration documentation plus a first-party probe on Hermes CLI v1.0.2 on 2026-12-24, not a synthetic review and not benchmark testing [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) [official configuration documentation](https://hermesagent.com/docs/user-guide/configuration) [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+
+- Version-pinned observations are separated from documented behavior, including documented teardown and documented flag defaults [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+- Each demonstrated step includes observed evidence and a skip consequence, from losing the recipe preview to losing ledger recording [first-party probe transcript (2026-12-24)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-verify-probe-20261224-1798128966.md).
+- Exit-code framing is cross-checked against PR #134298, which added the full `hermes verify` section because its phases, flags, and exit codes were previously undiscoverable [PR #134298](https://github.com/NousResearch/hermes-agent/pull/134298).
