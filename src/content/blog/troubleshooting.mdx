@@ -2,9 +2,9 @@
 title: "Troubleshooting Hermes Agent: Symptom, Check, Fix"
 description: "Find the error you are looking at, run the check that identifies it, and apply the fix the docs support — without deleting your sessions."
 pubDate: 2026-07-08
-updatedDate: "2026-12-15"
+updatedDate: "2026-12-25"
 tags: [troubleshooting, hermes-agent, operations]
-lastVerified: "2026-12-15"
+lastVerified: "2026-12-25"
 ---
 
 Most troubleshooting pages list topics. This one lists **symptoms**: the text you are staring at, the one command that tells you what is wrong, and the fix that does not cost you your sessions.
@@ -36,7 +36,7 @@ If `which` is empty, check how it was installed: `hermes doctor` reports install
 ## `401`, `Invalid API key`, `authentication_error`
 
 ```bash
-hermes config get api_key          # resolves the key in use, including env overrides
+hermes config get api_key --raw    # resolved value; credential keys print masked without --raw
 grep -n "API_KEY" ~/.hermes/.env
 ```
 
@@ -86,7 +86,7 @@ Three different stop reasons look identical from the chat:
 
 - **Approvals.** `approvals.mode` set to `manual` blocks on the first risky command; background subagents also raise approvals, so a silent stall can be a pending prompt.
 - **Pause.** `hermes pause` is global.
-- **Budget.** `agent.budget_warning_ratio` warns before the context budget runs out; the session then compacts rather than stopping, so a "sudden amnesia" is usually compaction, not a crash.
+- **Budget.** `agent.budget_warning_ratio` (a value between `0` and `1`) appends one checkpoint notice to the latest tool result once that share of a **finite** `agent.max_turns` budget is spent — with the default unlimited `max_turns` it never fires, and it tracks turn budget, not context size. A "sudden amnesia" with no stop is usually compaction, not a crash: the session compacts and keeps going.
 
 ## Cron did not run
 
