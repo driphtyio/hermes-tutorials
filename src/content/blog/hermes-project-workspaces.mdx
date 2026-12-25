@@ -1,0 +1,133 @@
+---
+title: "hermes project: Named Multi-Folder Workspaces and the Three Things It Won't Validate (2026)"
+description: "Create named multi-folder workspaces with hermes project on Hermes Agent v1.0.2: add folders, set a primary, bind a board, and the gotchas to check by hand."
+pubDate: "2026-12-25"
+lastVerified: "2026-12-25"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-project-workspaces-1798217878.webp"
+tags: ["tutorial", "cli", "workspace", "hermes-agent"]
+keywords: ["hermes project", "multi-folder workspace", "projects.db", "kanban board", "hermes cli"]
+draft: false
+---
+
+## What `hermes project` actually does
+
+`hermes project` is Hermes Agent's named-workspace layer: it groups several folders — typically several repos — under one human-readable name, marks one of them as the **primary**, tracks which project is currently **active**, archives and restores projects, and binds a project to a kanban board. Per the [official CLI reference](https://hermesagent.com/docs/reference/cli-commands), projects are what anchor desktop session grouping, and a kanban task linked to a project with a primary folder defaults to a deterministic worktree and branch. State is per-agent, kept in a SQLite file (`projects.db`) in your Hermes home directory.
+
+The catch: on **Hermes Agent v1.0.2 (2026.9.24)** several subcommands accept inputs they never validate. The command outputs below were observed on that build on 2026-12-25; documentation from the [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) and the [third-party command reference](https://hermes-agent-lab.com/commands/hermes-project/) supports the behavior the probe did not exercise ([probe dossier](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-project-probe-v2-1798216398.md)). This review is a live CLI probe plus the official docs — **no kanban dispatch was run**, so nothing here claims I watched a worktree or branch get created.
+
+## Hands-on walkthrough
+
+**Create a project over two folders.**
+
+```console
+$ hermes project create "Demo App" /tmp/pdemo-repo /tmp/pdemo-docs --description "Demo multi-folder project"
+Created project demo-app (p_bca2f973)
+```
+
+Exit 0, followed by a detail block: the name, the about/description, `primary: /tmp/pdemo-repo`, and the folder list with the primary marked `*`. Note the slug `demo-app` was derived from the human name `Demo App`.
+
+**List it.**
+
+```console
+$ hermes project list
+  demo-app                 Demo App  [2 folder(s)]
+```
+
+**Show it** — same detail block as creation:
+
+```console
+$ hermes project show demo-app
+```
+
+**Add a folder, then remove it.** Both `add-folder` and `remove-folder` print a single confirmation line:
+
+```console
+$ hermes project add-folder demo-app /tmp/pdemo-extra
+Added /tmp/pdemo-extra to demo-app
+
+$ hermes project remove-folder demo-app /tmp/pdemo-extra
+Removed /tmp/pdemo-extra from demo-app
+```
+
+`add-folder` also accepts `--label` and `--primary` flags — shown in the probe as `hermes project add-folder demo-app /tmp/pdemo-lab --label lab --primary`, which printed `Added /tmp/pdemo-lab to demo-app`.
+
+**Set the primary — the success case.** The path must already be a folder of the project:
+
+```console
+$ hermes project set-primary demo-app /tmp/pdemo-docs
+Set primary of demo-app -> /tmp/pdemo-docs
+```
+
+**Set the primary — the failure case.** Point it at a path that is not in the project and it exits 1 with a message that tells you the fix:
+
+```console
+$ hermes project set-primary demo-app /tmp/pdemo-notin
+project: '/tmp/pdemo-notin' is not a folder of demo-app; add it first with 'hermes project add-folder'.
+# exit 1
+```
+
+**Unknown project.** `hermes project show nope-xyz` also exits 1:
+
+```console
+project: no such project: nope-xyz
+# exit 1
+```
+
+**Set and clear the active project:**
+
+```console
+$ hermes project use demo-app
+Active project: demo-app
+
+$ hermes project use
+Cleared active project
+```
+
+**Archive and restore.** Archiving hides the project from the default list but keeps it visible under `list --all` with an `(archived)` marker:
+
+```console
+$ hermes project archive demo-app
+Archived demo-app
+
+$ hermes project restore demo-app
+Restored demo-app
+```
+
+One more line the probe captured, worth seeing next to the validation story:
+
+```console
+$ hermes project rename ghost "Ghost Renamed"
+Renamed ghost -> Ghost Renamed
+```
+
+## Three things it will not validate
+
+Each of these is a one-line manual check you should run yourself before trusting a project in real use.
+
+1. **Duplicate names are not rejected.** Creating a second project with the *same* human name does not error — it silently auto-suffixes the slug (`demo-app-2`) and exits 0. *Check:* run `hermes project list` after a second `create` with an identical name and confirm you see two entries.
+
+2. **Nonexistent folder paths are accepted.** Creating a project that points at a folder path which does not exist succeeds with exit 0 — there is no folder validation at creation time. *Check:* `hermes project show <slug>` and compare every listed folder against `ls`.
+
+3. **Board binding is not checked.** `hermes project bind-board demo-app board-x` prints `Bound demo-app -> board board-x` and exits 0 even when no such kanban board exists. *Check:* open the board in the kanban UI (or query the task store) to confirm it really exists before you rely on the binding.
+
+Only one path-level guard actually fired in the probe: `set-primary` on a path outside the project, shown above.
+
+## Binding a kanban board
+
+The bind itself is a one-liner with a one-line confirmation:
+
+```console
+$ hermes project bind-board demo-app board-x
+Bound demo-app -> board board-x
+# exit 0
+```
+
+Per the [third-party reference](https://hermes-agent-lab.com/commands/hermes-project/), omitting the board argument unbinds. The [official CLI reference](https://hermesagent.com/docs/reference/cli-commands) documents that kanban tasks linked to a project with a primary folder default to a deterministic worktree and branch — **that behavior is documented, not tested here.** The [kanban docs](https://hermesagent.com/docs/user-guide/features/kanban) add that a board is durable and shared across all Hermes agents, with every task stored as a row in `~/.hermes/kanban.db`.
+
+To be explicit: this review is based on a live CLI probe plus the official docs; **no kanban dispatch was run**, so I did not observe a worktree or branch being created.
+
+## Where state lives, and when to use a project
+
+All of it is a SQLite file, `projects.db`, in the Hermes home directory — per-agent, per-profile, per the [third-party reference](https://hermes-agent-lab.com/commands/hermes-project/). Back it up or wipe it the same way you would any other local database.
+
+**Use a project when** the work spans more than one folder and something downstream needs to know which one is primary: desktop session grouping, the active-project switch, and kanban tasks that should land in a predictable worktree and branch. **Just `cd` when** you're operating on a single directory and want no persistent state at all — a project buys you nothing there, and it costs you a name you now have to keep unique by hand.

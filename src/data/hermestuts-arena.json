@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 109
+    "total_matches": 110
   },
   "model_pool": [
     {
@@ -12,7 +12,7 @@
       "family": "deepseek",
       "role": "builder",
       "status": "active",
-      "matches_played": 28,
+      "matches_played": 29,
       "benchmark_score": 8.4,
       "benchmark_weight": 0.84,
       "reliability": 0.38,
@@ -26,7 +26,7 @@
       "status": "active",
       "context_length": 1048576,
       "fallback": "xiaomi direct first (fastest, tested), then opencode-go, cline-pass, commandcode xiaomi/mimo-v2.6-flash",
-      "matches_played": 6
+      "matches_played": 7
     },
     {
       "model": "glm-5.3-flash",
@@ -36,7 +36,7 @@
       "status": "active",
       "context_length": 1310720,
       "fallback": "zai glm-5.3-flash; cline-pass cline-pass/glm-5.3-flash; commandcode z-ai/glm-5.3-flash",
-      "matches_played": 6
+      "matches_played": 7
     },
     {
       "model": "muse-spark-1.3-contributor",
@@ -64,7 +64,7 @@
       "role": "builder",
       "status": "active",
       "fallback": "commandcode or opencode-go by load (tied: cc 35s / og 37s; og serves via /responses); the other as fallback",
-      "matches_played": 6
+      "matches_played": 7
     },
     {
       "model": "longcat-2.5-preview-free",
@@ -90,7 +90,7 @@
       "status": "active",
       "provider": "claude-cli",
       "family": "claude",
-      "matches_played": 3
+      "matches_played": 4
     },
     {
       "model": "cline-pass/qwen3.8-max",
@@ -242,7 +242,7 @@
       "status": "active",
       "context_length": 1048576,
       "fallback": "commandcode minimax/minimax-m3.1-flash (bench 2026-10-23: og 164-188s / CC 2-184s, 4/4 clean both providers; CC reasoning floor 32K via _cc_budget_for 'minimax' substring)",
-      "matches_played": 6
+      "matches_played": 7
     },
     {
       "model": "stealth/glyph-cluster:free",
@@ -285,7 +285,7 @@
       "fallback": "WILDCARD TRIAL (2026-11-19) — builder lane only. WIRE: commandcode tencent/hy4-flash via CC_MODEL_MAP (bare slug is not recognized on the ccwire shim); fallback opencode-go hy4-flash-free via CC_TO_OG_RESCUE_MODELS. context_length 1024000. Budget 48,000 output tokens (CC_HY4_FLASH_MODELS early return in _cc_budget_for; measured 5.67-8.88 output tokens per visible word). Remove after N=8 build-log matches (~8 weeks) if not top-5 on mean judge score; the four-surface removal steps are written in this lane's fallback field in the roster array. Zero-state row: no matches played, no borrowed benchmark or reliability numbers.",
       "seeded": "2026-11-19",
       "reason": "wildcard trial: the hy family had ZERO builder lanes (hy3 sits in LB_ELIGIBLE and OG_CC_RESCUE_MODELS but no roster array). CC catalog tencent/hy4-flash is 1,024,000 ctx and completed a real 3,540-word brief at 48K (finish=stop) — family coverage requested by user directive.",
-      "matches_played": 5
+      "matches_played": 6
     }
   ],
   "stability": {
@@ -23985,6 +23985,133 @@
       "notes": "Pipeline: in-session research (firecrawl --save of CLI reference, configuration docs, PR #134298, PR #172077) + first-party probe on Hermes CLI v1.0.2 (2026-12-24, transcript hosted on R2) -> canonical dossier.json (4 items) -> planner gpt-6.2-sol/openai-codex (contract_ok) -> 8-lane roster, 8/8 drafts -> canonical qwen3.7-flash 3-pass judge (6 PASS of 8; gpt-6-luna 8.82 and muse-ember-1.1 8.78 top, minimax 8.77 failed on spread 1.00, hy4 6.90 below mean) -> independent QA glm-5.3/zai PASS on the final bytes -> disprove_pass verifier gpt-6.2-sol 10/10 confirmed -> receipt (mean 8.883, spread 0.0) -> gate PASS. Leaderboard NOT REBUILT: hermestuts has no canonical leaderboard rebuilder in arena-finalize.py (same gap as the 2026-12-23 match); match appended to matches[] and the arena page renders it, leaderboard counts unresolved.",
       "word_count": 1464,
       "external_sources": 4
+    },
+    {
+      "match_id": "arena-hermes-project-workspaces",
+      "date": "2026-12-25",
+      "topic": "hermes project: named multi-folder workspaces on Hermes Agent v1.0.2 and the three things the CLI will not validate (a first-party CLI probe)",
+      "slug": "hermes-project-workspaces",
+      "type": "content",
+      "category": "tutorial",
+      "winner": "mimo-v2.6-flash",
+      "ship_override": false,
+      "winner_selection": "Rank-1 eligible draft shipped: opencode-go/mimo-v2.6-flash scored the top canonical multipass mean (9.10 / spread 0.38) with zero unsupported claims. Its body was written to the repo with final frontmatter (title, 156-char description, heroImage, lastVerified) before re-judging; the final file re-judged 9.00/0.12, then 7.80/0.00 after two verifier-driven claim rewordings, and passed independent QA (glm-5.3) plus the evidence gate.",
+      "judge_model": "qwen3.7-flash (tokenharbor2) — 3 passes per draft",
+      "qa_model": "glm-5.3 (zai)",
+      "verifier_model": "gpt-6.2-sol (openai-codex)",
+      "plan_model": "glm-5.3 (vibe, planner lane fallback; gpt-6.2-sol failed on both vibe and api lanes)",
+      "orchestrator": "cron job 48d273ae3a93 (deepseek-v4.1-flash)",
+      "final_judge_mean": 7.8,
+      "final_judge_spread": 0.0,
+      "results": [
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "family": "mimo",
+          "score": 9.1,
+          "judge_spread": 0.38,
+          "judge_verdict": "PASS",
+          "shipped": true,
+          "rank": 1,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/opencode-go-mimo-v2.6-flash.mdx",
+          "word_count": 937,
+          "external_sources": 9
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "family": "deepseek",
+          "score": 8.98,
+          "judge_spread": 0.88,
+          "judge_verdict": "FAIL",
+          "shipped": false,
+          "rank": 2,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/vibe-deepseek-v4.1-flash.mdx",
+          "word_count": 1457,
+          "external_sources": 9
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "family": "gpt",
+          "score": 8.75,
+          "judge_spread": 0.5,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 3,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/tokenharbor-gpt-6-luna.mdx",
+          "word_count": 639,
+          "external_sources": 3
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "family": "claude",
+          "score": 8.6,
+          "judge_spread": 0.0,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 4,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/tokenharbor-claude-haiku-5-5.mdx",
+          "word_count": 1003,
+          "external_sources": 8
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "family": "glm",
+          "score": 8.38,
+          "judge_spread": 1.0,
+          "judge_verdict": "FAIL",
+          "shipped": false,
+          "rank": 5,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/vibe-glm-5.3-flash.mdx",
+          "word_count": 1015,
+          "external_sources": 5
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "family": "muse",
+          "score": 8.3,
+          "judge_spread": 0.5,
+          "judge_verdict": "FAIL",
+          "shipped": false,
+          "rank": 6,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/opencode-go-muse-ember-1.1.mdx",
+          "word_count": 947,
+          "external_sources": 9
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opendesign",
+          "family": "minimax",
+          "score": 6.78,
+          "judge_spread": 4.62,
+          "judge_verdict": "FAIL",
+          "shipped": false,
+          "rank": 7,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/opendesign-minimax-m3.1-flash.mdx",
+          "word_count": 1132,
+          "external_sources": 6
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "family": "tencent",
+          "score": 5.82,
+          "judge_spread": 5.5,
+          "judge_verdict": "FAIL",
+          "shipped": false,
+          "rank": 8,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-25-hermes-project-workspaces/arena-hermes-project-workspaces/opencode-go-hy4-flash.mdx",
+          "word_count": 918,
+          "external_sources": 11
+        }
+      ],
+      "notes": "8/8 lanes produced a draft. Canonical per-file judge (body-only): mimo 9.10/0.38 PASS, deepseek 8.98/0.88 FAIL(spread), gpt-6-luna 8.75/0.50 PASS, claude-haiku 8.60/0.00 PASS, glm-5.3-flash 8.38/1.00 FAIL, muse-ember 8.30/0.50 FAIL(unsupported), minimax 6.78/4.62 FAIL, hy4 5.82/5.50 FAIL. Dossier = first-party CLI probe (R2) + official CLI reference + third-party reference + kanban docs. Verifier initially rejected 2 claims and needs_validation 1; all three were phrasing/scope overreach and were reworded from the dossier, then re-judged/re-QA'd/re-verified to 6/6 confirmed.",
+      "word_count": 952,
+      "external_sources": 8
     }
   ],
   "leaderboard": [
@@ -23992,10 +24119,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "vibe",
       "family": "deepseek",
-      "matches": 79,
+      "matches": 80,
       "wins": 19,
-      "losses": 60,
-      "avgScore": 8.01,
+      "losses": 61,
+      "avgScore": 8.022,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -24003,10 +24130,10 @@
       "model": "glm-5.3-flash",
       "provider": "vibe",
       "family": "glm",
-      "matches": 69,
+      "matches": 70,
       "wins": 12,
-      "losses": 57,
-      "avgScore": 7.87,
+      "losses": 58,
+      "avgScore": 7.877,
       "bestScore": 9.75,
       "rank": 2
     },
@@ -24014,10 +24141,10 @@
       "model": "gpt-6-luna",
       "provider": "tokenharbor",
       "family": "gpt",
-      "matches": 62,
+      "matches": 63,
       "wins": 9,
-      "losses": 53,
-      "avgScore": 7.79,
+      "losses": 54,
+      "avgScore": 7.805,
       "bestScore": 9.73,
       "rank": 3
     },
@@ -24025,10 +24152,10 @@
       "model": "claude-haiku-5-5",
       "provider": "tokenharbor",
       "family": "claude",
-      "matches": 48,
+      "matches": 49,
       "wins": 7,
-      "losses": 41,
-      "avgScore": 7.73,
+      "losses": 42,
+      "avgScore": 7.748,
       "bestScore": 9.37,
       "rank": 4
     },
@@ -24058,10 +24185,10 @@
       "model": "hy4-flash",
       "provider": "opencode-go",
       "family": "tencent",
-      "matches": 22,
+      "matches": 23,
       "wins": 5,
-      "losses": 17,
-      "avgScore": 7.6,
+      "losses": 18,
+      "avgScore": 7.523,
       "bestScore": 9.12,
       "rank": 7
     },
@@ -24069,10 +24196,10 @@
       "model": "minimax-m3.1-flash",
       "provider": "cline-pass",
       "family": "minimax",
-      "matches": 44,
+      "matches": 45,
       "wins": 5,
-      "losses": 39,
-      "avgScore": 7.59,
+      "losses": 40,
+      "avgScore": 7.572,
       "bestScore": 9.47,
       "rank": 8
     },
@@ -24091,10 +24218,10 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 47,
-      "wins": 4,
+      "matches": 48,
+      "wins": 5,
       "losses": 43,
-      "avgScore": 7.58,
+      "avgScore": 7.612,
       "bestScore": 9.37,
       "rank": 10
     },
@@ -24212,10 +24339,10 @@
       "model": "muse-ember-1.1",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 2,
+      "matches": 3,
       "wins": 0,
-      "losses": 2,
-      "avgScore": 7.94,
+      "losses": 3,
+      "avgScore": 8.06,
       "bestScore": 8.65,
       "rank": 21
     },
@@ -24330,8 +24457,8 @@
       "rank": 31
     }
   ],
-  "last_updated": "2026-12-24",
-  "total_matches": 109,
+  "last_updated": "2026-12-25",
+  "total_matches": 110,
   "retired_models": [
     {
       "model": "mimo-v2.5",
