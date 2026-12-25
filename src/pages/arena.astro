@@ -3,15 +3,41 @@ import BaseHead from '../components/BaseHead.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { SITE_TITLE } from '../consts';
+import { getCollection } from 'astro:content';
 import fs from 'fs';
 import arenaData from '../data/hermestuts-arena.json';
 
 const { matches, leaderboard, model_pool, stability, retired_models } = arenaData;
 
+/* ── Published posts: only link match slugs that actually built a page ── */
+const posts = await getCollection('blog');
+const postIds = new Set(posts.map((p) => p.id));
+const postHref = (m) => (m && m.slug && postIds.has(String(m.slug)) ? `/blog/${m.slug}/` : null);
+
+/* ── Pool lookups ─────────────────────────────────────────────────────── */
 const poolByModel = new Map();
 for (const m of model_pool) poolByModel.set(String(m.model).toLowerCase(), m);
 const providerOf = (name) => (poolByModel.get(String(name || '').toLowerCase()) || {}).provider || '';
 
+/* Fail loud on any pool status this page has not classified — a denylist
+   silently advertises a newly retired lane. classifier: live | retired. */
+const LIVE_STATUSES = new Set(['active', 'trial']);
+const RETIRED_STATUSES = new Set(['retired']);
+function classifyPoolStatus(status) {
+  if (LIVE_STATUSES.has(status)) return 'live';
+  if (RETIRED_STATUSES.has(status)) return 'retired';
+  throw new Error(
+    `arena.astro: unclassified model_pool status ${JSON.stringify(status)}. ` +
+      `Add it to LIVE_STATUSES or RETIRED_STATUSES before the page can render.`
+  );
+}
+for (const m of model_pool) classifyPoolStatus(m.status);
+const isPoolRetired = (name) => {
+  const row = poolByModel.get(String(name || '').toLowerCase());
+  return !!row && row.status === 'retired';
+};
+
+/* ── Per-match lane rows (results[] preferred, legacy scores fallback) ── */
 function matchRows(m) {
   let rows = [];
   if (Array.isArray(m.results) && m.results.length) {
@@ -21,6 +47,18 @@ function matchRows(m) {
       score: typeof r.score === 'number' ? r.score : null,
       status: r.status || null,
     }));
+  } else if (Array.isArray(m.scores) && m.scores.length) {
+    const byModel = new Map();
+    for (const r of m.scores) {
+      if (!r || typeof r !== 'object') continue;
+      const model = r.model || r.model_id || '—';
+      const score = typeof r.score === 'number' ? r.score : typeof r.mean === 'number' ? r.mean : null;
+      const prev = byModel.get(model);
+      if (!prev || (score != null && (prev.score == null || score > prev.score))) {
+        byModel.set(model, { model, provider: providerOf(model), score, status: null });
+      }
+    }
+    rows = [...byModel.values()];
   } else {
     const sc = m.scores && typeof m.scores === 'object' ? m.scores : {};
     rows = Object.entries(sc).map(([model, score]) => ({
@@ -50,50 +88,116 @@ const topScoreOf = (m) => {
 const scoreOf = (m) => (typeof m.winner_score === 'number' ? m.winner_score : topScoreOf(m));
 const winnerOf = (m) => {
   if (m.winner) return m.winner;
-  if (m.scores && typeof m.scores === 'object') {
+  if (m.scores && typeof m.scores === 'object' && !Array.isArray(m.scores)) {
     const entries = Object.entries(m.scores).filter(([, v]) => typeof v === 'number');
     if (entries.length) {
       entries.sort((a, b) => b[1] - a[1]);
       return entries[0][0];
     }
   }
-  return '—';
+  const top = rowsOf(m).find((r) => r.score != null);
+  return top ? top.model : '—';
 };
 const judgeOf = (m) => m.judge_model || (m.judge && typeof m.judge === 'object' ? m.judge.model : m.judge) || '—';
 const qaLabel = (m) => m.qa_model || (m.qa && typeof m.qa === 'object' ? m.qa.model : m.qa) || '';
+const typeLabel = (m) => (m.type ? String(m.type).replace(/[-_]/g, ' ') : 'match');
+const dateLabel = (d) => {
+  const s = String(d || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : s || '—';
+};
 
+/* ── Page totals ──────────────────────────────────────────────────────── */
 const totalMatches = localMatches.length;
-const rankedModels = leaderboard.length;
-const totalModels = model_pool.length;
-const retiredCount = model_pool.filter((m) => m.status === 'retired').length;
-const providers = new Set(model_pool.map((m) => m.provider).filter(Boolean));
 const scored = sortedMatches.filter((m) => typeof scoreOf(m) === 'number');
-const avgWinner = scored.length ? (scored.reduce((s, m) => s + scoreOf(m), 0) / scored.length) : null;
+const avgWinner = scored.length ? scored.reduce((s, m) => s + scoreOf(m), 0) / scored.length : null;
 const withGate = sortedMatches.filter((m) => typeof m.threshold_met === 'boolean');
 const gateRate = withGate.length ? Math.round((withGate.filter((m) => m.threshold_met).length / withGate.length) * 100) : null;
-const distinctLanes = new Set();
-for (const m of localMatches) for (const r of rowsOf(m)) distinctLanes.add(String(r.model).toLowerCase());
 
-const lb = leaderboard.map((e, i) => ({
-  ...e,
-  rank: e.rank ?? i + 1,
-  winRate: e.matches ? Math.round(((e.wins ?? 0) / e.matches) * 100) : 0,
-}));
+const livePool = model_pool.filter((m) => m.status !== 'retired');
+const retiredPool = model_pool.filter((m) => m.status === 'retired');
+const providers = new Set(model_pool.map((m) => m.provider).filter(Boolean));
+
+/* ── Standings (rendered only if the row names a model and has matches) ── */
+const lb = leaderboard
+  .filter((e) => e.model && String(e.model).trim())
+  .map((e, i) => ({
+    ...e,
+    rank: e.rank ?? i + 1,
+    matches: e.matches ?? 0,
+    wins: e.wins ?? 0,
+    losses: e.losses ?? Math.max(0, (e.matches ?? 0) - (e.wins ?? 0)),
+    winRate: e.matches ? Math.round(((e.wins ?? 0) / e.matches) * 100) : 0,
+  }));
+const ranked = lb.filter((e) => e.matches > 0);
+const standings = ranked;
 const maxScore = Math.max(...lb.map((e) => e.avgScore ?? 0), 0.0001);
+const leaderRow = (name) => lb.find((e) => String(e.model).toLowerCase() === String(name).toLowerCase());
 
-function availBadge(name) {
-  const s = stability?.model_stats?.[name];
-  if (!s || typeof s.availability !== 'number') return { label: 'unknown', cls: 'st-none' };
-  const a = s.availability;
-  if (a >= 99) return { label: 'Stable', cls: 'st-ok' };
-  if (a >= 80) return { label: 'Degraded', cls: 'st-warn' };
-  if (a >= 1) return { label: 'Unstable', cls: 'st-bad' };
-  return { label: 'Down', cls: 'st-bad' };
+/* ── Retired ledger: pool rows + retired_models, deduped by model ─────── */
+const retiredLedger = [];
+for (const r of retiredPool) {
+  const known = (retired_models || []).find((x) => String(x.model).toLowerCase() === String(r.model).toLowerCase());
+  retiredLedger.push({
+    model: r.model,
+    provider: r.provider || '',
+    reason: (known && known.reason) || r.reason || 'retired from the pool',
+    role: r.role || '',
+  });
+}
+for (const r of retired_models || []) {
+  if (retiredLedger.some((x) => String(x.model).toLowerCase() === String(r.model).toLowerCase())) continue;
+  retiredLedger.push({ model: r.model, provider: r.provider || '', reason: r.reason || 'retired', role: '' });
 }
 
+/* ── Availability: the store mixes 0-100 and 0-1 scales ───────────────── */
+const avail = (name) => {
+  const s = stability?.model_stats?.[name];
+  if (!s || typeof s.availability !== 'number') return null;
+  return s.availability <= 1 ? s.availability * 100 : s.availability;
+};
+function availBadge(name) {
+  const a = avail(name);
+  if (a == null) return { label: 'no data', cls: 'st-none' };
+  if (a >= 99) return { label: 'stable', cls: 'st-ok' };
+  if (a >= 80) return { label: 'degraded', cls: 'st-warn' };
+  if (a >= 1) return { label: 'unstable', cls: 'st-bad' };
+  return { label: 'down', cls: 'st-bad' };
+}
+
+/* ── Pool comparison rows: arena record joined to pool metadata ───────── */
+const poolRows = livePool
+  .map((m) => {
+    const rec = leaderRow(m.model);
+    return {
+      ...m,
+      n: rec ? rec.matches ?? 0 : 0,
+      avgScore: rec && typeof rec.avgScore === 'number' ? rec.avgScore : null,
+      bestScore: rec && typeof rec.bestScore === 'number' ? rec.bestScore : null,
+      winRate: rec && rec.matches ? Math.round(((rec.wins ?? 0) / rec.matches) * 100) : null,
+      availability: avail(m.model),
+    };
+  })
+  .sort((a, b) => (b.n ?? 0) - (a.n ?? 0) || String(a.model).localeCompare(String(b.model)));
+
+/* ── Archive facets ───────────────────────────────────────────────────── */
+const typeCounts = new Map();
+for (const m of sortedMatches) {
+  const t = m.type ? String(m.type) : 'unspecified';
+  typeCounts.set(t, (typeCounts.get(t) || 0) + 1);
+}
+const typeOptions = [...typeCounts.entries()].sort((a, b) => b[1] - a[1]);
+const laneModels = new Set();
+for (const m of localMatches) for (const r of rowsOf(m)) if (r.model && r.model !== '—') laneModels.add(String(r.model));
+const modelOptions = [...laneModels].sort((a, b) => a.localeCompare(b));
+const publishedCount = sortedMatches.filter((m) => postHref(m)).length;
+
+/* ── Recent matches ───────────────────────────────────────────────────── */
+const recent = sortedMatches.slice(0, 5);
+
+/* ── Optional process feedback (kept, demoted below the data) ─────────── */
 let feedback = { matches: [], recurring_issues: [], cleanRate: null };
 try {
-  const raw = JSON.parse(fs.readFileSync('/home/techgeek/.hermes/arena/arena-feedback.json', 'utf-8'));
+  const raw = JSON.parse(fs.readFileSync(`${process.env.HERMES_HOME || process.env.HOME + '/.hermes'}/arena/arena-feedback.json`, 'utf-8'));
   const ids = new Set(localMatches.map(keyOf));
   const local = (raw.matches || []).filter((f) => ids.has(String(f.match_id ?? f.id)));
   feedback = {
@@ -103,35 +207,51 @@ try {
   };
 } catch { /* optional */ }
 
-const roleOrder = { builder: 0, judge: 1, qa: 2, research: 3, planner: 4 };
-const roleLabel = { builder: 'Builder', judge: 'Judge', qa: 'QA', research: 'Research', planner: 'Planner' };
-const poolRows = model_pool.filter((m) => m.status === 'active')
-  .map((m) => ({ ...m, played: (leaderboard.find((l) => String(l.model).toLowerCase() === String(m.model).toLowerCase()) || {}).matches ?? m.matches_played ?? null }))
-  .sort((a, b) => (roleOrder[String(a.role).toLowerCase()] ?? 9) - (roleOrder[String(b.role).toLowerCase()] ?? 9)
-    || (b.played ?? -1) - (a.played ?? -1) || String(a.model).localeCompare(String(b.model)));
-
 const lastUpdated = arenaData.last_updated || '—';
 const stabilityUpdated = stability?.last_updated || '—';
+const dateRange = { from: sortedMatches[sortedMatches.length - 1]?.date, to: sortedMatches[0]?.date };
 
 const jsonLd = {
-  '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Arena',
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Arena — Hermes Agent model leaderboard and match archive',
   url: 'https://hermes-tutorials.dev/arena/',
-  description: 'Model-vs-model arena for Hermes Agent content and design tasks.',
+  description:
+    'Compare AI models on Hermes Agent tutorials, design and engineering tasks. Browse career standings, match results, available tutorials and the model pool.',
   dateModified: lastUpdated,
-  mainEntity: { '@type': 'ItemList', numberOfItems: lb.length, itemListElement: lb.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: e.model })) },
+  isPartOf: { '@type': 'WebSite', name: SITE_TITLE, url: 'https://hermes-tutorials.dev/' },
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: ranked.length,
+    itemListElement: ranked.map((e, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: e.model,
+    })),
+  },
 };
 ---
+
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={`Arena — ${SITE_TITLE}`} description="Model-vs-model battle arena — LLMs head-to-head on Hermes Agent content, design and engineering tasks." />
+    <BaseHead
+      title={`Arena: model leaderboard & match archive — ${SITE_TITLE}`}
+      description={`${totalMatches} judged matches across ${livePool.length} active models: latest head-to-head results with the published tutorials, career standings, a searchable match archive, and the retired-model ledger. Updated ${lastUpdated}.`}
+      keywords={['Hermes Agent', 'LLM arena', 'model comparison', 'model leaderboard', 'AI evaluation']}
+    />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <style is:global>
-      main.arena-shell {
+      #leaderboard:has(.show-ranks:not([open])) tbody tr:nth-child(n+11) { display:none; }
+      .show-ranks summary { cursor:pointer; text-decoration:underline; padding:6px; }
+      body > header .hamburger-line { background: currentColor; }
+      @media (min-width:721px) and (max-width:1300px) {
+        body > header .social-links { display:none; }
+        body > header .nav-links { min-width:0; overflow-x:auto; white-space:nowrap; }
+        body > header .nav-links > * { flex-shrink:0; }
+      }
+      main.arena-page {
         --canvas: #0a0a0b;
-        --accent: #6c5ce7;
-        --accent-light: #a29bfe;
-        --accent-glow: rgba(108, 92, 231, 0.15);
         --surface-1: #121214;
         --surface-2: #1a1a1e;
         --surface-3: #202026;
@@ -139,485 +259,1001 @@ const jsonLd = {
         --border-light: #2a2a2e;
         --ink: #e8e8ed;
         --ink-2: #a1a1aa;
-        --ink-3: #6b6b76;
+        --ink-3: #8b8b96;
+        --accent: #6c5ce7;
+        --accent-light: #a29bfe;
+        --accent-glow: rgba(108, 92, 231, 0.15);
         --st-ok: #22c55e;
+        --st-warn: #eab308;
         --st-bad: #ef4444;
-        --st-none: #6b6b76;
-        --gap: 1.25rem;
-        --card-padding: 1.5rem;
-        --radius-pill: 999px;
+        --radius: 12px;
+        --pill: 999px;
         background: var(--canvas);
         color: var(--ink);
-        font-family: 'Atkinson Hyperlegible', -apple-system, sans-serif;
+        font-family: var(--font-sans, 'Atkinson Hyperlegible', -apple-system, sans-serif);
+        font-size: 16px;
+        line-height: 1.55;
       }
-    </style>
-    <style>
-      main.arena-shell {
-        width: min(1800px, 100% - 3rem);
+      main.arena-page *,
+      main.arena-page *::before,
+      main.arena-page *::after { box-sizing: border-box; }
+      main.arena-page .wrap {
+        width: min(1640px, 100% - 2.5rem);
         margin: 0 auto;
-        padding: 0 0 3rem;
-        box-sizing: border-box;
+        padding: 0 0 4rem;
       }
-      main.arena-shell a { color: var(--accent-light); }
-      main.arena-shell a:hover { color: var(--ink); }
-      .mono { font-family: 'JetBrains Mono', SF Mono, ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+      main.arena-page a { color: var(--accent-light); }
+      main.arena-page a:hover { color: var(--ink); }
+      main.arena-page .mono,
+      main.arena-page time,
+      main.arena-page .num {
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-variant-numeric: tabular-nums;
+      }
+      main.arena-page :where(a, button, input, select, summary):focus-visible {
+        outline: 3px solid var(--accent-light);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+      main.arena-page .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+      }
 
-      /* ── Hero ─────────────────────────────── */
-      .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 24px 0 16px; border-bottom: 1px solid var(--border); }
-      .hero h1 { font-size: 36px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
-      .hero h1 span { color: var(--accent); }
-      .hero .tagline { margin: 4px 0 0; font-size: 15px; line-height: 1.75; color: var(--ink-2); max-width: 68ch; }
-      .kpis { display: flex; flex-wrap: wrap; gap: 8px; }
-      .kpi { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink-2); border: 1px solid var(--border-light); background: var(--surface-1); border-radius: var(--radius-pill); padding: 4px 12px; white-space: nowrap; }
-      .kpi strong { color: var(--ink); font-weight: 700; font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+      /* ── Masthead ─────────────────────────────────────────────── */
+      .masthead {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 14px 40px;
+        align-items: end;
+        padding: 20px 0 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .masthead .eyebrow {
+        margin: 0;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 11px;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+      }
+      .masthead h1 {
+        margin: 2px 0 4px;
+        font-size: clamp(30px, 3.2vw, 44px);
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: -0.025em;
+      }
+      .masthead h1 span { color: var(--accent-light); }
+      .masthead .lede {
+        margin: 0;
+        max-width: 78ch;
+        font-size: 14.5px;
+        line-height: 1.55;
+        color: var(--ink-2);
+      }
+      .facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 20px;
+        margin: 0;
+        padding: 0;
+      }
+      .facts > div { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+      .facts dt {
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 10px;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+      }
+      .facts dd {
+        margin: 0;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-variant-numeric: tabular-nums;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .facts dd.accent { color: var(--accent-light); }
 
-      /* ── Sticky subnav ────────────────────── */
+      /* ── Section nav ──────────────────────────────────────────── */
       nav.subnav {
-        position: sticky; top: var(--nav-h, 0px); z-index: 100;
-        display: flex; gap: 8px; align-items: center;
-        padding: 8px 0; background: var(--canvas); border-bottom: 1px solid var(--border-light);
-      }
-      nav.subnav a { font-size: 13px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--border-light); background: var(--surface-1); border-radius: var(--radius-pill); padding: 5px 14px; text-decoration: none; }
-      nav.subnav a:hover, nav.subnav a.active { color: var(--ink); border-color: var(--accent); background: var(--accent-glow); }
-      nav.subnav .sn-count { color: var(--ink-3); font-weight: 400; margin-left: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-      .prompt-label { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--ink-3); margin-left: auto; }
-      .prompt-label::before { content: '$ '; color: var(--accent); }
-
-      /* ── Page-level named grid ────────────── */
-      
-      .kpis-bar { grid-area: kpis; padding: 12px 0; }
-      .kpis-inner { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
-      .kpi { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink-2); }
-      .kpi .k { color: var(--ink-3); }
-      .kpi strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-      .kpi strong.accent { color: var(--accent); }
-
-      
-      /* Auto-collapse: compact one-liners, expand for full details */
-      .result-list.collapsed .rc-lanes,
-      .result-list.collapsed .rc-foot {
-        display: none;
-      }
-      .result-list.expanded .rc-lanes {
+        position: sticky;
+        top: var(--nav-h, 64px);
+        z-index: 40;
         display: flex;
+        gap: 4px;
+        align-items: center;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 6px 0;
+        margin-bottom: 18px;
+        background: var(--canvas);
+        border-bottom: 1px solid var(--border);
       }
-      .result-list.expanded .rc-foot {
-        display: block;
+      nav.subnav::-webkit-scrollbar { display: none; }
+      nav.subnav a {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        flex: none;
+        min-height: 34px;
+        padding: 6px 12px;
+        border-radius: var(--pill);
+        border: 1px solid transparent;
+        color: var(--ink-2);
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      nav.subnav a:hover { color: var(--ink); background: var(--surface-2); }
+      nav.subnav a.active {
+        color: var(--ink);
+        border-color: rgba(108, 92, 231, 0.5);
+        background: var(--accent-glow);
+      }
+      nav.subnav .cnt {
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 10.5px;
+        color: var(--ink-3);
+        font-weight: 400;
       }
 
-      .page-grid {
-        display: grid; gap: var(--gap);
+      /* ── Panels ───────────────────────────────────────────────── */
+      .top {
+        display: grid;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "subnav" "kpis" "main" "sidebar";
+        gap: 18px;
+        align-items: start;
       }
-      .page-grid > .subnav-slot { grid-area: subnav; }
-      .page-grid > .main-slot { grid-area: main; min-width: 0; }
-      .page-grid > .sidebar-slot { grid-area: sidebar; min-width: 0; }
-      .page-grid > .pool-slot { grid-area: pool; min-width: 0; }
-      @media (min-width: 1024px) {
-        
-      .kpis-bar { grid-area: kpis; padding: 12px 0; }
-      .kpis-inner { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
-      .kpi { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink-2); }
-      .kpi .k { color: var(--ink-3); }
-      .kpi strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-      .kpi strong.accent { color: var(--accent); }
-
-      
-      /* Auto-collapse: compact one-liners, expand for full details */
-      .result-list.collapsed .rc-lanes,
-      .result-list.collapsed .rc-foot {
-        display: none;
+      .panel {
+        min-width: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface-1);
+        overflow: clip;
       }
-      .result-list.expanded .rc-lanes {
+      .panel + .panel { margin-top: 18px; }
+      .p-head {
         display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-2);
       }
-      .result-list.expanded .rc-foot {
+      .p-head h2 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -0.012em;
+      }
+      .p-head h2::before {
+        content: '» ';
+        color: var(--accent);
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-weight: 400;
+      }
+      .p-head .note { font-size: 12.5px; color: var(--ink-3); }
+      .p-head .to-end { margin-left: auto; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; min-height: 32px; padding: 2px 0; }
+
+      /* ── Recent matches ───────────────────────────────────────── */
+      ol.recent { list-style: none; margin: 0; padding: 0; }
+      .recent-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 16px;
+        padding: 10px 16px;
+        border-top: 1px solid var(--border);
+      }
+      .recent-row:first-child { border-top: 0; }
+      .rr-topic {
+        grid-column: 1;
+        font-size: 14.5px;
+        font-weight: 600;
+        line-height: 1.35;
+        color: var(--ink);
+        text-decoration: none;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        padding: 3px 0;
+      }
+      a.rr-topic:hover { color: var(--accent-light); text-decoration: underline; }
+      .rr-meta {
+        grid-column: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        margin: 1px 0 0;
+        font-size: 11.5px;
+        color: var(--ink-3);
+      }
+      .rr-meta .post { color: var(--accent-light); font-weight: 600; }
+      .rr-meta a { display: inline-block; min-height: 24px; padding: 1px 3px; margin: -1px -3px; }
+      .rr-win {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
+        text-align: right;
+        font-size: 12px;
+        color: var(--ink-2);
+        line-height: 1.3;
+      }
+      .rr-win .lbl {
         display: block;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 9.5px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+      }
+      .rr-win .mdl { display: block; font-weight: 600; color: var(--ink); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .rr-win b { color: var(--accent-light); font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); }
+
+      /* ── Tables ───────────────────────────────────────────────── */
+      .table-wrap { width: 100%; overflow-x: auto; }
+      /* The site-wide stylesheet renders every table as a block scroller; inside
+         these wrappers the table must be a real table or columns collapse left. */
+      main.arena-page table.grid,
+      main.arena-page table.lanes {
+        display: table;
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+        overflow: visible;
+        font-size: inherit;
+      }
+      table.grid { width: 100%; border-collapse: collapse; }
+      table.grid th {
+        padding: 7px 10px;
+        text-align: left;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+        white-space: nowrap;
+        border-bottom: 1px solid var(--border);
+      }
+      table.grid td {
+        padding: 7px 10px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        vertical-align: baseline;
+      }
+      table.grid tr:first-child td { border-top: 0; }
+      table.grid .num { text-align: right; }
+      table.grid .rank { width: 30px; color: var(--ink-3); font-size: 11.5px; }
+      table.grid .model { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+      table.grid .model .prov { font-weight: 400; font-size: 11px; color: var(--ink-3); margin-left: 7px; }
+      table.grid .model .prov::before { content: '·'; margin-right: 5px; color: var(--ink-3); }
+      table.grid .avg { color: var(--accent-light); font-weight: 700; }
+      .standings td { padding-top: 5px; padding-bottom: 5px; }
+      .standings .n { color: var(--ink-3); font-size: 11.5px; }
+      .prov-only { font-size: 11px; color: var(--ink-3); }
+      .prov-only::before { content: '@'; }
+      .panel-foot a { display: inline-flex; align-items: center; min-height: 24px; }
+      .panel-foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 8px 16px;
+        border-top: 1px solid var(--border);
+        background: var(--surface-2);
+        font-size: 11.5px;
+        color: var(--ink-3);
       }
 
-      .page-grid {
-          grid-template-columns: minmax(0, 1fr) 340px;
-          grid-template-areas:
-            "subnav subnav"
-            "kpis kpis"
-            "main sidebar";
-        }
+      /* ── Chips ────────────────────────────────────────────────── */
+      .chip {
+        display: inline-block;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 10.5px;
+        line-height: 1.4;
+        padding: 1px 7px;
+        border-radius: var(--pill);
+        border: 1px solid var(--border-light);
+        background: var(--surface-2);
+        color: var(--ink-2);
+        white-space: nowrap;
       }
+      .chip.retired { color: var(--ink-3); text-decoration: line-through; }
+      .chip.live { color: var(--st-ok); border-color: rgba(34, 197, 94, 0.35); }
+      .chip.prov { color: var(--accent-light); border-color: rgba(108, 92, 231, 0.35); }
+      .st-ok { color: var(--st-ok); }
+      .st-warn { color: var(--st-warn); }
+      .st-bad { color: var(--st-bad); }
+      .st-none { color: var(--ink-3); }
+      .prov-tag { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 
-      /* ── Main two-column: leaderboard + history ── */
-      .main-grid {
-        display: grid; gap: var(--gap);
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "leaderboard" "history";
+      /* ── Archive toolbar ─────────────────────────────────────── */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        align-items: end;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--border);
       }
-      @media (min-width: 1024px) {
-        .main-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "leaderboard" "history"; }
+      .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+      .field > span {
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 9.5px;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--ink-3);
       }
-      #leaderboard { grid-area: leaderboard; }
-      #match-history { grid-area: history; }
-
-      /* ── Panels ───────────────────────────── */
-      .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
-      .p-head { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); flex-wrap: wrap; }
-      .p-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
-      .p-head h2::before { content: '» '; color: var(--accent); font-family: 'JetBrains Mono', ui-monospace, monospace; }
-      .p-head .note { font-size: 13px; color: var(--ink-3); }
-      .p-head .spacer { margin-left: auto; }
-      .p-body { overflow-y: auto; min-height: 0; }
-      @media (min-width: 1024px) {
-        .p-body.tall { /* no max-height — content flows naturally */ }
+      .field input,
+      .field select {
+        min-height: 34px;
+        padding: 5px 9px;
+        border: 1px solid var(--border-light);
+        border-radius: 6px;
+        background: var(--surface-2);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 13px;
+        max-width: 100%;
       }
-      .p-body::-webkit-scrollbar { width: 8px; }
-      .p-body::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: var(--radius-pill); }
-      .empty { color: var(--ink-3); font-size: 13px; padding: 16px; }
-
-      /* ── Leaderboard cards ────────────────── */
-      .lb-list { display: flex; flex-direction: column; }
-      .leaderboard-card {
-        display: grid; grid-template-columns: auto 1fr auto;
-        grid-template-areas: "rank name pills" "rank bar pills";
-        align-items: center; column-gap: 12px; row-gap: 6px;
-        padding: 10px 16px; border-bottom: 1px solid var(--border);
+      .field input::placeholder { color: var(--ink-3); opacity: 1; }
+      .field input:hover, .field select:hover { border-color: #3a3a42; }
+      #archiveSearch { width: min(280px, 70vw); }
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 34px;
+        font-size: 12.5px;
+        color: var(--ink-2);
+        cursor: pointer;
       }
-      .leaderboard-card:last-child { border-bottom: none; }
-      .leaderboard-card.is-top { background: var(--accent-glow); box-shadow: inset 3px 0 0 var(--accent); }
-      .rank-badge {
-        grid-area: rank; width: 34px; height: 34px; border-radius: var(--radius-pill);
-        display: inline-flex; align-items: center; justify-content: center;
-        font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 700;
-        background: var(--surface-3); color: var(--ink-2); border: 1px solid var(--border-light);
+      .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+      button.btn {
+        min-height: 34px;
+        padding: 5px 12px;
+        border: 1px solid var(--border-light);
+        border-radius: 6px;
+        background: var(--surface-2);
+        color: var(--ink-2);
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
       }
-      .leaderboard-card.is-top .rank-badge { background: var(--accent); color: #fff; border-color: var(--accent); }
-      .lb-name { grid-area: name; font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 15px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .lb-name .prov { color: var(--ink-3); font-size: 12px; font-weight: 400; margin-left: 8px; }
-      .lb-bar { grid-area: bar; display: flex; align-items: center; gap: 10px; }
-      .lb-bar .track { flex: 1; height: 6px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden;  }
-      .lb-bar .track > i { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
-      .lb-bar .avg { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 700; color: var(--accent-light); }
-      .lb-pills { grid-area: pills; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-      .pill { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; border-radius: var(--radius-pill); padding: 3px 10px; border: 1px solid var(--border-light); background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
-      .pill.win-rate { color: var(--accent-light); border-color: rgba(108,92,231,0.4); background: var(--accent-glow); }
-      .pill.st-ok { color: var(--st-ok); border-color: rgba(34,197,94,0.35); }
-      .pill.st-bad { color: var(--st-bad); border-color: rgba(239,68,68,0.35); }
-      .pill.st-none { color: var(--st-none); }
-      .pill.retired { color: var(--st-none); text-decoration: line-through; }
-      .pill .w { color: var(--st-ok); } .pill .l { color: var(--st-bad); }
+      button.btn:hover { color: var(--ink); border-color: var(--accent); background: var(--accent-glow); }
+      button.btn[aria-expanded='true'] { color: var(--ink); border-color: var(--accent); }
+      .toolbar .spacer { flex: 1 1 8px; }
+      .count {
+        margin: 0;
+        padding-bottom: 7px;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 11.5px;
+        color: var(--ink-3);
+        white-space: nowrap;
+      }
+      .count b { color: var(--ink); font-weight: 700; }
 
-      /* ── Match result cards ───────────────── */
-      .result-list { display: flex; flex-direction: column; }
-      .result-card { padding: 10px 16px; border-bottom: 1px solid var(--border); }
-      .result-card:last-child { border-bottom: none; }
-      .rc-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-      .rc-date { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3); }
-      .rc-topic { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-      .rc-winner { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-      .rc-winner-label { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); margin-right: 4px; }
-      .rc-winner strong { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 700; color: var(--accent-light); margin-left: 4px; }
-      .rc-meta { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-      .rc-lanes { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
-      .rc-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; font-size: 13px; }
-      .rc-row .rk { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3); width: 30px; flex: none; }
-      .rc-row .mdl { font-family: 'Atkinson Hyperlegible', sans-serif; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .rc-row .chip { margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; border-radius: var(--radius-pill); padding: 2px 9px; background: var(--surface-3); color: var(--ink-2); border: 1px solid var(--border-light); white-space: nowrap; }
-      .rc-row.is-winner { border-color: rgba(108,92,231,0.45); background: var(--accent-glow); }
-      .rc-row.is-winner .chip { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
-      .rc-foot { margin-top: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3); }
-      .rc-foot a { color: var(--accent-light); text-decoration: none; }
-      .status-pill { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; border-radius: var(--radius-pill); padding: 2px 10px; }
-      .status-pill.st-ok { color: var(--st-ok); border: 1px solid rgba(34,197,94,0.35); background: rgba(34,197,94,0.08); }
-      .status-pill.st-bad { color: var(--st-bad); border: 1px solid rgba(239,68,68,0.35); background: rgba(239,68,68,0.08); }
-      .status-pill.st-none { color: var(--st-none); border: 1px solid var(--border-light); background: var(--surface-2); }
+      /* ── Archive log ──────────────────────────────────────────── */
+      ol.log { list-style: none; margin: 0; padding: 0; }
+      .log-item { border-top: 1px solid var(--border); }
+      .log-item[hidden] { display: none; }
+      .log-item > details > summary {
+        display: grid;
+        grid-template-columns: 58px minmax(0, 1fr) minmax(0, 0.9fr) auto;
+        gap: 2px 14px;
+        align-items: center;
+        min-height: 46px;
+        padding: 8px 16px;
+        cursor: pointer;
+        list-style: none;
+      }
+      .log-item > details > summary::-webkit-details-marker { display: none; }
+      .log-item > details > summary::marker { content: ''; }
+      .log-item > details > summary:hover { background: var(--surface-2); }
+      .log-item > details[open] > summary { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+      .log-date {
+        grid-column: 1;
+        font-size: 11px;
+        color: var(--ink-3);
+        white-space: nowrap;
+      }
+      .log-title {
+        grid-column: 2;
+        font-size: 14px;
+        line-height: 1.35;
+        color: var(--ink);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+      .log-win {
+        grid-column: 3;
+        font-size: 12px;
+        color: var(--ink-2);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .log-win b { color: var(--accent-light); font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); }
+      .log-tail { grid-column: 4; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+      .log-body { padding: 4px 16px 12px; border-top: 1px solid var(--border-light); background: var(--surface-1); }
+      .lanes { width: 100%; border-collapse: collapse; margin-top: 8px; }
+      .lanes th {
+        text-align: left;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 9.5px;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+        padding: 3px 8px;
+        font-weight: 500;
+      }
+      .lanes td { padding: 4px 8px; border-top: 1px solid var(--border); font-size: 12.5px; }
+      .lanes .rk { width: 34px; color: var(--ink-3); font-size: 11px; font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); }
+      .lanes .mdl { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+      .lanes .sc { text-align: right; font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); white-space: nowrap; }
+      .lanes tr.is-winner td { background: var(--accent-glow); }
+      .lanes tr.is-winner .sc { color: var(--accent-light); font-weight: 700; }
+      .match-facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 18px;
+        margin: 10px 0 0;
+        padding: 8px 0 0;
+        border-top: 1px dashed var(--border-light);
+        font-size: 11.5px;
+        color: var(--ink-3);
+      }
+      .match-facts div { min-width: 0; }
+      .match-facts dt { display: inline; font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+      .match-facts dd { display: inline; margin: 0 0 0 4px; color: var(--ink-2); overflow-wrap: anywhere; }
+      .match-facts a { color: var(--accent-light); }
+      .selection {
+        margin: 8px 0 0;
+        padding: 7px 10px;
+        border-left: 2px solid var(--accent);
+        background: var(--surface-2);
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--ink-2);
+      }
+      .selection strong { color: var(--ink); }
+      .no-lanes { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-3); }
+      .log-more { display: flex; justify-content: center; padding: 12px 16px; border-top: 1px solid var(--border); }
+      .log-more button { min-height: 38px; padding: 7px 18px; }
 
-      /* ── Sidebar ──────────────────────────── */
-      .sidebar-inner { position: sticky; top: calc(var(--nav-h, 0px) + 56px); display: flex; flex-direction: column; gap: var(--gap); }
-      .stat-panel { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); padding: var(--card-padding); }
-      .stat-panel h3 { margin: 0 0 12px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); }
-      .stat-panel h3::before { content: '# '; color: var(--accent); font-family: 'JetBrains Mono', ui-monospace, monospace; }
-      .stat-rows { display: flex; flex-direction: column; gap: 8px; }
-      .stat-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink-2); }
-      .stat-row strong { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-      .stat-row strong.accent { color: var(--accent-light); }
-      .status-line { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--ink-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); padding: 8px 10px; line-height: 1.5; word-break: break-word; }
-      .status-line .k { color: var(--accent); }
+      /* ── Model comparison ─────────────────────────────────────── */
+      .pool-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .pool-toolbar label { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+      #poolSearch { width: min(260px, 100%); }
+      .pool-note { margin: 0; font-size: 12px; color: var(--ink-3); }
+      .pool-section + .pool-section { border-top: 1px solid var(--border); }
+      .subhead {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        margin: 0;
+        padding: 10px 16px 6px;
+      }
+      .subhead h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.005em; }
+      .subhead .note { font-size: 12px; color: var(--ink-3); }
+      .pool-wrap { padding-bottom: 6px; }
+      .pool-wrap table.grid td { padding-top: 6px; padding-bottom: 6px; }
+      .pool-table .model { font-weight: 600; }
+      .pool-table .role { font-size: 11.5px; color: var(--ink-2); }
+      .prov-cell { font-size: 11.5px; color: var(--ink-3); }
+      .role-mobile { display: none; }
+      .n-cell { color: var(--ink-3); font-size: 11.5px; }
+      .provisional { color: var(--st-warn); }
+      details.ledger { border-top: 1px solid var(--border); }
+      details.ledger > summary {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        min-height: 42px;
+        padding: 10px 16px;
+        cursor: pointer;
+        list-style: none;
+        background: var(--surface-2);
+      }
+      details.ledger > summary::-webkit-details-marker { display: none; }
+      details.ledger > summary::marker { content: ''; }
+      details.ledger > summary strong { font-size: 14px; font-weight: 600; color: var(--ink); }
+      details.ledger > summary .note { font-size: 12px; color: var(--ink-3); }
+      details.ledger > summary .chev { margin-left: auto; color: var(--ink-3); font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); }
+      details.ledger[open] > summary .chev { color: var(--accent-light); }
+      .ledger-table td { font-size: 12.5px; }
+      .ledger-table .reason { color: var(--ink-2); font-size: 12px; }
 
-      /* ── Model pool (full width) ──────────── */
-      .pool-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 0 0 4px; }
-      .pool-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
-      .pool-head h2::before { content: '» '; color: var(--accent); font-family: 'JetBrains Mono', ui-monospace, monospace; }
-      .pool-head .note { font-size: 13px; color: var(--ink-3); }
-      #poolSearch { width: min(280px, 100%); background: var(--surface-2); border: 1px solid var(--border-light); border-radius: 6px; color: var(--ink); padding: 6px 10px; font-size: 13px; font-family: 'JetBrains Mono', ui-monospace, monospace; outline: none; }
-      #poolSearch:focus { border-color: var(--accent); }
-      .pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
-      .pool-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); padding: 14px 16px; min-width: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; transition: border-color .15s; }
-      .pool-card:hover { border-color: var(--accent); }
-      .pool-card .pc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-      .pool-card .pc-id { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .pool-card .pc-id::before { content: 'model: '; color: var(--accent); font-weight: 400; }
-      .pool-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
-      .pool-card dt { color: var(--ink-3); font-size: 11px; }
-      .pool-card dt::after { content: ':'; }
-      .pool-card dd { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .pool-card dd.av { font-weight: 700; color: var(--accent-light); }
-      .role-pill { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; border-radius: var(--radius-pill); padding: 2px 9px; border: 1px solid var(--border-light); background: var(--surface-2); color: var(--ink-2); }
-      .role-pill.builder { color: var(--accent-light); border-color: rgba(108,92,231,0.4); background: var(--accent-glow); }
-
-      /* ── Collapsible strips ───────────────── */
-      details.strip { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); margin-top: var(--gap); }
-      details.strip > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 10px; padding: 10px 16px; font-size: 13px; color: var(--ink-2); flex-wrap: wrap; }
-      details.strip > summary::-webkit-details-marker { display: none; }
-      details.strip > summary::before { content: '\25B8'; color: var(--ink-3); font-family: 'JetBrains Mono', ui-monospace, monospace; }
-      details.strip[open] > summary::before { content: '\25BE'; color: var(--accent-light); }
-      details.strip > summary strong { color: var(--ink); }
-      details.strip > summary .sn { margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-3); }
-      details.strip .strip-body { padding: 8px 16px 16px; font-size: 13px; }
-      .strip-body .line { display: flex; gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-      .strip-body .line:last-child { border-bottom: none; }
-      .issue { display: inline-block; background: var(--surface-2); border: 1px solid var(--border-light); border-left: 2px solid var(--accent); border-radius: 6px; padding: 2px 8px; margin: 0 6px 6px 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; }
+      /* ── Progressive disclosure blocks ────────────────────────── */
+      details.block {
+        margin-top: 18px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface-1);
+      }
+      details.block > summary {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        min-height: 46px;
+        padding: 11px 16px;
+        cursor: pointer;
+        list-style: none;
+      }
+      details.block > summary::-webkit-details-marker { display: none; }
+      details.block > summary::marker { content: ''; }
+      details.block > summary strong { font-size: 15px; font-weight: 600; color: var(--ink); }
+      details.block > summary .note { font-size: 12px; color: var(--ink-3); }
+      details.block > summary .chev { margin-left: auto; color: var(--ink-3); }
+      details.block[open] > summary { border-bottom: 1px solid var(--border); }
+      details.ledger[open] > summary .chev,
+      details.block[open] > summary .chev { transform: rotate(180deg); }
+      details.ledger > summary .chev,
+      details.block > summary .chev { display: inline-block; }
+      .block-body { padding: 14px 16px 16px; max-width: 86ch; }
+      .block-body p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); }
+      .block-body p:last-child { margin-bottom: 0; }
+      .block-body strong { color: var(--ink); }
+      .block-body code { font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+      .issue { display: inline-block; background: var(--surface-2); border: 1px solid var(--border-light); border-left: 2px solid var(--accent); border-radius: 5px; padding: 2px 8px; margin: 0 6px 6px 0; font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 11px; }
       .fb-row { border-top: 1px solid var(--border); padding: 8px 0; }
-      .fb-top { display: flex; justify-content: space-between; gap: 12px; }
+      .fb-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink); }
+      .fb-row p { margin: 4px 0 0; font-size: 12.5px; }
       .ok { color: var(--st-ok); } .bad { color: var(--st-bad); }
-      .fb-row p { margin: 4px 0 0; color: var(--ink-2); }
 
-      .footline { margin-top: var(--gap); font-size: 13px; color: var(--ink-3); display: flex; gap: 16px; flex-wrap: wrap; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+      .footline {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 20px;
+        margin-top: 18px;
+        font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+        font-size: 11px;
+        color: var(--ink-3);
+      }
       .footline strong { color: var(--ink-2); font-weight: 600; }
 
-      @media (max-width: 768px) {
-        main.arena-shell { width: min(1800px, 100% - 1.5rem); }
-        .pool-grid { grid-template-columns: 1fr; }
-        .sidebar-inner { position: static; }
+      /* ── Responsive ───────────────────────────────────────────── */
+      @media (min-width: 1000px) {
+        .top { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+        .top .panel + .panel { margin-top: 0; }
       }
+      @media (max-width: 900px) {
+        .masthead { grid-template-columns: minmax(0, 1fr); align-items: start; }
+        .facts { gap: 4px 16px; }
+      }
+      @media (max-width: 760px) {
+        main.arena-page .wrap { width: calc(100% - 1.25rem); }
+        .log-item > details > summary {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+          grid-template-areas:
+            'date title tail'
+            'win win tail';
+          gap: 0 10px;
+          padding: 8px 12px;
+        }
+        .log-date { grid-area: date; }
+        .log-title { grid-area: title; font-size: 13.5px; -webkit-line-clamp: 2; }
+        .log-win { grid-area: win; font-size: 11.5px; }
+        .log-tail { grid-area: tail; }
+        .log-body { padding: 4px 12px 12px; }
+        .recent-row { padding: 10px 12px; }
+        .toolbar { padding: 10px 12px; }
+        #archiveSearch { width: 100%; }
+        .field, .field.grow { flex: 1 1 128px; }
+        .field input, .field select { width: 100%; }
+        .check { flex: 1 1 120px; }
+        .role-mobile { display: block; font-size: 11px; color: var(--ink-3); font-weight: 400; }
+        .hide-sm { display: none; }
+        .footline { font-size: 10.5px; }
+      }
+      @media (max-width: 560px) {
+        nav.subnav { flex-wrap: wrap; gap: 2px; }
+        nav.subnav .cnt { display: none; }
+        nav.subnav a { padding: 6px 10px; font-size: 12.5px; min-height: 36px; }
+        .recent-row { grid-template-columns: minmax(0, 1fr); }
+        .rr-win { grid-column: 1; grid-row: auto; text-align: left; margin-top: 5px; }
+        .rr-win .lbl { display: inline; margin-right: 6px; }
+        .rr-win .mdl { display: inline; max-width: none; white-space: normal; }
+      }
+      @media (max-width: 420px) {
+        .log-tail .chip.type { display: none; }
+        .p-head .note { font-size: 11.5px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        main.arena-page * { transition: none !important; scroll-behavior: auto !important; }
+      }
+      html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h, 64px) + 56px); }
+      :target { scroll-margin-top: calc(var(--nav-h, 64px) + 56px); }
     </style>
   </head>
   <body>
     <Header />
-    <main class="arena-shell">
-      <div class="page-grid">
+    <main class="arena-page" id="arena">
+      <div class="wrap">
 
-        <div class="subnav-slot">
-          <div class="hero">
-            <div>
-              <h1><span>Arena</span></h1>
-              <p class="tagline">LLMs head-to-head on Hermes Agent content, design and engineering tasks — every match scored by a multipass model jury.</p>
-            </div>
-            <div class="kpis">
-              <span class="kpi"><strong>{totalMatches}</strong> matches</span>
-              <span class="kpi"><strong>{rankedModels}</strong> ranked</span>
-              <span class="kpi"><strong>{totalModels}</strong> in pool</span>
-              <span class="kpi"><strong>{distinctLanes.size}</strong> competed</span>
-              <span class="kpi"><strong>{providers.size}</strong> providers</span>
-              {avgWinner != null && <span class="kpi"><strong>{avgWinner.toFixed(1)}</strong> avg win</span>}
-              {gateRate != null && <span class="kpi"><strong>{gateRate}%</strong> cleared 8.0</span>}
-            </div>
+        <header class="masthead">
+          <div>
+            <p class="eyebrow">hermes arena · data updated {lastUpdated}</p>
+            <h1><span>Arena</span></h1>
+            <p class="lede">
+              One brief, many models, blind judging. Each match below links to the tutorial it produced;
+              the archive keeps every result, including the drafts that lost.
+            </p>
           </div>
-          <nav class="subnav" aria-label="Arena sections">
-            <a href="#leaderboard">Leaderboard<span class="sn-count">{lb.length}</span></a>
-            <a href="#match-history">Match archive<span class="sn-count">{totalMatches}</span></a>
-            <a href="#model-pool">Model pool<span class="sn-count">{totalModels}</span></a>
-            <span class="prompt-label">hermes arena --watch</span>
-          </nav>
-        </div>
+          <dl class="facts" aria-label="Arena at a glance">
+            <div><dt>matches</dt><dd>{totalMatches}</dd></div>
+            <div><dt>active pool</dt><dd>{livePool.length}</dd></div>
+            <div><dt>retired</dt><dd>{retiredLedger.length}</dd></div>
+            <div><dt>ranked</dt><dd>{ranked.length}</dd></div>
+            {avgWinner != null && <div><dt>mean winner</dt><dd class="accent">{avgWinner.toFixed(1)}<span style="font-size:10px;color:var(--ink-3)">/10</span></dd></div>}
+            {gateRate != null && <div><dt>cleared gate</dt><dd>{gateRate}%</dd></div>}
+          </dl>
+        </header>
 
-        <div class="main-slot">
-          <div class="kpis-bar">
-          <div class="kpis-inner">
-            <span class="kpi"><span class="k">Total matches</span><strong>{totalMatches}</strong></span>
-            <span class="kpi"><span class="k">Ranked models</span><strong>{rankedModels}</strong></span>
-            <span class="kpi"><span class="k">Model pool</span><strong>{totalModels}</strong></span>
-            <span class="kpi"><span class="k">Retired</span><strong>{retiredCount}</strong></span>
-            <span class="kpi"><span class="k">Providers</span><strong>{providers.size}</strong></span>
-            {avgWinner != null && <span class="kpi"><span class="k">Avg winner</span><strong class="accent">{avgWinner.toFixed(1)}</strong></span>}
-            {gateRate != null && <span class="kpi"><span class="k">Threshold</span><strong class="accent">{gateRate}%</strong></span>}
-            {feedback.cleanRate != null && <span class="kpi"><span class="k">Feedback clean</span><strong>{feedback.cleanRate}%</strong></span>}
-          </div>
-        </div>
-        <div class="main-grid">
+        <nav class="subnav" aria-label="Arena sections">
+          <a href="#recent">Latest<span class="cnt">{recent.length}</span></a>
+          <a href="#leaderboard">Standings<span class="cnt">{ranked.length}</span></a>
+          <a href="#match-history">Archive<span class="cnt">{totalMatches}</span></a>
+          <a href="#model-pool">Models<span class="cnt">{livePool.length}</span></a>
+          <a href="#method">Method</a>
+        </nav>
 
-            <section class="panel" id="leaderboard" aria-label="Leaderboard">
-              <div class="p-head">
-                <h2>Leaderboard</h2>
-                <span class="note">avg score / 10 · ranked by wins</span>
-              </div>
-              {lb.length > 0 ? (
-                <div class="p-body tall lb-list">
-                  {lb.map((e) => {
-                    const b = availBadge(e.model);
-                    const barPct = Math.max(0, Math.min(100, ((e.avgScore ?? 0) / maxScore) * 100));
-                    return (
-                      <article class:list={['leaderboard-card', { 'is-top': e.rank === 1 }]}>
-                        <span class="rank-badge">{`#${e.rank}`}</span>
-                        <span class="lb-name">
-                          {e.model}
-                          <span class="prov">{e.provider || ''}</span>
-                        </span>
-                        <span class="lb-bar">
-                          <span class="track"><i style={`width:${barPct}%`}></i></span>
-                          <span class="avg">{(e.avgScore ?? 0).toFixed(1)}</span>
-                        </span>
-                        <span class="lb-pills">
-                          <span class="pill"><span class="w">W:{e.wins ?? 0}</span> / <span class="l">L:{e.losses ?? 0}</span></span>
-                          <span class="pill win-rate">{e.winRate}% win</span>
-                          <span class="pill">M:{e.matches ?? 0}</span>
-                          <span class="pill">best {(e.bestScore ?? 0).toFixed(1)}</span>
-                          <span class:list={['pill', 'st', b.cls]}>{b.label}</span>
-                          {e.retired ? <span class="pill retired">retired</span> : null}
-                        </span>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : <div class="empty">No ranked models yet.</div>}
-            </section>
+        <div class="top">
 
-            <section class="panel" id="match-history" aria-label="Match archive">
-              <div class="p-head">
-                <h2>Match archive</h2>
-                <span class="note">{totalMatches} matches · newest first</span>
-                <span class="spacer" style="margin-left:auto"></span>
-                <button type="button" class="pill" id="archiveToggle" data-state="collapsed" aria-expanded="false" style="cursor:pointer;font-size:12px">Show all</button>
-              </div>
-              {sortedMatches.length > 0 ? (
-                <div class="p-body tall result-list" id="resultList">
-                  {sortedMatches.map((m) => {
-                    const winner = winnerOf(m);
-                    const gate = m.threshold_met;
-                    return (
-                      <article class="result-card" id={`match-${keyOf(m)}`}>
-                        <div class="rc-top">
-                          <span class="rc-date">{m.date || '—'}</span>
-                          <span class="rc-topic">{m.topic || '—'}</span>
-                          <span class="rc-winner"><span class="rc-winner-label">winner</span> {winnerOf(m)} <strong>{scoreOf(m) != null ? scoreOf(m).toFixed(1) : '—'}</strong></span>
-                          <span class="rc-meta">
-                            <span class="pill">{m.type || '—'}</span>
-                            <span class="pill">{m.lanes_declared ?? rowsOf(m).length} lanes</span>
-                            {gate === true && <span class="status-pill st-ok">pass</span>}
-                            {gate === false && <span class="status-pill st-bad">fail</span>}
-                            {typeof gate !== 'boolean' && <span class="status-pill st-none">unknown</span>}
-                          </span>
-                        </div>
-                        <div class="rc-lanes">
-                          {rowsOf(m).map((r) => (
-                            <div class:list={['rc-row', { 'is-winner': r.model === winner && r.score != null }]}>
-                              <span class="rk">{r.rank === 1 ? '1st' : r.rank === 2 ? '2nd' : r.rank === 3 ? '3rd' : r.rank ? `#${r.rank}` : 'DNF'}</span>
-                              <span class="mdl">{r.model}</span>
-                              <span class="chip">{r.score != null ? `${r.score.toFixed(1)}/10` : (r.status || '—')}</span>
-                            </div>
-                          ))}
-                        </div>
-                        <div class="rc-foot">
-                          judge: {judgeOf(m)}{qaLabel(m) ? ` · qa: ${qaLabel(m)}` : ''}{typeof m.drafts === 'number' ? ` · drafts: ${m.drafts}` : ''}
-                          {m.slug ? <> · <a href={`/blog/${m.slug}/`}>read the published post</a></> : null}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : <div class="empty">No matches recorded yet.</div>}
-            </section>
-
-          </div>
-        
-        </div>
-        <aside class="sidebar-slot" aria-label="Model pool">
-          <div class="sidebar-inner">
-            <div class="pool-slot">
-          <section id="model-pool" aria-label="Model pool">
-            <div class="pool-head">
-              <h2>Model pool</h2>
-              <span class="note">{totalModels} models · {retiredCount} retired · {providers.size} providers</span>
-              <span class="spacer" style="margin-left:auto"></span>
-              <input type="search" id="poolSearch" placeholder="grep model, provider, role…" aria-label="Search model pool" />
+          <section class="panel" id="recent" aria-labelledby="recent-h">
+            <div class="p-head">
+              <h2 id="recent-h">Latest matches</h2>
+              <span class="note">newest first · tutorial linked where one shipped</span>
+              <a class="to-end" href="#match-history">full archive →</a>
             </div>
-            <div class="pool-grid" id="poolGrid">
-              {poolRows.map((m) => {
-                const role = String(m.role || '').toLowerCase();
-                const b = availBadge(m.model);
+            <ol class="recent">
+              {recent.map((m) => {
+                const href = postHref(m);
+                const score = scoreOf(m);
                 return (
-                  <div class="pool-card" data-search={`${m.model} ${m.provider || ''} ${role} ${m.status || ''}`.toLowerCase()}>
-                    <div class="pc-head">
-                      <span class="pc-id">{m.model}</span>
-                      <span class:list={['pill', b.cls]}>{b.label}</span>
-                    </div>
-                    <dl>
-                      <dt>role</dt><dd><span class:list={['role-pill', { builder: role === 'builder' }]}>{roleLabel[role] || m.role || '—'}</span></dd>
-                      <dt>provider</dt><dd>{m.provider || '—'}</dd>
-                      <dt>played</dt><dd>{m.played != null ? m.played : '—'}</dd>
-                      <dt>avg</dt><dd class="av">{typeof m.benchmark_score === 'number' ? m.benchmark_score.toFixed(1) : '—'}</dd>
-                      <dt>status</dt><dd>{m.status || '—'}</dd>
-                    </dl>
-                  </div>
+                  <li class="recent-row">
+                    {href ? (
+                      <a class="rr-topic" href={href}>{m.topic || keyOf(m)}</a>
+                    ) : (
+                      <span class="rr-topic">{m.topic || keyOf(m)}</span>
+                    )}
+                    <p class="rr-meta">
+                      <time datetime={dateLabel(m.date)}>{dateLabel(m.date)}</time>
+                      <span>{rowsOf(m).length || m.lanes_declared || '—'} lanes</span>
+                      <span>{typeLabel(m)}</span>
+                      {href && <a class="post" href={href}>read tutorial</a>}
+                      <a href={`#match-${keyOf(m)}`} data-open-match={keyOf(m)}>match detail</a>
+                    </p>
+                    <span class="rr-win">
+                      <span class="lbl">winner</span>
+                      <span class="mdl">{winnerOf(m)}</span>
+                      <b>{score != null ? score.toFixed(1) : '—'}</b>
+                    </span>
+                  </li>
                 );
               })}
+            </ol>
+          </section>
+
+          <section class="panel" id="leaderboard" aria-labelledby="lb-h">
+            <div class="p-head">
+              <h2 id="lb-h">Standings</h2>
+              <span class="note">career wins · n = matches judged</span>
             </div>
-
-            {Array.isArray(retired_models) && retired_models.length > 0 && (
-              <details class="strip">
-                <summary><strong>Retired models</strong><span class="sn">{retired_models.length} entries</span></summary>
-                <div class="strip-body">
-                  {retired_models.map((r) => (
-                    <div class="line"><span class="mono" style="color:var(--ink);font-weight:600">{r.model}</span><span style="color:var(--ink-3)">{r.provider || '—'}</span><span style="color:var(--ink-2)">{r.reason || '—'}</span></div>
-                  ))}
-                </div>
-              </details>
-            )}
-
-            {stability?.model_stats && (
-              <details class="strip">
-                <summary><strong>Availability</strong><span class="sn">updated {stabilityUpdated}</span></summary>
-                <div class="strip-body">
-                  {Object.entries(stability.model_stats).map(([name, s]) => {
-                    const b = availBadge(name);
+            <div class="table-wrap">
+              <table class="grid standings">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="sr-only">Rank</span>#</th>
+                    <th scope="col">Model</th>
+                    <th scope="col" class="num">W</th>
+                    <th scope="col" class="num">Avg</th>
+                    <th scope="col" class="num">n</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {standings.map((e) => {
+                    const retired = isPoolRetired(e.model) || retiredLedger.some((r) => String(r.model).toLowerCase() === String(e.model).toLowerCase());
                     return (
-                      <div class="line">
-                        <span class="mono" style="color:var(--ink);font-weight:600">{name}</span>
-                        <span class:list={['mono', b.cls]} style="font-variant-numeric:tabular-nums">{typeof s.availability === 'number' ? `${s.availability}%` : '—'}</span>
-                        <span style="color:var(--ink-3)">{b.label}</span>
-                      </div>
+                      <tr>
+                        <td class="rank mono">{e.rank}</td>
+                        <td class="model">
+                          {e.model}
+                          {retired && <span class="chip retired" style="margin-left:6px">retired</span>}
+                          {e.matches < 5 && <span class="provisional" style="margin-left:6px" title="fewer than 5 judged matches">*</span>}
+                          <span class="prov">{e.provider || '—'}</span>
+                        </td>
+                        <td class="num mono">{e.wins}</td>
+                        <td class="num mono avg">{(e.avgScore ?? 0).toFixed(2)}</td>
+                        <td class="num mono n">{e.matches}</td>
+                      </tr>
                     );
                   })}
-                </div>
-              </details>
-            )}
+                </tbody>
+              </table>
+            </div>
+            <div class="panel-foot">
+              <span>* fewer than 5 matches: a provisional average, not a ranking.</span>
+              {ranked.length > 10 && <details class="show-ranks"><summary>All {ranked.length} standings</summary></details>}
+            </div>
           </section>
+
         </div>
+
+        <section class="panel" id="match-history" aria-labelledby="archive-h" style="margin-top:18px">
+          <div class="p-head">
+            <h2 id="archive-h">Match archive</h2>
+            <span class="note">{totalMatches} matches · {dateLabel(dateRange.from)} → {dateLabel(dateRange.to)} · {publishedCount} with a published tutorial</span>
           </div>
-        </aside>
 
-        
+          <div class="toolbar" role="search" aria-label="Filter matches">
+            <label class="field grow">
+              <span>Search</span>
+              <input type="search" id="archiveSearch" placeholder="topic, model, winner…" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Type</span>
+              <select id="typeFilter">
+                <option value="all">All types</option>
+                {typeOptions.map(([t, n]) => <option value={t}>{t} ({n})</option>)}
+              </select>
+            </label>
+            <label class="field">
+              <span>Model</span>
+              <input type="text" id="modelFilter" list="modelOptions" placeholder="any model" autocomplete="off" />
+              <datalist id="modelOptions">
+                {modelOptions.map((m) => <option value={m} />)}
+              </datalist>
+            </label>
+            <label class="field">
+              <span>Sort</span>
+              <select id="sortSelect">
+                <option value="new">Newest first</option>
+                <option value="old">Oldest first</option>
+                <option value="score">Highest score</option>
+              </select>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="onlyPublished" /> Has tutorial
+            </label>
+            <button type="button" class="btn" id="archiveReset">Reset</button>
+            <span class="spacer"></span>
+            <p class="count" id="archiveCount" role="status" aria-live="polite">Showing <b>{Math.min(12, totalMatches)}</b> of {totalMatches}</p>
+            <button type="button" class="btn" id="archiveToggle" aria-expanded="false">Expand all</button>
+          </div>
 
-        
+          <ol class="log" id="resultList">
+            {sortedMatches.map((m) => {
+              const rows = rowsOf(m);
+              const href = postHref(m);
+              const winner = winnerOf(m);
+              const score = scoreOf(m);
+              const gate = m.threshold_met;
+              const hay = [
+                m.topic, m.slug, m.category, m.type, m.winner, m.judge_model, m.qa_model,
+                ...rows.map((r) => r.model),
+              ].filter(Boolean).join(' ').toLowerCase();
+              return (
+                <li
+                  class="log-item"
+                  id={`match-${keyOf(m)}`}
+                  data-match-id={keyOf(m)}
+                  data-type={m.type ? String(m.type) : 'unspecified'}
+                  data-date={m.date || ''}
+                  data-score={score != null ? String(score) : ''}
+                  data-published={href ? 'true' : 'false'}
+                  data-winner={(m.winner || winner || '').toLowerCase()}
+                  data-models={rows.map((r) => r.model).join(' ').toLowerCase()}
+                  data-text={hay}
+                >
+                  <details>
+                    <summary>
+                      <time class="log-date" datetime={m.date || undefined}>{dateLabel(m.date)}</time>
+                      <span class="log-title">{m.topic || keyOf(m)}</span>
+                      <span class="log-win">
+                        {winner} <b>{score != null ? score.toFixed(1) : '—'}</b>
+                        <span style="color:var(--ink-3)"> / 10</span>
+                      </span>
+                      <span class="log-tail">
+                        <span class="chip type">{typeLabel(m)}</span>
+                        {gate === true && <span class="chip live" title="cleared the 8.0 gate">pass</span>}
+                        {gate === false && <span class="chip" style="color:var(--st-bad);border-color:rgba(239,68,68,.35)" title="below the 8.0 gate">below</span>}
+                      </span>
+                    </summary>
+                    <div class="log-body">
+                      {rows.length ? (
+                        <table class="lanes">
+                          <thead>
+                            <tr><th scope="col">#</th><th scope="col">Model</th><th scope="col" class="hide-sm">Provider</th><th scope="col" style="text-align:right">Score</th></tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((r) => (
+                              <tr class:list={[{ 'is-winner': r.model === winner && r.score != null }]}>
+                                <td class="rk">{r.rank === 1 ? '1st' : r.rank === 2 ? '2nd' : r.rank === 3 ? '3rd' : r.rank ? `#${r.rank}` : 'DNF'}</td>
+                                <td class="mdl">{r.model}</td>
+                                <td class="hide-sm prov-cell">{r.provider || '—'}</td>
+                                <td class="sc">{r.score != null ? `${r.score.toFixed(1)}/10` : (r.status || '—')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <p class="no-lanes">No per-lane scores recorded for this match.</p>
+                      )}
+                      <dl class="match-facts">
+                        <div><dt>judge</dt><dd>{judgeOf(m)}</dd></div>
+                        {qaLabel(m) && <div><dt>qa</dt><dd>{qaLabel(m)}</dd></div>}
+                        {typeof m.drafts === 'number' && <div><dt>drafts</dt><dd>{m.drafts}</dd></div>}
+                        <div><dt>type</dt><dd>{typeLabel(m)}</dd></div>
+                        <div><dt>id</dt><dd>{keyOf(m)}</dd></div>
+                        {href && <div><dt>tutorial</dt><dd><a href={href}>{`/blog/${m.slug}/`}</a></dd></div>}
+                        {gate === false && <div><dt>gate</dt><dd>below 8.0</dd></div>}
+                        {m.ship_override && <div><dt>override</dt><dd>shipped a non-rank-1 draft</dd></div>}
+                      </dl>
+                      {m.ship_override && m.winner_selection && (
+                        <p class="selection"><strong>Why this draft shipped:</strong> {m.winner_selection}</p>
+                      )}
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ol>
 
-      </div>
+          <div class="log-more">
+            <button type="button" class="btn" id="loadMore" hidden>Show 24 more matches</button>
+          </div>
+        </section>
 
-      <details class="strip" id="process-feedback">
-        <summary>
-          <strong>Process feedback</strong>
-          <span class="sn">{feedback.matches.length} analyzed{feedback.cleanRate != null ? ` · ${feedback.cleanRate}% clean` : ''} · {feedback.matches.filter((f) => !f.clean).length} flagged</span>
-        </summary>
-        <div class="strip-body">
-          {feedback.recurring_issues.length > 0 && (
-            <div style="margin-bottom:8px">
-              {feedback.recurring_issues.map((i) => <span class="issue">{i.issue} ×{i.count}</span>)}
+        <section class="panel" id="model-pool" aria-labelledby="pool-h" style="margin-top:18px">
+          <div class="p-head">
+            <h2 id="pool-h">Model pool</h2>
+            <span class="note">active pool {livePool.length} · retired {retiredLedger.length} · {providers.size} providers</span>
+          </div>
+          <div class="pool-toolbar">
+            <label for="poolSearch">Filter models</label>
+            <input type="search" id="poolSearch" placeholder="model, provider, role…" autocomplete="off" aria-label="Filter model pool" />
+            <p class="pool-note">Arena average is shown with its sample size (n). A lane with n &lt; 5 is provisional. “pool benchmark” is the stored pre-match estimate, not an arena score.</p>
+          </div>
+
+          <div class="pool-section">
+            <div class="subhead">
+              <h3>Active pool</h3>
+              <span class="note">status: active or trial · ranked by arena matches</span>
             </div>
-          )}
-          {feedback.matches.map((f) => (
-            <div class="fb-row">
-              <div class="fb-top">
-                <span style="color:var(--ink)">{f.topic}</span>
-                <span class={f.clean ? 'ok' : 'bad'}>{f.clean ? 'Clean' : `${(f.suggestions || []).length} suggestion(s)`}</span>
-              </div>
-              {!f.clean && (f.suggestions || []).map((s) => <p>[{String(s.severity || '').toUpperCase()}] {s.text}</p>)}
+            <div class="table-wrap pool-wrap">
+              <table class="grid pool-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col" class="hide-sm">Provider</th>
+                    <th scope="col" class="hide-sm">Role</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="num">n</th>
+                    <th scope="col" class="num">Avg</th>
+                    <th scope="col" class="num hide-sm">Win%</th>
+                    <th scope="col" class="hide-sm">Availability</th>
+                    <th scope="col" class="num hide-sm">Benchmark</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {poolRows.map((m) => {
+                    const b = availBadge(m.model);
+                    return (
+                      <tr data-pool-row data-search={`${m.model} ${m.provider || ''} ${m.role || ''} ${m.status || ''}`.toLowerCase()}>
+                        <td class="model">{m.model}<span class="role-mobile">{String(m.role || '—').replace(/_/g, ' ')}</span></td>
+                        <td class="prov-cell hide-sm">{m.provider || '—'}</td>
+                        <td class="role hide-sm">{String(m.role || '—').replace(/_/g, ' ')}</td>
+                        <td><span class:list={['chip', m.status === 'retired' ? 'retired' : 'live']}>{m.status || '—'}</span></td>
+                        <td class="num mono n-cell">{m.n}{m.n > 0 && m.n < 5 ? <span class="provisional" title="fewer than 5 matches">*</span> : null}</td>
+                        <td class="num mono avg">{m.avgScore != null ? m.avgScore.toFixed(2) : '—'}</td>
+                        <td class="num mono hide-sm">{m.winRate != null ? `${m.winRate}%` : '—'}</td>
+                        <td class="hide-sm"><span class={b.cls}>{m.availability != null ? `${m.availability.toFixed(0)}%` : '—'}</span> <span style="font-size:10.5px;color:var(--ink-3)">{b.label}</span></td>
+                        <td class="num mono hide-sm">{typeof m.benchmark_score === 'number' ? m.benchmark_score.toFixed(1) : '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          ))}
+          </div>
+
+          <details class="ledger" id="retired-pool">
+            <summary>
+              <strong>Retired models</strong>
+              <span class="note">{retiredLedger.length} lanes · still counted in the archive and standings</span>
+              <span class="chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="table-wrap">
+              <table class="grid ledger-table">
+                <thead>
+                  <tr><th scope="col">Model</th><th scope="col" class="hide-sm">Provider</th><th scope="col">Retired because</th></tr>
+                </thead>
+                <tbody>
+                  {retiredLedger.map((r) => (
+                    <tr data-pool-row data-search={`${r.model} ${r.provider || ''} ${r.role || ''} retired`.toLowerCase()}>
+                      <td class="model">{r.model}<span class="chip retired" style="margin-left:6px">retired</span></td>
+                      <td class="prov-cell hide-sm">{r.provider || '—'}</td>
+                      <td class="reason">{r.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <details class="block" id="method">
+          <summary>
+            <strong>How matches are judged</strong>
+            <span class="note">rubric, gate, exclusions, data provenance</span>
+            <span class="chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="block-body">
+            <p><strong>One brief, blind drafts.</strong> Every lane receives the same brief at the same time. Drafts are scored without model names attached by a multipass model jury, so a single judge pass cannot decide a match.</p>
+            <p><strong>Rubric.</strong> Scores are 0–10. A draft clears the publish gate at <code>8.0</code>; matches below that are kept in the archive and marked “below”. {gateRate != null ? `${gateRate}% of gate-scored matches (${withGate.filter((m) => m.threshold_met).length} of ${withGate.length}) cleared it.` : ''}</p>
+            <p><strong>What the numbers mean.</strong> The standings average is the mean of a lane’s judged scores; <code>n</code> is how many matches that average covers. Treat anything under five matches as provisional — it is shown with an asterisk rather than hidden. Win/loss counts are career totals, so a lane with more matches has more chances to win.</p>
+            <p><strong>Shipped ≠ winner.</strong> When the highest-scoring draft is not publishable (placeholder leakage, failed QA), a lower-ranked draft ships and the archive records <code>override</code> plus the reason. The tutorial link points at the bytes that actually published.</p>
+            <p><strong>Excluded.</strong> <code>router-selection</code> matches are routing experiments, not content matches, and are filtered out of every count on this page. Availability is reported from the stability store; it is uptime telemetry, not a quality score.</p>
+            <p><strong>Provenance.</strong> Arena data updated <strong>{lastUpdated}</strong>; stability data updated <strong>{stabilityUpdated}</strong>. This page is generated from <code>src/data/hermestuts-arena.json</code> at build time — nothing here is hand-typed.</p>
+          </div>
+        </details>
+
+        {feedback.matches.length > 0 && (
+          <details class="block" id="process-feedback">
+            <summary>
+              <strong>Process feedback</strong>
+              <span class="note">{feedback.matches.length} analyzed{feedback.cleanRate != null ? ` · ${feedback.cleanRate}% clean` : ''} · {feedback.matches.filter((f) => !f.clean).length} flagged</span>
+              <span class="chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="block-body">
+              {feedback.recurring_issues.length > 0 && (
+                <div style="margin-bottom:8px">
+                  {feedback.recurring_issues.map((i) => <span class="issue">{i.issue} ×{i.count}</span>)}
+                </div>
+              )}
+              {feedback.matches.map((f) => (
+                <div class="fb-row">
+                  <div class="fb-top">
+                    <span>{f.topic}</span>
+                    <span class={f.clean ? 'ok' : 'bad'}>{f.clean ? 'Clean' : `${(f.suggestions || []).length} suggestion(s)`}</span>
+                  </div>
+                  {!f.clean && (f.suggestions || []).map((s) => <p>[{String(s.severity || '').toUpperCase()}] {s.text}</p>)}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+
+        <div class="footline">
+          <span>arena_data <strong>{lastUpdated}</strong></span>
+          <span>stability <strong>{stabilityUpdated}</strong></span>
+          <span>router-selection matches excluded</span>
+          <span><strong>{totalMatches}</strong> matches · <strong>{laneModels.size}</strong> distinct lanes</span>
         </div>
-      </details>
 
-      <div class="footline">
-        <span>arena_data: <strong>{lastUpdated}</strong></span>
-        <span>stability: <strong>{stabilityUpdated}</strong></span>
-        <span>router-selection matches excluded</span>
       </div>
-
     </main>
     <Footer />
 
@@ -625,9 +1261,8 @@ const jsonLd = {
       (function () {
         function setOffsets() {
           var header = document.querySelector('header');
-          var nav = document.querySelector('nav.subnav');
           var headerPos = header ? getComputedStyle(header).position : 'static';
-          var navH = (headerPos === 'sticky' || headerPos === 'fixed') ? header.offsetHeight : 0;
+          var navH = headerPos === 'sticky' || headerPos === 'fixed' ? header.offsetHeight : 0;
           document.documentElement.style.setProperty('--nav-h', Math.max(0, navH) + 'px');
         }
         setOffsets();
@@ -636,54 +1271,174 @@ const jsonLd = {
         window.addEventListener('load', setOffsets);
       })();
 
+      /* Scrollspy for the section nav */
       (function () {
-        var links = Array.prototype.slice.call(document.querySelectorAll('nav.subnav a'));
+        var links = Array.prototype.slice.call(document.querySelectorAll('nav.subnav a[href^="#"]'));
         if (!links.length) return;
         var ids = links.map(function (a) { return a.getAttribute('href').slice(1); });
         function onScroll() {
-          var cur = ids[0];
+          var cur = '';
           for (var i = 0; i < ids.length; i++) {
             var el = document.getElementById(ids[i]);
-            if (el && el.getBoundingClientRect().top <= 200) cur = ids[i];
+            if (el && el.getBoundingClientRect().top <= 180) cur = ids[i];
           }
-          links.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + cur); });
+          links.forEach(function (a) {
+            var on = a.getAttribute('href') === '#' + cur;
+            a.classList.toggle('active', on);
+            if (on) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
         }
         document.addEventListener('scroll', onScroll, { passive: true });
         onScroll();
       })();
+    </script>
 
+    <script>
       (function () {
-        var input = document.getElementById('poolSearch');
-        var grid = document.getElementById('poolGrid');
-        if (!input || !grid) return;
-        input.addEventListener('input', function () {
-          var q = input.value.trim().toLowerCase();
-          Array.prototype.forEach.call(grid.querySelectorAll('.pool-card'), function (card) {
-            var hay = card.getAttribute('data-search') || '';
-            card.hidden = q !== '' && hay.indexOf(q) === -1;
+        var list = document.getElementById('resultList');
+        if (!list) return;
+        var items = Array.prototype.slice.call(list.querySelectorAll('.log-item'));
+        var q = document.getElementById('archiveSearch');
+        var type = document.getElementById('typeFilter');
+        var model = document.getElementById('modelFilter');
+        var sort = document.getElementById('sortSelect');
+        var onlyPub = document.getElementById('onlyPublished');
+        var reset = document.getElementById('archiveReset');
+        var count = document.getElementById('archiveCount');
+        var toggle = document.getElementById('archiveToggle');
+        var more = document.getElementById('loadMore');
+        var STEP = 12;
+        var PAGE = 24;
+        var limit = STEP;
+
+        function matches(el) {
+          var term = (q.value || '').trim().toLowerCase();
+          var wantType = type.value;
+          var wantModel = (model.value || '').trim().toLowerCase();
+          if (term && (el.getAttribute('data-text') || '').indexOf(term) === -1) return false;
+          if (wantType !== 'all' && el.getAttribute('data-type') !== wantType) return false;
+          if (wantModel) {
+            var hay = (el.getAttribute('data-models') || '') + ' ' + (el.getAttribute('data-winner') || '');
+            if (hay.indexOf(wantModel) === -1) return false;
+          }
+          if (onlyPub.checked && el.getAttribute('data-published') !== 'true') return false;
+          return true;
+        }
+
+        function sorted(list_) {
+          var s = sort.value;
+          return list_.slice().sort(function (a, b) {
+            var da = a.getAttribute('data-date') || '';
+            var db = b.getAttribute('data-date') || '';
+            if (s === 'old') return da.localeCompare(db);
+            if (s === 'score') {
+              var sa = parseFloat(a.getAttribute('data-score'));
+              var sb = parseFloat(b.getAttribute('data-score'));
+              sa = isNaN(sa) ? -1 : sa;
+              sb = isNaN(sb) ? -1 : sb;
+              if (sb !== sa) return sb - sa;
+            }
+            return db.localeCompare(da);
+          });
+        }
+
+        function apply(keepLimit) {
+          if (!keepLimit) limit = STEP;
+          var pool = sorted(items);
+          pool.forEach(function (el) { list.appendChild(el); });
+          var shown = 0;
+          var total = 0;
+          pool.forEach(function (el) {
+            var ok = matches(el);
+            if (!ok) { el.hidden = true; return; }
+            total++;
+            if (shown < limit) { el.hidden = false; shown++; }
+            else { el.hidden = true; }
+          });
+          count.innerHTML = total === items.length
+            ? 'Showing <b>' + shown + '</b> of ' + total
+            : 'Showing <b>' + shown + '</b> of ' + total + ' matching · ' + items.length + ' total';
+          more.hidden = total <= limit;
+          more.textContent = 'Show ' + Math.min(PAGE, total - limit) + ' more matches';
+        }
+
+        function clearFilters() {
+          q.value = '';
+          type.value = 'all';
+          model.value = '';
+          onlyPub.checked = false;
+          sort.value = 'new';
+        }
+
+        q.addEventListener('input', function () { apply(false); });
+        type.addEventListener('change', function () { apply(false); });
+        model.addEventListener('input', function () { apply(false); });
+        sort.addEventListener('change', function () { apply(true); });
+        onlyPub.addEventListener('change', function () { apply(false); });
+        reset.addEventListener('click', function () {
+          clearFilters();
+          apply(false);
+          q.focus();
+        });
+        more.addEventListener('click', function () {
+          limit += PAGE;
+          apply(true);
+        });
+        toggle.addEventListener('click', function () {
+          var open = toggle.getAttribute('aria-expanded') !== 'true';
+          toggle.setAttribute('aria-expanded', String(open));
+          toggle.textContent = open ? 'Collapse all' : 'Expand all';
+          items.forEach(function (el) {
+            if (!el.hidden) {
+              var d = el.querySelector('details');
+              if (d) d.open = open;
+            }
           });
         });
+
+        /* Deep links: #match-<id> must be visible even when filters hide it */
+        function openHash() {
+          var h = location.hash || '';
+          if (h.indexOf('#match-') !== 0) return;
+          var el = document.getElementById(h.slice(1));
+          if (!el) return;
+          if (el.hidden) {
+            clearFilters();
+            limit = items.length;
+            apply(true);
+          }
+          var d = el.querySelector('details');
+          if (d) d.open = true;
+          el.scrollIntoView({ block: 'center' });
+        }
+        window.addEventListener('hashchange', openHash);
+        document.addEventListener('click', function (e) {
+          var a = e.target.closest && e.target.closest('a[data-open-match]');
+          if (!a) return;
+          var id = 'match-' + a.getAttribute('data-open-match');
+          var el = document.getElementById(id);
+          if (!el) return;
+          if (el.hidden) { clearFilters(); limit = items.length; apply(true); }
+          var d = el.querySelector('details');
+          if (d) d.open = true;
+        });
+
+        apply(false);
+        openHash();
+
+        /* Model pool search */
+        var pInput = document.getElementById('poolSearch');
+        if (pInput) {
+          pInput.addEventListener('input', function () {
+            var term = pInput.value.trim().toLowerCase();
+            Array.prototype.forEach.call(document.querySelectorAll('[data-pool-row]'), function (row) {
+              var hay = row.getAttribute('data-search') || '';
+              row.hidden = term !== '' && hay.indexOf(term) === -1;
+            });
+          });
+        }
       })();
     </script>
-  <script>
-  (function() {
-    var toggle = document.getElementById('archiveToggle');
-    var list = document.getElementById('resultList');
-    if (!toggle || !list) return;
-    // Start collapsed: compact one-liners (title + winner + score)
-    list.classList.add('collapsed');
-    toggle.textContent = 'Show details';
-    toggle.setAttribute('data-state', 'collapsed');
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.addEventListener('click', function() {
-      var expanded = list.classList.toggle('expanded');
-      list.classList.toggle('collapsed', !expanded);
-      toggle.textContent = expanded ? 'Show compact' : 'Show details';
-      toggle.setAttribute('data-state', expanded ? 'expanded' : 'collapsed');
-      toggle.setAttribute('aria-expanded', String(expanded));
-    });
-  })();
-  </script>
-
   </body>
 </html>
