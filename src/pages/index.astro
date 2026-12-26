@@ -1046,14 +1046,14 @@ const websiteSchema = {
 				outline-offset: 3px;
 				border-radius: 8px;
 			}
-			/* Primary CTA and the skip link are filled with --accent, where the
-			   ring alone is 2.0:1 (dark) / 1.18:1 (light). A solid 3px band of
-			   the page colour separates ring from fill on both edges. */
+			/* Primary CTA and the skip link are filled with --accent, where
+			   --focus-ring is only 2.0:1 (dark) / 1.18:1 (light). Use the
+			   on-accent ring instead: ≥3:1 against the fill and the canvas in
+			   both palettes, so no halo band is needed. */
 			.btn-primary:focus-visible,
 			.skip-link:focus-visible {
-				outline: 3px solid var(--focus-ring);
+				outline: 3px solid var(--focus-ring-on-accent);
 				outline-offset: 3px;
-				box-shadow: 0 0 0 3px var(--focus-halo);
 			}
 			.skip-link:focus-visible {
 				outline-offset: 2px;

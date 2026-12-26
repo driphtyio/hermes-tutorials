@@ -74,6 +74,11 @@
 	   ring (WCAG 2.2 §2.4.11 wants 3:1 against every adjacent colour). */
 	--focus-ring: #a29bfe;
 	--focus-halo: #0a0a0b;
+	/* Ring for a control that is itself filled with --accent. --focus-ring is
+	   only 2.0:1 against that fill, so these controls get their own token: white
+	   is 4.86:1 on --accent and 19.79:1 on the canvas, i.e. it clears WCAG 2.2
+	   §2.4.11 against both neighbours without a halo band. */
+	--focus-ring-on-accent: #ffffff;
 }
 
 /* ── Light palette ───────────────────────────────────────────────────────
@@ -126,8 +131,10 @@ html[data-theme="light"] {
 	--nav-icon-hover: #101016;
 	--nav-active-bg: rgba(16, 16, 22, 0.06);
 
-	--focus-ring: #4b3fc9; /* 7.36:1 on white, 1.18:1 on --accent → halo required */
+	--focus-ring: #4b3fc9; /* 7.36:1 on white, 1.18:1 on --accent → not used there */
 	--focus-halo: #ffffff;
+	/* Inverse of --focus-ring: 3.17:1 on the #5a4bd1 fill, 19.79:1 on white. */
+	--focus-ring-on-accent: #0a0a0b;
 }
 
 *,
@@ -393,15 +400,14 @@ img {
 	border-radius: 3px;
 }
 
-/* Controls filled with --accent (primary CTAs, the skip link) cannot rely on a
-   transparent outline gap: the ring sits over a translucent sticky header, and
-   --focus-ring against --accent is only 2.0:1 dark / 1.18:1 light. The halo is a
-   solid 2px band of the page colour, so the ring borders --focus-halo (7-8:1)
-   and the fill borders --focus-halo (4.9:1 dark / 6.3:1 light) on both edges. */
+/* Controls filled with --accent (primary CTAs, the skip link): --focus-ring is
+   only 2.0:1 against that fill (1.18:1 light), so they use
+   --focus-ring-on-accent, which is ≥3:1 against the fill AND the canvas in both
+   palettes — the ring reads on the fill, in the 2px gap and on the page, with no
+   halo band (WCAG 2.2 §2.4.11: 3:1 against every adjacent colour). */
 :where(.btn-primary, .skip-link, [data-focus-halo]):focus-visible {
-	outline: 3px solid var(--focus-ring, #a29bfe);
+	outline: 3px solid var(--focus-ring-on-accent, #ffffff);
 	outline-offset: 2px;
-	box-shadow: 0 0 0 2px var(--focus-halo, #0a0a0b);
 }
 .search-input::placeholder { color: var(--text-muted); }
 
