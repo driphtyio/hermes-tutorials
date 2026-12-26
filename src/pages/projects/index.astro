@@ -1,5 +1,18 @@
 ---
+/**
+ * /projects — task-first index over src/data/projects.ts.
+ *
+ * Reference.astro contract:
+ *   props  metaTitle / metaDescription  <title> + meta description overrides
+ *   slot   paths                        compact contextual guide links, rendered
+ *                                       as one inline row under the note
+ *   slot   (default)                    `.card[data-card]` grid
+ *
+ * Tutorial shortcuts resolve against the live blog collection, so a renamed or
+ * unpublished post drops out instead of shipping a 404.
+ */
 import Reference from '../../layouts/Reference.astro';
+import { getCollection } from 'astro:content';
 import { counts } from '../../data/counts';
 import { projects } from '../../data/projects';
 import type { Project } from '../../data/projects';
@@ -15,62 +28,146 @@ const categoryMeta: { id: Project['category']; label: string; icon: string }[] =
   { id: 'dev', label: 'Developer', icon: '🛠️' },
 ];
 
-const categories = categoryMeta.filter((c) => projects.some((p) => p.category === c.id));
+/* Filter labels carry their own counts so the rail renders server-side. */
+const categories = categoryMeta
+  .filter((c) => projects.some((p) => p.category === c.id))
+  .map((c) => ({ ...c, count: projects.filter((p) => p.category === c.id).length }));
 
 const labelFor = (id: string) => {
   const meta = categoryMeta.find((c) => c.id === id);
   return meta ? `${meta.icon} ${meta.label}` : id;
 };
 
+const beginnerCount = projects.filter((p) => p.difficulty === 'beginner').length;
+const intermediateCount = projects.filter((p) => p.difficulty === 'intermediate').length;
+const advancedCount = projects.filter((p) => p.difficulty === 'advanced').length;
+
 const stats = [
-  { label: 'Total Projects', value: projects.length },
-  { label: 'Beginner', value: projects.filter((p) => p.difficulty === 'beginner').length },
-  { label: 'Intermediate', value: projects.filter((p) => p.difficulty === 'intermediate').length },
-  { label: 'Advanced', value: projects.filter((p) => p.difficulty === 'advanced').length },
+  { label: 'projects', value: projects.length },
+  { label: 'beginner', value: beginnerCount },
+  { label: 'intermediate', value: intermediateCount },
+  { label: 'advanced', value: advancedCount },
 ];
 
-const description = `${projects.length} projects you can build with Hermes Agent across ${categories.length} categories — difficulty levels, step-by-step guides, and real use cases.`;
+/* Single-sitting builds: estimates quoted in plain minutes, no hour range. */
+const quickWins = projects
+  .filter((p) => /^\d+\s*min$/i.test(p.timeEstimate))
+  .sort((a, b) => parseInt(a.timeEstimate, 10) - parseInt(b.timeEstimate, 10));
+const fastest = quickWins[0];
+
+const published = new Set((await getCollection('blog')).map((post) => post.id));
+const route = (id: string) => (published.has(id) ? `/blog/${id}/` : null);
+
+const guides = [
+  { href: route('getting-started'), label: 'Install and first run' },
+  { href: route('commands-reference'), label: 'Command reference' },
+  { href: route('cron-job-patterns-2026'), label: 'Cron patterns' },
+  { href: route('hermes-telegram-integration-guide'), label: 'Telegram integration' },
+  { href: route('hermes-agent-data-analysis-pipeline'), label: 'Data analysis pipeline' },
+].filter((g): g is { href: string; label: string } => g.href !== null);
+
+const description = `${projects.length} builds across ${categories.length} categories — what you ship, the tools they need, how long each one takes, and the step-by-step path.`;
+const metaDescription = `Pick a Hermes Agent project by outcome and time: ${projects.length} builds with difficulty, time estimates, required tools and linked tutorials.`;
+const note = `Difficulty is the entry's own label (${beginnerCount} beginner, ${intermediateCount} intermediate, ${advancedCount} advanced) and time estimates are the catalog's figures, not a benchmark of your machine. Search matches a project's name, description, tools and use cases, so "telegram" and "obsidian" both land somewhere.`;
 ---
 
 <Reference
   title="Projects"
+  metaTitle={`Hermes Agent Projects: ${projects.length} Builds by Category`}
+  metaDescription={metaDescription}
   description={description}
   categories={categories}
   stats={stats}
   count={projects.length}
-  searchPlaceholder="Search projects…"
+  searchPlaceholder="Search projects by name, tool, or outcome…"
   sectionTitle={`${counts.projects} projects by category`}
+  note={note}
 >
+  <Fragment slot="paths">
+    {fastest && <a href={`#${fastest.id}`}>Fastest build — {fastest.name} ({fastest.timeEstimate}) ↓</a>}
+    {guides.map((guide) => <a href={guide.href}>{guide.label} →</a>)}
+  </Fragment>
+
   {projects.map((p) => (
     <article
       class="card"
       data-card
+      id={p.id}
       data-category={p.category}
       data-name={p.name.toLowerCase()}
-      data-desc={p.description.toLowerCase()}
+
+      data-rating={p.rating}
+      data-difficulty={p.difficulty}
     >
       <div class="category-label">{labelFor(p.category)}</div>
       <div class="card-head">
         <h3>{p.name}</h3>
         <span class={`badge badge-${p.difficulty}`}>{p.difficulty}</span>
       </div>
-      {p.rating > 0 && <div class="rating">{'★'.repeat(p.rating)}{'☆'.repeat(5 - p.rating)}</div>}
       <div class="meta-row">
         <span class="meta-tag">⏱ {p.timeEstimate}</span>
+        {p.rating > 0 && (
+          <span class="rating" aria-label={`Rated ${p.rating} of 5`}>
+            {'★'.repeat(p.rating)}{'☆'.repeat(5 - p.rating)}
+          </span>
+        )}
       </div>
       <p>{p.description}</p>
       <div class="build-block">
-        <span class="section-label">What you'll build</span>
+        <span class="section-label">What you build</span>
         {p.whatYouBuild}
       </div>
-      <div class="guide-block">
-        <span class="section-label">Step-by-step guide</span>
-        {p.guide}
-      </div>
-      <div class="tools-line"><strong>Tools:</strong> {p.toolsNeeded.join(', ')}</div>
-      <div class="chip-row">
-        {p.useCases.map((u) => <span class="chip chip-muted">{u}</span>)}
-      </div>
+      <div class="tools-line"><strong>Tools:</strong> {p.toolsNeeded.join(' · ')}</div>
+      <details class="dir-more">
+        <summary>Step-by-step and use cases</summary>
+        <div class="guide-block">
+          <span class="section-label">Step-by-step guide</span>
+          {p.guide}
+        </div>
+        <div class="chip-row">
+          {p.useCases.map((u) => <span class="chip chip-muted">{u}</span>)}
+        </div>
+      </details>
     </article>
   ))}
 </Reference>
+
+<style is:global>
+  /* Per-card disclosure. Long fields (step-by-step, use cases) move behind a
+     native <details> so a 318px grid column stays scannable without JS. */
+  .card .dir-more {
+    margin: 0.1rem 0 0.2rem;
+  }
+
+  /* Native marker stays visible: no display override, which would drop it.
+     min-height keeps a full-height tap target without a JS toggle. */
+  .card .dir-more > summary {
+    min-height: 24px;
+    padding: 0.15rem 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--accent-light);
+    cursor: pointer;
+  }
+
+  .card .dir-more > summary::marker { color: var(--accent); }
+  .card .dir-more[open] > summary { color: var(--text-primary); }
+
+  .card .dir-more > summary:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 720px) {
+    .card .dir-more > summary {
+      min-height: 44px;
+      font-size: 0.82rem;
+    }
+  }
+
+  .card .dir-more .guide-block,
+  .card .dir-more .chip-row {
+    margin-top: 0.5rem;
+  }
+</style>

@@ -8,6 +8,8 @@ interface Category {
   id: string;
   label: string;
   icon: string;
+  /** Optional pre-computed count. When omitted the layout counts cards client-side. */
+  count?: number;
 }
 
 interface Stat {
@@ -25,6 +27,10 @@ interface Props {
   sortable?: boolean;
   note?: string;
   sectionTitle?: string;
+  /** Verbatim document/OG title. Defaults to `${title} — ${SITE_TITLE}`. */
+  metaTitle?: string;
+  /** Meta/OG description. Defaults to `description`. */
+  metaDescription?: string;
 }
 
 const {
@@ -37,42 +43,404 @@ const {
   count = 0,
   searchPlaceholder = 'Search by name or description…',
   sortable = false,
+  metaTitle,
+  metaDescription,
 } = Astro.props;
+
+const pageTitle = metaTitle ?? `${title} — ${SITE_TITLE}`;
+const pageDescription = metaDescription ?? description;
+const hasPaths = Astro.slots.has('paths');
+
+// ── SEO: CollectionPage + BreadcrumbList ────────────────────────────────────
+// The item list is rendered from caller markup, so this layout cannot name the
+// entries server-side. Claiming an ItemList we cannot enumerate would be a false
+// assertion, so the schema describes what is actually on the page: a collection
+// page about these categories, one level below the site root.
+const siteRoot = new URL('/', Astro.site ?? 'https://hermes-tutorials.dev').toString();
+const pageUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://hermes-tutorials.dev').toString();
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      '@id': `${pageUrl}#page`,
+      url: pageUrl,
+      name: pageTitle,
+      description: pageDescription,
+      inLanguage: 'en',
+      isPartOf: { '@type': 'WebSite', '@id': `${siteRoot}#website`, name: SITE_TITLE, url: siteRoot },
+      ...(categories.length > 0
+        ? { about: categories.map((c) => ({ '@type': 'Thing', name: c.label })) }
+        : {}),
+      ...(count > 0 ? { mainEntity: { '@type': 'ItemList', numberOfItems: count } } : {}),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${pageUrl}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: siteRoot },
+        { '@type': 'ListItem', position: 2, name: title, item: pageUrl },
+      ],
+    },
+  ],
+};
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={`${title} — ${SITE_TITLE}`} description={description} themeSwitch />
+    <BaseHead title={pageTitle} description={pageDescription} themeSwitch />
+    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
     <style>
-      /* Shell + controls (elements live in this layout → scoped) */
-      .ref-main { padding: 2rem 1rem 4rem; min-height: 50vh; }
-      .ref-container { max-width: min(1400px, 94vw); margin: 0 auto; }
-      .page-header { padding: 1.25rem 0 0.5rem; }
-      .page-header h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); color: var(--text-primary); margin-bottom: 0.3rem; }
-      .page-header .subtitle { color: var(--text-secondary); font-size: 1rem; max-width: 720px; margin: 0 auto; }
-      .page-header .lede-note { color: var(--text-muted); font-size: 0.82rem; max-width: 720px; margin: 0.5rem auto 0; line-height: 1.5; }
-      .stats-bar { gap: 2rem; margin: 1.25rem 0 0.75rem; }
-      .page-header .ref-section-title, .ref-section-title { font-size: 1.5rem; font-weight: 650; margin: 1.5rem 0 0.75rem; color: var(--text-primary); letter-spacing: -0.01em; }
-      .ref-controls { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; margin: 0.25rem 0 1.25rem; }
-      .ref-controls .search-box { position: relative; flex: 0 1 440px; max-width: 440px; margin: 0; }
-      .search-icon { position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
-      .ref-controls .search-input { padding-left: 2.4rem; }
-      .sort-box { display: flex; align-items: center; gap: 0.5rem; }
-      .sort-box label { font-size: 0.85rem; color: var(--text-muted); white-space: nowrap; }
-      .sort-select { background: var(--bg); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.6rem; font-size: 0.85rem; font-family: inherit; cursor: pointer; }
-      .sort-select:hover { border-color: var(--accent); }
-      .ref-count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
-      .filter-bar { gap: 0.5rem; margin: 0 0 1.5rem; }
-      .filter-btn { display: inline-flex; align-items: center; gap: 0.35rem; }
-      .filter-bar .filter-btn:hover { border-color: var(--accent); color: var(--text-primary); }
-      /* active pill stays accent-tinted (overrides the global white pill) */
-      .ref-container .filter-bar .filter-btn.active { background: var(--accent-glow); border-color: var(--accent); color: var(--accent-light); }
-      .card-grid { margin-top: 0; }
+      /* ─────────────────────────────────────────────────────────────
+         Reference library — widescreen, task-oriented index.
+         Colour contract: global tokens only (global.css), so
+         html[data-theme="light"] flips the whole page.
+         Width contract: same 1280 / 1360 / 1500 gutter ladder as the
+         homepage .home-wrap, so route changes do not shift the grid.
+         ───────────────────────────────────────────────────────────── */
+      .ref-main { padding: 0; }
+      .ref-wrap {
+        width: min(100% - clamp(2rem, 5vw, 4rem), 1280px);
+        margin: 0 auto;
+        padding: 1.25rem 0 4rem;
+      }
+      @media (min-width: 1440px) {
+        .ref-wrap { width: min(100% - 5rem, 1360px); }
+      }
+      @media (min-width: 1700px) {
+        .ref-wrap { width: min(100% - 6rem, 1500px); }
+      }
 
-      /* Cards are emitted by pages through <slot /> — everything below must be :global */
+      /* Skip link — first focusable element in <body> */
+      .skip-link {
+        position: absolute;
+        left: 1rem;
+        top: -5rem;
+        z-index: 200;
+        padding: 0.7rem 1.1rem;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+        font-size: 0.9rem;
+        border-radius: 0 0 10px 10px;
+        text-decoration: none;
+        transition: top 0.15s ease;
+      }
+      .skip-link:focus { top: 0.25rem; }
+
+      /* ── Compact masthead (no oversized hero) ── */
+      .ref-head { padding: 0.25rem 0 1rem; border-bottom: 1px solid var(--border); }
+      .ref-crumbs {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        margin: 0 0 0.7rem;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+      .ref-crumbs a { color: var(--text-muted); text-decoration: none; }
+      .ref-crumbs a:hover { color: var(--accent-light); }
+      .ref-crumbs .sep { opacity: 0.55; }
+      .ref-crumbs [aria-current] { color: var(--text-secondary); }
+
+      .ref-head h1 {
+        margin: 0 0 0.35rem;
+        font-size: clamp(1.65rem, 2.6vw, 2.1rem);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+      }
+      .ref-sub {
+        margin: 0;
+        max-width: 80ch;
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+        line-height: 1.6;
+      }
+      .ref-note {
+        margin: 0.5rem 0 0;
+        max-width: 88ch;
+        color: var(--text-muted);
+        font-size: 0.79rem;
+        line-height: 1.55;
+      }
+
+      /* Named slot "paths" — compact contextual guide links */
+      .ref-guides > summary { cursor: pointer; padding-block: .75rem; min-height: 44px; color: var(--accent-light); }
+      @media (min-width: 768px) { .ref-guides > summary { display: none; } }
+      @media (max-width: 767px) { .ref-paths-label, .ref-stats.ref-stats { display: none; } }
+      .ref-paths {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.25rem 0.8rem;
+        margin-top: 0.8rem;
+        font-size: 0.8rem;
+        line-height: 1.5;
+      }
+      .ref-paths-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.9rem;
+        min-width: 0;
+      }
+      .ref-paths-label {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+      :global(.ref-paths a) {
+        color: var(--accent-light);
+        text-decoration: none;
+        border-bottom: 1px solid var(--border-light);
+        padding-bottom: 1px;
+      }
+      :global(.ref-paths a:hover) { border-bottom-color: currentColor; }
+
+      /* Stats as a compact ledger line, not a hero number wall */
+      .ref-stats {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.3rem 0.9rem;
+        margin: 0.85rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .ref-stat {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.35rem;
+        font-size: 0.76rem;
+        color: var(--text-muted);
+      }
+      .ref-stat + .ref-stat { border-left: 1px solid var(--border); padding-left: 0.9rem; }
+      .ref-stat b {
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ── Prominent instant search ── */
+      .ref-search {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+        padding: 0.9rem 0 0;
+      }
+      .ref-searchbox { position: relative; flex: 1 1 340px; min-width: 0; }
+      .ref-search-icon {
+        position: absolute;
+        left: 0.85rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        pointer-events: none;
+      }
+      .ref-input {
+        width: 100%;
+        padding: 0.65rem 0.9rem 0.65rem 2.45rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 0.95rem;
+        min-height: 44px;
+        outline: none;
+      }
+      .ref-input::placeholder { color: var(--text-muted); }
+      .ref-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+
+      .ref-sort { display: flex; align-items: center; gap: 0.4rem; }
+      .ref-sort label {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .ref-select {
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 0.45rem 0.55rem;
+        min-height: 36px;
+        font-family: inherit;
+        font-size: 0.83rem;
+        cursor: pointer;
+      }
+      .ref-select:hover { border-color: var(--accent); }
+      .ref-count {
+        margin-left: auto;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      /* Mobile category selector (rail collapses below 1000px) */
+      .ref-mobcat { display: none; align-items: center; gap: 0.55rem; margin: 0.75rem 0 0; }
+      .ref-mobcat label {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .ref-mobcat .ref-select { flex: 1 1 auto; min-width: 0; }
+
+      /* ── Two-column body: category rail + results ── */
+      .ref-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.1rem;
+        margin-top: 1.1rem;
+        align-items: start;
+      }
+      @media (min-width: 1000px) {
+        .ref-body {
+          grid-template-columns: 208px minmax(0, 1fr);
+          gap: clamp(1.5rem, 2.5vw, 2.75rem);
+        }
+      }
+
+      .ref-rail { min-width: 0; }
+      @media (min-width: 1000px) {
+        .ref-rail {
+          position: sticky;
+          top: calc(var(--nav-height) + 1.25rem);
+          max-height: calc(100vh - var(--nav-height) - 2.5rem);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+      }
+      .rail-head {
+        margin: 0 0 0.5rem;
+        padding: 0 0 0.45rem;
+        border-bottom: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+      #filters { display: flex; flex-direction: column; gap: 0.1rem; }
+      #filters .filter-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        width: 100%;
+        padding: 0.42rem 0.5rem;
+        min-height: 36px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: inherit;
+        font-size: 0.84rem;
+        text-align: left;
+        cursor: pointer;
+      }
+      #filters .filter-btn:hover { background: var(--bg-secondary); color: var(--text-primary); }
+      #filters .filter-btn.active {
+        background: var(--accent-glow);
+        border-color: var(--accent);
+        color: var(--accent-light);
+      }
+      #filters .filter-btn .ico { flex: 0 0 auto; font-size: 0.85rem; line-height: 1; }
+      #filters .filter-btn .lbl {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #filters .filter-btn .cnt {
+        flex: 0 0 auto;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      #filters .filter-btn.active .cnt { color: var(--accent-light); }
+
+      /* ── Results ── */
+      .ref-results { min-width: 0; }
+      .ref-results-bar {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem 1rem;
+        flex-wrap: wrap;
+        margin: 0 0 0.85rem;
+        padding-bottom: 0.55rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .ref-section-title {
+        margin: 0;
+        font-size: 0.98rem;
+        font-weight: 650;
+        letter-spacing: -0.005em;
+        color: var(--text-primary);
+      }
+      .ref-hint { font-size: 0.74rem; color: var(--text-muted); }
+      .ref-hint[hidden] { display: none; }
+
+      .ref-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 318px), 1fr));
+        gap: 0.85rem;
+        align-items: start;
+      }
+      /* Author display:grid beats the UA [hidden] rule — restore the switch. */
+      .ref-grid[hidden] { display: none; }
+      @media (max-width: 719px) {
+        .ref-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      .ref-empty { padding: 2.25rem 0; color: var(--text-secondary); }
+      .ref-empty[hidden] { display: none; }
+      .ref-empty p { margin: 0 0 0.75rem; font-size: 0.9rem; }
+      .ref-empty button {
+        font-family: inherit;
+        font-size: 0.83rem;
+        padding: 0.45rem 0.85rem;
+        min-height: 36px;
+        border: 1px solid var(--accent);
+        border-radius: var(--radius-sm);
+        background: var(--accent-glow);
+        color: var(--accent-light);
+        cursor: pointer;
+      }
+      .ref-empty button:hover { background: var(--accent); color: var(--on-accent); }
+
+      /* ── Cards come from pages via <slot /> — all :global below ───────── */
+      /* Compact editorial density: same markup, less air per card. */
+      :global(.ref-grid > .card) { padding: 0.95rem 1rem 1.05rem; }
+      :global(.ref-grid > .card h3) { font-size: 1.02rem; }
+      :global(.ref-grid > .card p) { font-size: 0.81rem; }
+
       :global(.card .card-head) { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.3rem; }
-      :global(.card .card-head h3) { margin: 0; font-size: 1.15rem; font-weight: 600; }
+      :global(.card .card-head h3) { margin: 0; font-size: 1.05rem; font-weight: 600; }
       :global(.card .skill-name) { color: inherit; text-decoration: none; }
       :global(.card .skill-name:hover) { color: var(--accent-light); }
 
@@ -101,7 +469,7 @@ const {
       :global(.meta-row) { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.5rem; }
       :global(.meta-tag) { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-secondary); }
       :global(.chip-row) { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0 0.55rem; }
-      :global(.chip) { font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgba(108, 92, 231, 0.1); color: var(--accent-light); border: 1px solid rgba(108, 92, 231, 0.2); }
+      :global(.chip) { font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--accent-glow); color: var(--accent-light); border: 1px solid rgba(108, 92, 231, 0.2); }
       :global(.chip-muted) { background: rgba(255, 255, 255, 0.04); color: var(--text-muted); border-color: var(--border); }
       :global(.build-block),
       :global(.guide-block),
@@ -114,16 +482,16 @@ const {
       :global(.code-line) { font-family: var(--font-mono); font-size: 0.73rem; line-height: 1.5; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.65rem; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; margin: 0.2rem 0 0; }
 
       :global(.price-row) { display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; margin: 0 0 0.5rem; }
-      :global(.price) { font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+      :global(.price) { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700; color: var(--text-primary); }
       :global(.price-unit) { font-size: 0.75rem; color: var(--text-muted); }
 
-      :global(.info-grid) { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem 0.9rem; margin: 0 0 0.6rem; }
-      :global(.info-item) { font-size: 0.76rem; color: var(--text-muted); line-height: 1.45; }
+      :global(.info-grid) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.9rem; margin: 0 0 0.6rem; }
+      :global(.info-item) { font-size: 0.76rem; color: var(--text-muted); line-height: 1.45; min-width: 0; }
       :global(.info-item.full) { grid-column: 1 / -1; }
       :global(.info-label) { display: block; font-size: 0.66rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); margin-bottom: 0.1rem; }
 
-      :global(.proscons) { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0 0 0.6rem; }
-      :global(.proscons-col) { font-size: 0.74rem; line-height: 1.5; }
+      :global(.proscons) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; margin: 0 0 0.6rem; }
+      :global(.proscons-col) { font-size: 0.74rem; line-height: 1.5; min-width: 0; }
       :global(.proscons-col ul) { margin: 0; padding-left: 1rem; color: var(--text-muted); }
       :global(.proscons-col li) { margin-bottom: 0.15rem; }
       :global(.proscons-title) { display: block; font-size: 0.66rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
@@ -133,7 +501,7 @@ const {
       :global(.pitfall) { font-size: 0.75rem; color: var(--text-muted); line-height: 1.55; padding: 0.5rem 0.7rem; border-left: 2px solid rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.05); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin: 0.3rem 0 0.5rem; }
       :global(.pitfall::before) { content: '⚠️ '; }
 
-      :global(.toggle-btn) { align-self: flex-start; background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: var(--radius-sm); font-family: inherit; font-size: 0.75rem; padding: 0.25rem 0.65rem; cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease; }
+      :global(.toggle-btn) { align-self: flex-start; background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: var(--radius-sm); font-family: inherit; font-size: 0.75rem; padding: 0.3rem 0.65rem; min-height: 32px; cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease; }
       :global(.toggle-btn:hover) { border-color: var(--accent); color: var(--text-primary); }
       :global(.collapsible) { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
       :global(.collapsible.open) { max-height: 2400px; }
@@ -148,22 +516,34 @@ const {
       :global(.load-hint) { display: inline-block; background: var(--bg-tertiary); color: var(--accent-light); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.74rem; padding: 0.3rem 0.6rem; margin: 0 0 0.5rem; user-select: all; }
 
       :global(.install-row) { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
-      :global(.install-cmd) { flex: 1; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.75rem; padding: 0.35rem 0.65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      :global(.install-cmd) { flex: 1; min-width: 0; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.75rem; padding: 0.35rem 0.65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       :global(.affiliate-block) { margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 0.35rem; }
       :global(.affiliate-disclosure) { font-size: 0.68rem; color: var(--text-muted); line-height: 1.4; }
       :global(.affiliate-cta) { display: inline-block; align-self: flex-start; font-size: 0.78rem; font-weight: 600; color: var(--accent-light); background: var(--accent-glow); border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: 0.35rem 0.75rem; text-decoration: none; transition: background 0.15s ease; }
-      :global(.affiliate-cta:hover) { background: var(--accent); color: #fff; }
-      :global(.copy-btn) { min-width: 24px; min-height: 24px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); padding: 0.35rem 0.7rem; font-family: inherit; font-size: 0.74rem; cursor: pointer; white-space: nowrap; transition: background 0.15s ease; }
+      :global(.affiliate-cta:hover) { background: var(--accent); color: var(--on-accent); }
+      :global(.copy-btn) { min-width: 27px; min-height: 27px; background: var(--accent); color: var(--on-accent); border: none; border-radius: var(--radius-sm); padding: 0.35rem 0.7rem; font-family: inherit; font-size: 0.74rem; cursor: pointer; white-space: nowrap; transition: background 0.15s ease; }
       :global(.copy-btn:hover) { background: var(--accent-dark); }
       :global(.copy-btn.copied) { background: var(--accent-light); color: var(--bg); }
       :global(.actions) { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.5rem; }
       :global(.action-link) { font-size: 0.76rem; color: var(--accent-light); }
       :global(.action-link:hover) { text-decoration: underline; }
 
+      /* ── Responsive ── */
+      @media (max-width: 999px) {
+        .ref-rail { display: none; }
+        .ref-mobcat { display: flex; }
+      }
       @media (max-width: 720px) {
-        .ref-controls { flex-direction: column; }
-        :global(.info-grid) { grid-template-columns: 1fr; }
-        :global(.proscons) { grid-template-columns: 1fr; }
+        .ref-wrap { padding-top: 1rem; }
+        .ref-search { gap: 0.5rem; }
+        .ref-searchbox { flex: 1 1 100%; }
+        .ref-count { margin-left: 0; }
+        .ref-hint { display: none; } /* the results bar is narrow enough without it */
+        .ref-input { font-size: 16px; } /* prevent iOS focus zoom */
+        .ref-mobcat .ref-select { min-height: 44px; }
+        #filters .filter-btn { min-height: 44px; }
+        :global(.info-grid) { grid-template-columns: minmax(0, 1fr); }
+        :global(.proscons) { grid-template-columns: minmax(0, 1fr); }
       }
 
       /* ── Light mode ─────────────────────────────────────────────
@@ -183,84 +563,159 @@ const {
       html[data-theme="light"] :global(.card .badge-advanced),
       html[data-theme="light"] :global(.card .badge-request) { background: rgba(185, 28, 28, 0.1); color: #b91c1c; }
       html[data-theme="light"] :global(.chip-muted) { background: rgba(16, 16, 22, 0.05); }
+      /* Existing callers pass a literal #fff in inline button colours; keep the
+         affiliate CTA readable on the light accent fill. */
+      html[data-theme="light"] :global(.chip) { border-color: rgba(90, 75, 209, 0.25); }
     </style>
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
     <Header themeToggle />
-    <main class="ref-main">
-      <div class="ref-container">
-        <div class="page-header">
+    <main class="ref-main" id="main">
+      <div class="ref-wrap">
+        <header class="ref-head">
+          <nav class="ref-crumbs" aria-label="Breadcrumb">
+            <a href="/">Home</a>
+            <span class="sep" aria-hidden="true">/</span>
+            <span aria-current="page">{title}</span>
+          </nav>
           <h1>{title}</h1>
-          <p class="subtitle">{description}</p>
-          {note && <p class="lede-note">{note}</p>}
-        </div>
-
-        {stats.length > 0 && (
-          <div class="stats-bar">
-            {stats.map((s) => (
-              <div class="stat-item">
-                <div class="stat-number">{s.value}</div>
-                <div class="stat-label">{s.label}</div>
+          <p class="ref-sub">{description}</p>
+          {note && <p class="ref-note">{note}</p>}
+          {hasPaths && (
+            <details class="ref-guides" open>
+              <summary>Related guides</summary>
+              <div class="ref-paths">
+                <span class="ref-paths-label">Guides</span>
+                <div class="ref-paths-links"><slot name="paths" /></div>
               </div>
-            ))}
-          </div>
-        )}
+            </details>
+          )}
+          {stats.length > 0 && (
+            <ul class="ref-stats">
+              {stats.map((s) => (
+                <li class="ref-stat"><b>{s.value}</b> {s.label}</li>
+              ))}
+            </ul>
+          )}
+        </header>
 
-        <div class="ref-controls">
-          <div class="search-box">
-            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <div class="ref-search">
+          <div class="ref-searchbox" role="search">
+            <svg class="ref-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input class="search-input" type="text" id="search" placeholder={searchPlaceholder} autocomplete="off" />
+            <label class="sr-only" for="ref-search">{searchPlaceholder}</label>
+            <input class="ref-input" type="text" id="ref-search" placeholder={searchPlaceholder} autocomplete="off" spellcheck="false" />
           </div>
           {sortable && (
-            <div class="sort-box">
-              <label for="sort">Sort:</label>
-              <select class="sort-select" id="sort">
-                <option value="rating-desc">⭐ Rating (High→Low)</option>
-                <option value="name-asc">🔤 Name (A→Z)</option>
-                <option value="name-desc">🔤 Name (Z→A)</option>
+            <div class="ref-sort">
+              <label for="sort">Sort</label>
+              <select class="ref-select" id="sort">
+                <option value="rating-desc">Rating (high → low)</option>
+                <option value="name-asc">Name (A → Z)</option>
+                <option value="name-desc">Name (Z → A)</option>
               </select>
             </div>
           )}
-          <span class="ref-count" id="stats-count">{count} items</span>
+          <span class="ref-count" id="stats-count" role="status" aria-live="polite">{count} items</span>
         </div>
 
-        <div class="filter-bar" id="filters" aria-label="Filter by category">
-          <button class="filter-btn active" data-cat="all" type="button">🌐 All</button>
-          {categories.map((cat) => (
-            <button class="filter-btn" data-cat={cat.id} type="button">{cat.icon} {cat.label}</button>
-          ))}
+        <div class="ref-mobcat">
+          <label for="cat-select">Category</label>
+          <select class="ref-select" id="cat-select">
+            <option value="all" data-label="All categories" selected>All categories</option>
+            {categories.map((cat) => (
+              <option value={cat.id} data-label={`${cat.icon} ${cat.label}`}>{cat.icon} {cat.label}</option>
+            ))}
+          </select>
         </div>
 
-        <h2 class="ref-section-title">{sectionTitle || 'All entries'}</h2>
+        <div class="ref-body">
+          <aside class="ref-rail" aria-labelledby="rail-heading">
+            <h2 class="rail-head" id="rail-heading">Categories</h2>
+            <div id="filters" role="group" aria-labelledby="rail-heading">
+              <button class="filter-btn active" data-cat="all" type="button" aria-pressed="true">
+                <span class="ico" aria-hidden="true">🌐</span>
+                <span class="lbl">All</span>
+                <span class="cnt" data-count-for="all">{count}</span>
+              </button>
+              {categories.map((cat) => (
+                <button class="filter-btn" data-cat={cat.id} type="button" aria-pressed="false">
+                  <span class="ico" aria-hidden="true">{cat.icon}</span>
+                  <span class="lbl">{cat.label}</span>
+                  <span class="cnt" data-count-for={cat.id}>{cat.count ?? ''}</span>
+                </button>
+              ))}
+            </div>
+          </aside>
 
-        <div class="card-grid" id="grid">
-          <slot />
-        </div>
+          <section class="ref-results" aria-labelledby="results-heading">
+            <div class="ref-results-bar">
+              <h2 class="ref-section-title" id="results-heading">{sectionTitle || 'All entries'}</h2>
+              <span class="ref-hint" id="ref-hint" hidden>Filtered live as you type</span>
+            </div>
 
-        <div class="empty-state" id="emptyState">
-          <div class="emoji">🔍</div>
-          <p>No results found. Try a different search or filter.</p>
+            <div class="ref-grid" id="grid">
+              <slot />
+            </div>
+
+            <div class="ref-empty" id="emptyState" hidden>
+              <p><strong>No entries match.</strong> Try a shorter search, or clear the category filter.</p>
+              <button type="button" id="reset">Clear search and filters</button>
+            </div>
+          </section>
         </div>
       </div>
     </main>
     <Footer />
 
-    <script is:inline>
+    <script>
       (function () {
         var grid = document.getElementById('grid');
         if (!grid) return;
+        const guides = document.querySelector<HTMLDetailsElement>('.ref-guides');
+        if (guides) {
+          const wide = matchMedia('(min-width: 768px)');
+          guides.open = wide.matches;
+          wide.addEventListener('change', () => { guides.open = wide.matches; });
+        }
         var cards = Array.prototype.slice.call(grid.querySelectorAll('[data-card]'));
         var total = cards.length;
-        var searchEl = document.getElementById('search');
+        var searchText = cards.map(function (c) { return c.textContent.toLowerCase().replace(/\s+/g, ' '); });
+        var searchEl = document.getElementById('ref-search');
         var countEl = document.getElementById('stats-count');
         var emptyEl = document.getElementById('emptyState');
-        var btns = Array.prototype.slice.call(document.querySelectorAll('.filter-btn'));
-        var active = 'all';
+        var resetEl = document.getElementById('reset');
         var sortEl = document.getElementById('sort');
+        var selectEl = document.getElementById('cat-select');
+        var btns = Array.prototype.slice.call(document.querySelectorAll('#filters .filter-btn'));
+        var active = 'all';
         var sortable = !!sortEl;
+
+        /* Per-category counts are derived from the cards already in the DOM, so
+           the rail stays correct when pages add entries without touching props. */
+        var perCat = {};
+        cards.forEach(function (c) {
+          var k = c.getAttribute('data-category') || '';
+          perCat[k] = (perCat[k] || 0) + 1;
+        });
+        function paintCounts() {
+          var i, els = document.querySelectorAll('[data-count-for]');
+          for (i = 0; i < els.length; i++) {
+            var k = els[i].getAttribute('data-count-for');
+            els[i].textContent = String(k === 'all' ? total : perCat[k] || 0);
+          }
+          if (selectEl) {
+            var opts = selectEl.options;
+            for (i = 0; i < opts.length; i++) {
+              var base = opts[i].getAttribute('data-label') || opts[i].textContent;
+              var n = opts[i].value === 'all' ? total : perCat[opts[i].value] || 0;
+              opts[i].textContent = base + ' (' + n + ')';
+            }
+          }
+        }
 
         function getUrlParams() {
           var p = new URLSearchParams(window.location.search);
@@ -281,45 +736,65 @@ const {
           else sorted.sort(function (a, b) { return parseFloat(b.getAttribute('data-rating') || '0') - parseFloat(a.getAttribute('data-rating') || '0'); });
           sorted.forEach(function (c) { grid.appendChild(c); });
         }
+        function hasCat(cat) {
+          if (!cat || cat === 'all') return true;
+          return btns.some(function (b) { return b.getAttribute('data-cat') === cat; });
+        }
+        function setActive(cat) {
+          /* A deep link may name a category this page does not have; fall back
+             to "all" instead of leaving the rail with nothing selected. */
+          active = hasCat(cat) ? (cat || 'all') : 'all';
+          btns.forEach(function (b) {
+            var on = b.getAttribute('data-cat') === active;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          if (selectEl && selectEl.value !== active) selectEl.value = active;
+        }
 
         var urlq = getUrlParams();
         if (searchEl && urlq.q) searchEl.value = urlq.q;
-        if (urlq.cat && urlq.cat !== 'all') {
-          var match = btns.filter(function (b) { return b.getAttribute('data-cat') === urlq.cat; })[0];
-          if (match) { btns.forEach(function (x) { x.classList.remove('active'); }); match.classList.add('active'); active = urlq.cat; }
-        }
         if (sortable && urlq.sort) sortEl.value = urlq.sort;
+        setActive(urlq.cat);
 
         function apply(pushUrl) {
           var q = searchEl && searchEl.value ? searchEl.value.toLowerCase().trim() : '';
           var n = 0;
           var visibleCards = [];
-          cards.forEach(function (c) {
-            var cat = c.getAttribute('data-category') || '';
-            var name = (c.getAttribute('data-name') || '').toLowerCase();
-            var desc = (c.getAttribute('data-desc') || '').toLowerCase();
-            var ok = (active === 'all' || cat === active) &&
-              (!q || name.indexOf(q) !== -1 || desc.indexOf(q) !== -1);
+          cards.forEach(function (c, i) {
+            var ok = (active === 'all' || c.dataset.category === active) && searchText[i].includes(q);
             c.style.display = ok ? '' : 'none';
             if (ok) { n++; visibleCards.push(c); }
           });
           if (countEl) countEl.textContent = n + ' / ' + total + ' items';
-          if (emptyEl) emptyEl.style.display = n === 0 ? '' : 'none';
-          grid.style.display = n === 0 ? 'none' : '';
+          if (emptyEl) emptyEl.hidden = n !== 0;
+          grid.hidden = n === 0;
           if (sortable) sortCards(visibleCards, sortEl.value);
           if (pushUrl) setUrlParams(searchEl && searchEl.value ? searchEl.value.trim() : '', active, sortable ? sortEl.value : 'rating-desc');
         }
 
         btns.forEach(function (b) {
           b.addEventListener('click', function () {
-            btns.forEach(function (x) { x.classList.remove('active'); });
-            b.classList.add('active');
-            active = b.getAttribute('data-cat') || 'all';
+            setActive(b.getAttribute('data-cat'));
             apply(true);
           });
         });
+        if (selectEl) {
+          selectEl.addEventListener('change', function () {
+            setActive(selectEl.value);
+            apply(true);
+          });
+        }
         if (searchEl) searchEl.addEventListener('input', function () { apply(true); });
         if (sortable) sortEl.addEventListener('change', function () { apply(true); });
+        if (resetEl) {
+          resetEl.addEventListener('click', function () {
+            if (searchEl) searchEl.value = '';
+            setActive('all');
+            apply(true);
+            if (searchEl) searchEl.focus();
+          });
+        }
 
         /* Delegated extras: collapsible toggles + copy-to-clipboard */
         document.addEventListener('click', function (ev) {
@@ -333,6 +808,7 @@ const {
             if (tel) {
               var open = !tel.classList.contains('open');
               tel.classList.toggle('open', open);
+              toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
               var show = toggle.getAttribute('data-show-label') || 'Show details';
               var hide = toggle.getAttribute('data-hide-label') || 'Hide details';
               toggle.textContent = open ? hide : show;
@@ -343,19 +819,43 @@ const {
           var copy = t.closest('.copy-btn');
           if (copy) {
             var text = copy.getAttribute('data-copy') || '';
-            if (text && navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(text).then(function () {
-                copy.textContent = 'Copied!';
-                copy.classList.add('copied');
-                setTimeout(function () {
-                  copy.textContent = 'Copy';
-                  copy.classList.remove('copied');
-                }, 1800);
-              });
+            if (!text) return;
+            var done = function () {
+              copy.textContent = 'Copied!';
+              copy.classList.add('copied');
+              setTimeout(function () {
+                copy.textContent = 'Copy';
+                copy.classList.remove('copied');
+              }, 1800);
+            };
+            /* Clipboard API rejects when the document is unfocused or the
+               permission is denied; a hidden textarea + execCommand still
+               copies, so the button never fails silently. */
+            var legacyCopy = function () {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.top = '-1000px';
+              document.body.appendChild(ta);
+              ta.select();
+              var ok = false;
+              try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+              document.body.removeChild(ta);
+              if (ok) done();
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(done, legacyCopy);
+            } else {
+              legacyCopy();
             }
           }
         });
 
+        var hintEl = document.getElementById('ref-hint');
+        if (hintEl) hintEl.hidden = false; /* only true once the filter script is live */
+
+        paintCounts();
         apply();
       })();
     </script>

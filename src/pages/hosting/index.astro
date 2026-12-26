@@ -1,74 +1,130 @@
 ---
+/**
+ * /hosting — decide where Hermes runs when it has to stay up.
+ *
+ * Reference.astro contract:
+ *   props  metaTitle / metaDescription  <title> + meta description overrides
+ *   slot   paths                        compact contextual guide links
+ *   slot   (default)                    `.card[data-card]` grid
+ *
+ * Prices, specs and install commands are quoted from src/data/hosting.ts and
+ * carry that entry's lastVerified date. Nothing here is a live price.
+ */
 import Reference from '../../layouts/Reference.astro';
+import { getCollection } from 'astro:content';
 import { counts } from '../../data/counts';
 import { hosting, hostingCategories } from '../../data/hosting';
 
-const categories = hostingCategories.filter((c) => hosting.some((h) => h.category === c.id));
+const categories = hostingCategories
+  .filter((c) => hosting.some((h) => h.category === c.id))
+  .map((c) => ({ ...c, count: hosting.filter((h) => h.category === c.id).length }));
 
 const labelFor = (id: string) => {
   const meta = hostingCategories.find((c) => c.id === id);
   return meta ? `${meta.icon} ${meta.label}` : id;
 };
 
+const countIn = (id: string) => hosting.filter((h) => h.category === id).length;
+
 const stats = [
-  { label: 'Total Options', value: hosting.length },
-  { label: 'VPS', value: hosting.filter((h) => h.category === 'vps').length },
-  { label: 'Self-Hosted', value: hosting.filter((h) => h.category === 'selfhosted').length },
-  { label: 'Free Options', value: hosting.filter((h) => h.category === 'free').length },
+  { label: 'options', value: hosting.length },
+  { label: 'VPS', value: countIn('vps') },
+  { label: 'self-hosted', value: countIn('selfhosted') },
+  { label: 'serverless', value: countIn('serverless') },
+  { label: 'free tier', value: countIn('free') },
 ];
 
-const description = `${hosting.length} ways to host Hermes Agent — VPS, self-hosted hardware, free tiers, and serverless. Reviews, specs, prices, and setup guides for every budget.`;
+const published = new Set((await getCollection('blog')).map((post) => post.id));
+const route = (id: string) => (published.has(id) ? `/blog/${id}/` : null);
+
+const guides = [
+  { href: route('build-log-a-hermes-gateway-deployment-with-systemd'), label: 'Deploy with systemd' },
+  { href: route('hermes-agent-docker-guide'), label: 'Run it in Docker' },
+  { href: route('hermes-local-models-guide'), label: 'Local models on the same box' },
+  { href: route('hermes-desktop-webapp-guide'), label: 'Desktop app and webapp' },
+].filter((g): g is { href: string; label: string } => g.href !== null);
+
+/* Verification dates are the only freshness claim this page can make: they come
+   from the catalog, not from a price check at build time. */
+const verifiedDates = [...new Set(hosting.map((h) => h.lastVerified).filter(Boolean))].sort();
+const verifiedCount = hosting.filter((h) => h.lastVerified).length;
+const affiliateCount = hosting.filter((h) => h.affiliateUrl).length;
+
+const description = `${hosting.length} ways to run Hermes Agent 24/7 — VPS, self-hosted hardware, cloud sandboxes and free tiers, each with plan specs, the quoted price and the install command.`;
+const metaDescription = `Compare ${hosting.length} ways to host Hermes Agent 24/7: VPS plans, self-hosted hardware, serverless sandboxes and free tiers, with specs, quoted prices and setup steps.`;
+const note = `Decide in three questions: does it need to answer when your laptop is off (VPS, ${countIn('vps')} options), do you already own hardware that stays on (${countIn('selfhosted')}), or do you want no server at all (${countIn('serverless') + countIn('free')} sandboxes and free tiers)? No host is needed for local use — the Desktop app and \`hermes webapp\` run on your own machine. Prices are the provider figure at their last check (${verifiedCount === hosting.length ? verifiedDates.join(', ') : `${verifiedCount} of ${hosting.length} dated`}), not a live quote.`;
 ---
 
 <Reference
   title="Hosting"
+  metaTitle={`Hermes Agent Hosting: ${hosting.length} Ways to Run It 24/7`}
+  metaDescription={metaDescription}
   description={description}
   categories={categories}
   stats={stats}
   count={hosting.length}
-  searchPlaceholder="Search hosting options…"
+  searchPlaceholder="Search hosts by name, type, or plan…"
   sectionTitle={`${counts.hosting} hosting options by category`}
-  note="No host needed for local use: the Desktop app and the Webapp (`hermes webapp`) run on your own machine and are the v1.0 default interface — these options are for always-on deployments."
+  note={note}
 >
+  <Fragment slot="paths">
+    {guides.map((guide) => <a href={guide.href}>{guide.label} →</a>)}
+    <a href="#docker-official">Official Docker image ↓</a>
+    <a href="#old-laptop">Already-own hardware ↓</a>
+  </Fragment>
+
   {hosting.map((h) => (
     <article
       class="card"
       data-card
+      id={h.id}
       data-category={h.category}
       data-name={h.name.toLowerCase()}
-      data-desc={h.description.toLowerCase()}
+
+      data-rating={h.rating}
     >
       <div class="category-label">{labelFor(h.category)}</div>
       <div class="card-head">
         <h3>{h.name}</h3>
         <span class="badge badge-neutral">{h.type}</span>
       </div>
-      <div class="badge-group">
-        {h.rating >= 5 && <span class="badge badge-recommended">★ Recommended</span>}
-      </div>
-      {h.rating > 0 && <div class="rating">{'★'.repeat(h.rating)}{'☆'.repeat(5 - h.rating)}</div>}
       <div class="price-row">
         <span class="price">{h.price}</span>
         <span class="price-unit">{h.priceUnit}</span>
       </div>
       <p>{h.description}</p>
-      <div class="spec-line"><strong>Specs:</strong> {h.specs}</div>
-      <div class="best-for">🎯 <strong>Best for:</strong> {h.recommendedFor}</div>
-      <div class="proscons">
-        <div class="proscons-col">
-          <span class="proscons-title pros-title">Pros</span>
-          <ul>{h.pros.map((p) => <li>{p}</li>)}</ul>
-        </div>
-        <div class="proscons-col">
-          <span class="proscons-title cons-title">Cons</span>
-          <ul>{h.cons.map((c) => <li>{c}</li>)}</ul>
-        </div>
+      <div class="best-for"><strong>Best for:</strong> {h.recommendedFor}</div>
+      <div class="meta-row">
+        {h.rating > 0 && (
+          <span class="rating" aria-label={`Rated ${h.rating} of 5`}>
+            {'★'.repeat(h.rating)}{'☆'.repeat(5 - h.rating)}
+          </span>
+        )}
+        {h.lastVerified && <span class="meta-tag">checked {h.lastVerified}</span>}
       </div>
-      <div class="build-block">
-        <span class="section-label">Setup guide</span>
-        {h.setupGuide}
+      <details class="dir-more">
+        <summary>Specs, pros and cons, setup</summary>
+        <div class="spec-line"><strong>Specs:</strong> {h.specs}</div>
+        <div class="proscons">
+          <div class="proscons-col">
+            <span class="proscons-title pros-title">Pros</span>
+            <ul>{h.pros.map((p) => <li>{p}</li>)}</ul>
+          </div>
+          <div class="proscons-col">
+            <span class="proscons-title cons-title">Cons</span>
+            <ul>{h.cons.map((c) => <li>{c}</li>)}</ul>
+          </div>
+        </div>
+        <div class="build-block">
+          <span class="section-label">Setup guide</span>
+          {h.setupGuide}
+        </div>
+        <div class="code-line">{h.hermesInstall}</div>
+      </details>
+      <div class="actions">
+        {h.url && <a class="action-link" href={h.url} target="_blank" rel="noopener">Provider site →</a>}
+        {h.docsUrl && <a class="action-link" href={h.docsUrl} target="_blank" rel="noopener">Hermes docs →</a>}
       </div>
-      <div class="code-line">{h.hermesInstall}</div>
       {h.affiliateUrl && (
         <div class="affiliate-block">
           <span class="affiliate-disclosure">We earn commissions when you shop through the links below.</span>
@@ -80,3 +136,47 @@ const description = `${hosting.length} ways to host Hermes Agent — VPS, self-h
     </article>
   ))}
 </Reference>
+
+<style is:global>
+  .card .dir-more {
+    margin: 0.1rem 0 0.2rem;
+  }
+
+  /* Native marker stays visible: no display override, which would drop it.
+     min-height keeps a full-height tap target without a JS toggle. */
+  .card .dir-more > summary {
+    min-height: 24px;
+    padding: 0.15rem 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--accent-light);
+    cursor: pointer;
+  }
+
+  .card .dir-more > summary::marker { color: var(--accent); }
+  .card .dir-more[open] > summary { color: var(--text-primary); }
+
+  .card .dir-more > summary:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 720px) {
+    .card .dir-more > summary {
+      min-height: 44px;
+      font-size: 0.82rem;
+    }
+  }
+
+  .card .dir-more .spec-line,
+  .card .dir-more .code-line {
+    margin-top: 0.5rem;
+  }
+
+  /* Provider links sit above the affiliate block: the plain link is the
+     primary route, the commission link is labelled as one. */
+  .card .actions {
+    margin: 0.1rem 0 0.4rem;
+  }
+</style>

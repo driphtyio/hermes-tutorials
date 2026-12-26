@@ -1,11 +1,26 @@
 ---
+/**
+ * /providers — choose where the model calls go.
+ *
+ * Reference.astro contract:
+ *   props  metaTitle / metaDescription  <title> + meta description overrides
+ *   slot   paths                        compact contextual guide links
+ *   slot   (default)                    `.card[data-card]` grid
+ *
+ * Free-tier strings are reproduced exactly as the catalog stores them: several
+ * listings say they were not verified against a fetched source, and the page
+ * reports that instead of rounding it up to "free".
+ */
 import Reference from '../../layouts/Reference.astro';
+import { getCollection } from 'astro:content';
 import { counts } from '../../data/counts';
 import { providers, providerCategories } from '../../data/providers';
 
 const isFree = (tier: string) => tier.toLowerCase().includes('yes');
 
-const categories = providerCategories.filter((c) => providers.some((p) => p.category === c.id));
+const categories = providerCategories
+  .filter((c) => providers.some((p) => p.category === c.id))
+  .map((c) => ({ ...c, count: providers.filter((p) => p.category === c.id).length }));
 
 const labelFor = (id: string) => {
   const meta = providerCategories.find((c) => c.id === id);
@@ -15,39 +30,71 @@ const labelFor = (id: string) => {
 const badgeLabel = (id: string) =>
   id === 'api' ? 'API' : id === 'local' ? 'Local' : id === 'oauth' ? 'OAuth' : id;
 
+const countIn = (id: string) => providers.filter((p) => p.category === id).length;
+const freeYes = providers.filter((p) => isFree(p.freeTier)).length;
+const freeUnverified = providers.filter((p) => /not verified/i.test(p.freeTier)).length;
+
 const stats = [
-  { label: 'Total Providers', value: providers.length },
-  { label: 'Free Tier Available', value: providers.filter((p) => isFree(p.freeTier)).length },
-  { label: 'Top Rated ★4+', value: providers.filter((p) => p.rating >= 4).length },
-  { label: 'Local / Free', value: providers.filter((p) => p.category === 'local').length },
+  { label: 'providers', value: providers.length },
+  { label: 'API services', value: countIn('api') },
+  { label: 'local runtimes', value: countIn('local') },
+  { label: 'OAuth logins', value: countIn('oauth') },
 ];
 
-const description = `${providers.length} LLM providers for Hermes Agent — API services, local inference, and OAuth platforms. Reviews, pricing, models, and setup guides.`;
+const published = new Set((await getCollection('blog')).map((post) => post.id));
+const route = (id: string) => (published.has(id) ? `/blog/${id}/` : null);
+
+const guides = [
+  { href: route('provider-setup'), label: 'Provider setup' },
+  { href: route('hermes-local-models-guide'), label: 'Local models' },
+  { href: route('hermes-agent-provider-fallback-chain-setup'), label: 'Fallback chain' },
+  { href: route('hermes-agent-subscription-proxy-guide-2026'), label: 'Subscription proxy' },
+  { href: route('token-cost-optimization'), label: 'Token cost optimization' },
+  { href: '/utilities/token-cost-estimator/', label: 'Cost estimator' },
+].filter((g): g is { href: string; label: string } => g.href !== null);
+
+const description = `${providers.length} providers across API keys, local inference and OAuth logins — model coverage, pricing notes, free-tier status and the exact config each one needs.`;
+const metaDescription = `Compare ${providers.length} LLM providers for Hermes Agent: API services, local inference and OAuth logins, with model coverage, pricing notes, free-tier status and setup steps.`;
+const note = `Pick the access route before the vendor: ${countIn('api')} API keys bill per token, ${countIn('local')} local runtimes keep the model on your own hardware or endpoint, ${countIn('oauth')} OAuth logins reuse a subscription you already hold. Free-tier status is quoted in each provider's own wording — ${freeUnverified} of ${providers.length} say it could not be verified against a fetched source rather than guess — and every pricing line ages, so check the provider's own page.`;
 ---
 
 <Reference
   title="Providers"
+  metaTitle={`Hermes Agent Providers: ${providers.length} API, Local and OAuth Options`}
+  metaDescription={metaDescription}
   description={description}
   categories={categories}
   stats={stats}
   count={providers.length}
-  searchPlaceholder="Search providers…"
+  searchPlaceholder="Search providers by name, model, or free tier…"
   sectionTitle={`${counts.providers} providers by category`}
+  note={note}
 >
+  <Fragment slot="paths">
+    {guides.map((guide) => <a href={guide.href}>{guide.label} →</a>)}
+    <a href="#ollama">Local runtimes ↓</a>
+  </Fragment>
+
   {providers.map((p) => (
     <article
       class="card"
       data-card
+      id={p.id}
       data-category={p.category}
       data-name={p.name.toLowerCase()}
-      data-desc={p.description.toLowerCase()}
+
+      data-rating={p.rating}
     >
       <div class="category-label">{labelFor(p.category)}</div>
       <div class="card-head">
         <h3>{p.name}</h3>
         <span class="badge badge-accent">{badgeLabel(p.category)}</span>
       </div>
-      {p.rating > 0 && <div class="rating">{'★'.repeat(p.rating)}{'☆'.repeat(5 - p.rating)}</div>}
+      {p.rating > 0 && (
+        <div class="rating" aria-label={`Rated ${p.rating} of 5`}>
+          {'★'.repeat(p.rating)}{'☆'.repeat(5 - p.rating)}
+        </div>
+      )}
       <p>{p.description}</p>
       <div class="info-grid">
         <div class="info-item">
@@ -63,26 +110,64 @@ const description = `${providers.length} LLM providers for Hermes Agent — API 
           <span class="info-label">Free tier</span>
           {isFree(p.freeTier) ? <span class="badge badge-free">✅ Free tier</span> : <span>{p.freeTier}</span>}
         </div>
+      </div>
+      <details class="dir-more">
+        <summary>Config, pros and cons, setup</summary>
         {p.configVars.length > 0 && (
-          <div class="info-item full">
-            <span class="info-label">Config vars</span>{p.configVars.join(', ')}
-          </div>
+          <div class="details-line"><strong>Config vars:</strong> {p.configVars.join(', ')}</div>
         )}
-      </div>
-      <div class="proscons">
-        <div class="proscons-col">
-          <span class="proscons-title pros-title">Pros</span>
-          <ul>{p.pros.map((pr) => <li>{pr}</li>)}</ul>
+        <div class="proscons">
+          <div class="proscons-col">
+            <span class="proscons-title pros-title">Pros</span>
+            <ul>{p.pros.map((pr) => <li>{pr}</li>)}</ul>
+          </div>
+          <div class="proscons-col">
+            <span class="proscons-title cons-title">Cons</span>
+            <ul>{p.cons.map((c) => <li>{c}</li>)}</ul>
+          </div>
         </div>
-        <div class="proscons-col">
-          <span class="proscons-title cons-title">Cons</span>
-          <ul>{p.cons.map((c) => <li>{c}</li>)}</ul>
+        <div class="build-block">
+          <span class="section-label">Setup guide</span>
+          {p.setupGuide}
         </div>
-      </div>
-      <div class="build-block">
-        <span class="section-label">Setup guide</span>
-        {p.setupGuide}
-      </div>
+      </details>
     </article>
   ))}
 </Reference>
+
+<style is:global>
+  .card .dir-more {
+    margin: 0.1rem 0 0.2rem;
+  }
+
+  /* Native marker stays visible: no display override, which would drop it.
+     min-height keeps a full-height tap target without a JS toggle. */
+  .card .dir-more > summary {
+    min-height: 24px;
+    padding: 0.15rem 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--accent-light);
+    cursor: pointer;
+  }
+
+  .card .dir-more > summary::marker { color: var(--accent); }
+  .card .dir-more[open] > summary { color: var(--text-primary); }
+
+  .card .dir-more > summary:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 720px) {
+    .card .dir-more > summary {
+      min-height: 44px;
+      font-size: 0.82rem;
+    }
+  }
+
+  .card .dir-more .details-line {
+    margin-top: 0.5rem;
+  }
+</style>

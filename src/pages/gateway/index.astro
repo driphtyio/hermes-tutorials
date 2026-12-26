@@ -1,47 +1,94 @@
 ---
+/**
+ * /gateway — pick the channel Hermes answers on.
+ *
+ * Reference.astro contract:
+ *   props  metaTitle / metaDescription  <title> + meta description overrides
+ *   slot   paths                        compact contextual guide links
+ *   slot   (default)                    `.card[data-card]` grid
+ *
+ * Setup guides use native <details id="setup-<id>">, so a deep link can target a
+ * card's setup panel and no JS toggle is required.
+ */
 import Reference from '../../layouts/Reference.astro';
+import { getCollection } from 'astro:content';
 import { platforms, gatewayCategories } from '../../data/gateway';
 
-const categories = gatewayCategories.filter((c) => platforms.some((p) => p.category === c.id));
+const categories = gatewayCategories
+  .filter((c) => platforms.some((p) => p.category === c.id))
+  .map((c) => ({ ...c, count: platforms.filter((p) => p.category === c.id).length }));
 
 const labelFor = (id: string) => {
   const meta = gatewayCategories.find((c) => c.id === id);
   return meta ? `${meta.icon} ${meta.label}` : id;
 };
 
+const countIn = (id: string) => platforms.filter((p) => p.category === id).length;
+const builtIn = platforms.filter((p) => p.type === 'built-in');
+const plugins = platforms.filter((p) => p.type === 'plugin');
+
 const stats = [
-  { label: 'Total Platforms', value: platforms.length },
-  { label: 'Categories', value: categories.length },
-  { label: 'Built-in', value: platforms.filter((p) => p.type === 'built-in').length },
-  { label: 'Top Rated ★4+', value: platforms.filter((p) => p.rating >= 4).length },
+  { label: 'platforms', value: platforms.length },
+  { label: 'categories', value: categories.length },
+  { label: 'built-in', value: builtIn.length },
+  { label: 'plugin', value: plugins.length },
 ];
 
-const description = `${platforms.length} messaging platforms across ${categories.length} categories — built-in and plugin gateways for Telegram, Discord, Slack, email, SMS, and more.`;
+const published = new Set((await getCollection('blog')).map((post) => post.id));
+const route = (id: string) => (published.has(id) ? `/blog/${id}/` : null);
+
+const guides = [
+  { href: route('gateway-setup'), label: 'Gateway setup' },
+  { href: route('hermes-telegram-integration-guide'), label: 'Telegram' },
+  { href: route('hermes-discord-bot-guide'), label: 'Discord' },
+  { href: route('hermes-teams-gateway-setup'), label: 'Teams' },
+  { href: route('hermes-agent-api-server-guide-2026'), label: 'API server' },
+  { href: route('build-log-a-hermes-gateway-deployment-with-systemd'), label: 'Deploy with systemd' },
+].filter((g): g is { href: string; label: string } => g.href !== null);
+
+const description = `${platforms.length} messaging platforms across ${categories.length} categories — ${builtIn.length} built-in and ${plugins.length} plugin adapters, each with its auth model, env vars and setup pitfalls.`;
+const metaDescription = `Every Hermes Agent messaging gateway: ${platforms.length} adapters for Telegram, Discord, Slack, Teams, WhatsApp, email, SMS, webhooks and APIs, with auth, env vars and setup steps.`;
+const note = `Pick the chat your team already answers in, not the longest feature list. Built-in adapters (${builtIn.length}) need only their env vars and \`hermes gateway start\`; the ${plugins.length} plugin adapters (${plugins.map((p) => p.name).join(', ')}) must be enabled before the gateway sees them. Ratings here describe setup friction, not throughput.`;
 ---
 
 <Reference
   title="Messaging Gateway"
+  metaTitle={`Hermes Agent Gateways: ${platforms.length} Messaging Platforms`}
+  metaDescription={metaDescription}
   description={description}
   categories={categories}
   stats={stats}
   count={platforms.length}
-  searchPlaceholder="Search platforms…"
+  searchPlaceholder="Search platforms by name, auth, or feature…"
   sectionTitle={`${platforms.length} platforms and channels`}
+  note={note}
 >
+  <Fragment slot="paths">
+    {guides.map((guide) => <a href={guide.href}>{guide.label} →</a>)}
+    <a href={`#${plugins[0].id}`}>Teams (plugin example) ↓</a>
+  </Fragment>
+
   {platforms.map((p) => (
     <article
       class="card"
       data-card
+      id={p.id}
       data-category={p.category}
       data-name={p.name.toLowerCase()}
-      data-desc={p.description.toLowerCase()}
+
+      data-rating={p.rating}
+      data-type={p.type}
     >
       <div class="category-label">{labelFor(p.category)}</div>
       <div class="card-head">
         <h3>{p.name}</h3>
         <span class={`badge badge-${p.type}`}>{p.type === 'built-in' ? 'Built-in' : 'Plugin'}</span>
       </div>
-      {p.rating > 0 && <div class="rating">{'★'.repeat(p.rating)}{'☆'.repeat(5 - p.rating)}</div>}
+      {p.rating > 0 && (
+        <div class="rating" aria-label={`Rated ${p.rating} of 5`}>
+          {'★'.repeat(p.rating)}{'☆'.repeat(5 - p.rating)}
+        </div>
+      )}
       <p>{p.description}</p>
       {p.features.length > 0 && (
         <div class="chip-row">
@@ -55,19 +102,49 @@ const description = `${platforms.length} messaging platforms across ${categories
         )}
       </div>
       {p.pitfalls && <div class="pitfall">{p.pitfalls}</div>}
-      <button
-        class="toggle-btn"
-        type="button"
-        data-toggle
-        data-target={`setup-${p.id}`}
-        data-show-label="▼ Setup guide"
-        data-hide-label="▲ Setup guide"
-      >▼ Setup guide</button>
-      <div class="collapsible" id={`setup-${p.id}`}>
+      <details class="dir-more" id={`setup-${p.id}`}>
+        <summary>Setup guide</summary>
         <div class="collapsible-inner">
           <div class="guide-text">{p.setupGuide}</div>
         </div>
-      </div>
+      </details>
     </article>
   ))}
 </Reference>
+
+<style is:global>
+  .card .dir-more {
+    margin: 0.1rem 0 0.2rem;
+  }
+
+  /* Native marker stays visible: no display override, which would drop it.
+     min-height keeps a full-height tap target without a JS toggle. */
+  .card .dir-more > summary {
+    min-height: 24px;
+    padding: 0.15rem 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--accent-light);
+    cursor: pointer;
+  }
+
+  .card .dir-more > summary::marker { color: var(--accent); }
+  .card .dir-more[open] > summary { color: var(--text-primary); }
+
+  .card .dir-more > summary:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 720px) {
+    .card .dir-more > summary {
+      min-height: 44px;
+      font-size: 0.82rem;
+    }
+  }
+
+  .card .dir-more .collapsible-inner {
+    padding-top: 0.5rem;
+  }
+</style>
