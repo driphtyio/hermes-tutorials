@@ -3,721 +3,1421 @@ import { getCollection } from 'astro:content';
 import BaseHead from '../../components/BaseHead.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
-import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 
 const posts = (await getCollection('blog')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
-
-const allTags = [...new Set(posts.flatMap((p) => p.data.tags || []))].sort();
 const totalPosts = posts.length;
-const POSTS_PER_PAGE = 24;
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDate = (value: Date) => {
+  const d = new Date(value);
+  return {
+    day: `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, '0')}`,
+    year: String(d.getUTCFullYear()),
+    iso: d.toISOString(),
+    ts: d.valueOf(),
+  };
+};
+
+// Tags that appear on most posts carry no browsing value on a row; show the
+// two most specific ones and fall back to the author's tags when none remain.
+const META_TAGS = new Set(['hermes-agent', 'hermes agent', 'hermes', 'tutorial', 'guide', 'update']);
+const displayTags = (tags: string[]) => {
+  const specific = tags.filter((t) => !META_TAGS.has(t.toLowerCase()));
+  return (specific.length > 0 ? specific : tags).slice(0, 2);
+};
+
+const tagCounts = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of new Set(post.data.tags || [])) {
+    tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+  }
+}
+
+// Curated topic rail: exact, existing tags with real counts. No synthetic
+// grouping, so a click means "this tag" and the count matches the list.
+const TOPICS: { tag: string; label: string }[] = [
+  { tag: 'automation', label: 'Automation' },
+  { tag: 'cron', label: 'Cron jobs' },
+  { tag: 'build-log', label: 'Build logs' },
+  { tag: 'mcp', label: 'MCP' },
+  { tag: 'skills', label: 'Skills' },
+  { tag: 'plugins', label: 'Plugins' },
+  { tag: 'release-notes', label: 'Release notes' },
+  { tag: 'gateway', label: 'Gateway' },
+  { tag: 'memory', label: 'Memory' },
+  { tag: 'providers', label: 'Providers' },
+  { tag: 'cli', label: 'CLI' },
+  { tag: 'migration', label: 'Migration' },
+];
+const topics = TOPICS.map((t) => ({ ...t, count: tagCounts.get(t.tag) || 0 })).filter((t) => t.count > 0);
+
+// Starter shortcuts resolve against the live collection: a path entry whose
+// post was renamed or unpublished simply disappears instead of 404ing.
+const byId = new Map(posts.map((post) => [post.id, post]));
+const PATHS: { title: string; items: { id: string; label: string }[] }[] = [
+  {
+    title: 'The first hour',
+    items: [
+      { id: 'getting-started', label: 'Install and first run' },
+      { id: 'configuration-deep-dive', label: 'Configure providers' },
+      { id: 'commands-reference', label: 'Learn the commands' },
+    ],
+  },
+  {
+    title: 'Automate the work',
+    items: [
+      { id: 'cron-job-patterns-2026', label: 'Cron patterns' },
+      { id: 'gateway-setup', label: 'Gateway setup' },
+      {
+        id: 'build-log-a-hermes-cron-pipeline-that-publishes-a-post-every-morning',
+        label: 'A daily post pipeline',
+      },
+    ],
+  },
+];
+const paths = PATHS.map((group) => ({
+  ...group,
+  items: group.items
+    .map((item) => ({ ...item, post: byId.get(item.id) }))
+    .filter((item): item is { id: string; label: string; post: NonNullable<ReturnType<typeof byId.get>> } => Boolean(item.post)),
+}));
+
+const description = `Browse ${totalPosts} Hermes Agent tutorials: setup, configuration, MCP servers, skills, memory, providers, and automation. Filter by topic or search by keyword.`;
 
 const collectionSchema = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
-  name: `Blog | ${SITE_TITLE}`,
+  name: `Tutorials | ${SITE_TITLE}`,
+  url: new URL(Astro.url.pathname, Astro.site).href,
   description: SITE_DESCRIPTION,
+  isPartOf: {
+    '@type': 'WebSite',
+    name: SITE_TITLE,
+    url: new URL('/', Astro.site).href,
+  },
   mainEntity: {
     '@type': 'ItemList',
+    name: 'Hermes Agent tutorials',
     numberOfItems: totalPosts,
-    itemListElement: posts.slice(0, 20).map((post, i) => ({
+    itemListOrder: 'https://schema.org/ItemListOrderDescending',
+    itemListElement: posts.map((post, i) => ({
       '@type': 'ListItem',
       position: i + 1,
       name: post.data.title,
+      url: new URL(`/blog/${post.id}/`, Astro.site).href,
     })),
   },
 };
+
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={`Blog | ${SITE_TITLE}`} description={SITE_DESCRIPTION} themeSwitch />
-    <script
-      type="application/ld+json"
-      set:html={JSON.stringify(collectionSchema)}
+    <BaseHead
+      title="Hermes Agent Tutorial Library: Setup, Skills & Automation"
+      description={description}
+      themeSwitch
+      keywords={['Hermes Agent tutorials', 'MCP', 'AI agent automation', 'cron jobs']}
     />
-  
-<style>
-  /* ── Layout ── */
-  .blog-main {
-    padding: 2rem 1rem 4rem;
-    min-height: 60vh;
-  }
+    <script type="application/ld+json" set:html={JSON.stringify(collectionSchema)} />
 
-  /* ── Palette ────────────────────────────────────────────────────────────
-     This page predates the token set in global.css, so its values live here
-     under local names. Dark values are unchanged; the light block at the end
-     of this sheet flips them for html[data-theme="light"]. */
-  .blog-main {
-    --pg-heading: #f0f0f0;
-    --pg-ink: #a1a1aa;
-    --pg-soft: #999;
-    --pg-muted: #999;
-    --pg-ghost: #92929c;
-    --pg-hover-ink: #ccc;
-    --pg-surface: #121214;
-    --pg-surface-2: #1a1a1e;
-    --pg-border: #1e1e22;
-    --pg-accent: #6c5ce7;
-    --pg-on-accent: #fff;
-  }
+    <style>
+      /* ── Skip link ──────────────────────────────────────────────────── */
+      .lib-skip {
+        position: fixed;
+        top: 0.75rem;
+        left: 0.75rem;
+        z-index: 200;
+        padding: 0.6rem 1rem;
+        background: var(--accent);
+        border-radius: var(--radius-sm);
+        color: var(--on-accent);
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        transform: translateY(-200%);
+      }
 
-  .blog-container {
-    max-width: 1400px;
-    margin: 0 auto;
-  }
+      .lib-skip:focus {
+        transform: translateY(0);
+      }
 
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
+      /* ── Page shell ─────────────────────────────────────────────────── */
+      .lib-main {
+        padding: 0;
+        min-height: 60vh;
+      }
 
-  /* ── Page Header ── */
-  .page-header {
-    margin-bottom: 2rem;
-  }
+      .lib-shell {
+        width: min(var(--grid-width), calc(100% - 3rem));
+        margin: 0 auto;
+        padding: 2rem 0 4.5rem;
+      }
 
-  .page-header h1 {
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: var(--pg-heading);
-    margin: 0 0 0.5rem;
-    line-height: 1.2;
-  }
+      .lib-head {
+        max-width: 760px;
+        margin-bottom: 1.25rem;
+      }
 
-  .post-count {
-    font-size: 1.05rem;
-    color: var(--pg-ink);
-    margin: 0;
-  }
+      .lib-kicker {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0 0 0.55rem;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
 
-  /* ── Hero Card ── */
-  .hero-card {
-    display: flex;
-    gap: 2rem;
-    background: var(--pg-surface);
-    border: 1px solid var(--pg-border);
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin-bottom: 2rem;
-    text-decoration: none;
-    color: inherit;
-    transition: border-color 0.25s, box-shadow 0.25s;
-  }
+      .lib-kicker::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
 
-  .hero-card:hover {
-    border-color: var(--pg-accent);
-    box-shadow: 0 0 30px rgba(108, 92, 231, 0.08);
-  }
+      .lib-head h1 {
+        font-size: clamp(2rem, 4vw, 2.5rem);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        color: var(--heading-color);
+        margin: 0 0 0.45rem;
+      }
 
-  .hero-image {
-    flex: 0 0 320px;
-    border-radius: 8px;
-    overflow: hidden;
-    background: var(--pg-surface-2);
-  }
+      .lib-lede {
+        margin: 0;
+        max-width: 64ch;
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+        line-height: 1.6;
+      }
 
-  .hero-image img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
+      /* ── Toolbar: search + count + sort ─────────────────────────────── */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1.75rem;
+        padding: 1rem 0 0.9rem;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+      }
 
-  .hero-content {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-  }
+      .lib-search-wrap {
+        position: relative;
+        flex: 1 1 340px;
+        min-width: 0;
+        max-width: 620px;
+      }
 
-  .hero-badge {
-    display: inline-block;
-    background: var(--pg-accent);
-    color: var(--pg-on-accent);
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    padding: 0.3rem 0.8rem;
-    border-radius: 4px;
-    margin-bottom: 0.75rem;
-    width: fit-content;
-  }
+      .lib-search-icon {
+        position: absolute;
+        left: 0.85rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        pointer-events: none;
+      }
 
-  .hero-title {
-    font-size: 1.65rem;
-    font-weight: 700;
-    color: var(--pg-heading);
-    margin: 0 0 0.5rem;
-    line-height: 1.3;
-  }
+      .lib-search {
+        width: 100%;
+        height: 44px;
+        padding: 0 2.75rem 0 2.5rem;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 0.92rem;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        -webkit-appearance: none;
+        appearance: none;
+      }
 
-  .hero-meta {
-    font-size: 0.85rem;
-    color: var(--pg-ink);
-    margin-bottom: 0.75rem;
-  }
+      .lib-search::placeholder {
+        color: var(--text-muted);
+      }
 
-  .hero-tags {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.75rem;
-  }
+      .lib-search:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-glow);
+      }
 
-  .tag {
-    display: inline-block;
-    background: var(--pg-surface-2);
-    color: var(--pg-soft);
-    font-size: 0.72rem;
-    padding: 0.2rem 0.55rem;
-    border-radius: 4px;
-    border: 1px solid var(--pg-border);
-    line-height: 1.4;
-  }
+      .lib-search:focus-visible {
+        outline: 3px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
 
-  .hero-description {
-    color: var(--pg-soft);
-    font-size: 0.95rem;
-    line-height: 1.6;
-    margin: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
+      .lib-search-kbd {
+        position: absolute;
+        right: 0.7rem;
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 1px 6px;
+        border: 1px solid var(--border-light);
+        border-radius: 4px;
+        background: var(--bg-tertiary);
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        line-height: 1.5;
+      }
 
-  /* ── Search ── */
-  .search-bar {
-    margin-bottom: 1rem;
-  }
+      .toolbar-meta {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        margin-left: auto;
+      }
 
-  .search-bar input {
-    width: 100%;
-    padding: 0.75rem 1rem;
-    background: var(--pg-surface);
-    border: 1px solid var(--pg-border);
-    border-radius: 8px;
-    color: var(--pg-heading);
-    font-size: 0.95rem;
-    font-family: inherit;
-    outline: none;
-    transition: border-color 0.2s;
-    box-sizing: border-box;
-  }
+      .lib-count {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        letter-spacing: 0.02em;
+        color: var(--text-muted);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
 
-  .search-bar input::placeholder {
-    color: var(--pg-ghost);
-  }
+      .sort-box {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
 
-  .search-bar input:focus {
-    border-color: var(--pg-accent);
-  }
+      .sort-box select {
+        height: 36px;
+        padding: 0 1.9rem 0 0.55rem;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
 
-  /* ── Filter Bar ── */
-  .filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-bottom: 2rem;
-  }
+      .sort-box select:hover {
+        border-color: var(--border-hover);
+      }
 
-  .filter-tag {
-    background: var(--pg-surface);
-    border: 1px solid var(--pg-border);
-    color: var(--pg-muted);
-    padding: 0.35rem 0.75rem;
-    border-radius: 6px;
-    font-size: 0.82rem;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.2s;
-    white-space: nowrap;
-  }
+      .noscript {
+        margin: 0.75rem 0 0;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+      }
 
-  .filter-tag:hover {
-    border-color: var(--pg-accent);
-    color: var(--pg-hover-ink);
-  }
+      /* ── Active filter summary ──────────────────────────────────────── */
+      .active-filters[hidden] {
+        display: none;
+      }
 
-  .filter-tag.active {
-    background: var(--pg-accent);
-    border-color: var(--pg-accent);
-    color: var(--pg-on-accent);
-  }
+      .active-filters {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0.75rem 0 0;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
 
-  /* ── Card Grid ── */
-  .card-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
-    margin-bottom: 2rem;
-  }
+      .af-label {
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
 
-  @media (min-width: 720px) {
-    .card-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
+      .af-text {
+        color: var(--text-secondary);
+      }
 
-  @media (min-width: 1024px) {
-    .card-grid {
-      grid-template-columns: repeat(3, 1fr);
-    }
-  }
+      .af-clear {
+        min-height: 24px;
+        padding: 0.1rem 0.25rem;
+        background: none;
+        border: none;
+        color: var(--accent-light);
+        font: inherit;
+        font-size: 0.8rem;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        cursor: pointer;
+      }
 
-  @media (min-width: 1400px) {
-    .card-grid {
-      grid-template-columns: repeat(4, 1fr);
-    }
-  }
+      .af-clear:hover {
+        color: var(--link-hover);
+      }
 
-  /* ── Card ── */
-  .card {
-    background: var(--pg-surface);
-    border: 1px solid var(--pg-border);
-    border-radius: 8px;
-    overflow: hidden;
-    transition: border-color 0.2s, transform 0.2s;
-  }
+      /* ── Two-column library: rail + results ─────────────────────────── */
+      .lib-layout {
+        display: grid;
+        grid-template-columns: 232px minmax(0, 1fr);
+        gap: 3rem;
+        align-items: start;
+        padding-top: 1.75rem;
+      }
 
-  .card:hover {
-    border-color: var(--pg-accent);
-    transform: translateY(-2px);
-  }
+      .rail {
+        position: sticky;
+        top: calc(var(--nav-height) + 1.25rem);
+        max-height: calc(100dvh - var(--nav-height) - 1.75rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border-light) transparent;
+      }
 
-  .card-link {
-    display: block;
-    text-decoration: none;
-    color: inherit;
-  }
+      .rail::-webkit-scrollbar {
+        width: 6px;
+      }
 
-  .card-body {
-    padding: 1rem;
-    overflow: hidden;
-  }
+      .rail::-webkit-scrollbar-thumb {
+        background: var(--border-light);
+        border-radius: 999px;
+      }
 
-  .card-thumb {
-    float: left;
-    width: 40px;
-    height: 40px;
-    border-radius: 6px;
-    object-fit: cover;
-    margin-right: 0.75rem;
-    margin-bottom: 0.25rem;
-    background: var(--pg-surface-2);
-  }
+      .rail-block + .rail-block {
+        margin-top: 1.75rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border);
+      }
 
-  .card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--pg-heading);
-    margin: 0 0 0.35rem;
-    line-height: 1.4;
-  }
+      .rail-title {
+        margin: 0 0 0.7rem;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
 
-  .card-meta {
-    font-size: 0.78rem;
-    color: var(--pg-ghost);
-    margin-bottom: 0.4rem;
-  }
+      .rail-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.7rem;
+      }
 
-  .card-tags {
-    display: flex;
-    gap: 0.3rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.5rem;
-  }
+      .rail-head .rail-title {
+        margin: 0;
+      }
 
-  .card-description {
-    font-size: 0.82rem;
-    color: var(--pg-muted);
-    line-height: 1.5;
-    margin: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
+      .rail-all {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
 
-  /* ── Pagination (buttons are dynamic → :global) ── */
-  .pagination {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 0.3rem;
-    margin: 2rem 0;
-  }
+      .rail-all:hover {
+        color: var(--accent-light);
+      }
 
-  .pagination :global(button) {
-    background: var(--pg-surface);
-    border: 1px solid var(--pg-border);
-    color: var(--pg-muted);
-    padding: 0.5rem 0.85rem;
-    border-radius: 6px;
-    font-size: 0.88rem;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
+      /* Starter shortcuts: numbered curated paths, real posts only */
+      .paths {
+        display: block;
+      }
 
-  .pagination :global(button:hover:not(:disabled)) {
-    border-color: var(--pg-accent);
-    color: var(--pg-heading);
-  }
+      .path + .path {
+        margin-top: 0.9rem;
+      }
 
-  .pagination :global(button.active) {
-    background: var(--pg-accent);
-    border-color: var(--pg-accent);
-    color: var(--pg-on-accent);
-  }
+      .path-name {
+        margin: 0 0 0.3rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
 
-  .pagination :global(button:disabled) {
-    opacity: 0.3;
-    cursor: not-allowed;
-  }
+      .path-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
 
-  /* ── Empty State ── */
-  .empty-state {
-    text-align: center;
-    padding: 4rem 1rem;
-    color: var(--pg-ghost);
-    font-size: 1.05rem;
-  }
+      .path-link {
+        display: flex;
+        align-items: baseline;
+        gap: 0.55rem;
+        padding: 0.4rem 0.5rem;
+        border-radius: var(--radius-sm);
+        font-size: 0.82rem;
+        line-height: 1.35;
+        color: var(--text-secondary);
+      }
 
-  /* ── Responsive ── */
-  @media (max-width: 719px) {
-    .blog-main {
-      padding: 1.5rem 1rem 3rem;
-    }
+      .path-link:hover {
+        background: var(--bg-tertiary);
+        color: var(--text-primary);
+      }
 
-    .page-header h1 {
-      font-size: 2rem;
-    }
+      .path-num {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        color: var(--accent-light);
+      }
 
-    .hero-card {
-      flex-direction: column;
-      gap: 1rem;
-      padding: 1rem;
-    }
+      /* Topic filters */
+      .topics {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
 
-    .hero-image {
-      flex: none;
-      width: 100%;
-      max-height: 200px;
-      border-radius: 8px;
-    }
+      .topic {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.42rem 0.55rem;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: var(--radius-sm);
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 0.84rem;
+        line-height: 1.35;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      }
 
-    .hero-title {
-      font-size: 1.35rem;
-    }
+      .topic:hover {
+        background: var(--bg-tertiary);
+        color: var(--text-primary);
+      }
 
-    .filter-bar {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-      padding-bottom: 0.25rem;
-    }
+      .topic[aria-pressed='true'] {
+        background: var(--accent-glow);
+        color: var(--accent-light);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
 
-    .filter-bar::-webkit-scrollbar {
-      display: none;
-    }
-  }
+      .topic-count {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
 
-  @media (min-width: 1400px) {
-    .hero-image {
-      flex: 0 0 400px;
-    }
+      .topic[aria-pressed='true'] .topic-count {
+        color: var(--accent-light);
+      }
 
-    .hero-title {
-      font-size: 1.85rem;
-    }
+      /* ── Editorial list ─────────────────────────────────────────────── */
+      .library {
+        min-width: 0;
+        scroll-margin-top: calc(var(--nav-height) + 1rem);
+      }
 
-    .blog-main {
-      padding: 3rem 2rem 5rem;
-    }
-  }
-  /* ── Light mode ─────────────────────────────────────────────────────────
-     Only the local palette flips; the dark values above are untouched, so a
-     reader who never opts in sees the page exactly as before.
-     Contrast on #ffffff: heading 18.4:1, ink 9.6:1, soft 8.9:1, muted 7.9:1,
-     ghost 6.3:1, accent 6.3:1, on-accent 6.3:1 — all ≥ 4.5:1. */
-  html[data-theme="light"] .blog-main {
-    --pg-heading: #101016;
-    --pg-ink: #44444f;
-    --pg-soft: #4a4a55;
-    --pg-muted: #52525d;
-    --pg-ghost: #5f5f6b;
-    --pg-hover-ink: #14141a;
-    --pg-surface: #ffffff;
-    --pg-surface-2: #f2f2f6;
-    --pg-border: #e2e2e8;
-    --pg-accent: #5a4bd1;
-    --pg-on-accent: #ffffff;
-  }
-</style>
-</head>
+      .entries {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border-top: 1px solid var(--border);
+        scroll-margin-top: calc(var(--nav-height) + 1rem);
+      }
+
+      .entry {
+        border-bottom: 1px solid var(--border);
+      }
+
+      .entry[hidden] {
+        display: none;
+      }
+
+      .entry-link {
+        display: flex;
+        gap: 1.375rem;
+        align-items: flex-start;
+        padding: 0.95rem 0.6rem 0.95rem 0.35rem;
+        border-radius: var(--radius-sm);
+        color: inherit;
+      }
+
+      .entry-link:hover {
+        background: var(--bg-secondary);
+      }
+
+      .entry-link:hover .entry-title {
+        color: var(--accent-light);
+      }
+
+      .entry-date {
+        flex: 0 0 66px;
+        display: flex;
+        flex-direction: column;
+        padding-top: 0.3rem;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        line-height: 1.5;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .entry-year {
+        font-size: 0.64rem;
+        opacity: 0.8;
+      }
+
+      .entry-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-width: 0;
+      }
+
+      .entry-title {
+        margin: 0;
+        font-size: 1.02rem;
+        font-weight: 600;
+        line-height: 1.35;
+        letter-spacing: -0.01em;
+        color: var(--text-primary);
+        transition: color 0.15s ease;
+      }
+
+      .entry-desc {
+        margin: 0;
+        max-width: 74ch;
+        font-size: 0.86rem;
+        line-height: 1.5;
+        color: var(--text-secondary);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .entry-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-top: 0.2rem;
+      }
+
+      .entry-tag {
+        padding: 0.05rem 0.45rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 0.64rem;
+        line-height: 1.6;
+      }
+
+      /* ── Empty state ────────────────────────────────────────────────── */
+      .empty {
+        margin-top: 1.75rem;
+        padding: 3rem 1rem;
+        border: 1px dashed var(--border-light);
+        border-radius: var(--radius-md);
+        text-align: center;
+      }
+
+      .empty[hidden] {
+        display: none;
+      }
+
+      .empty-title {
+        margin: 0 0 0.3rem;
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .empty-text {
+        margin: 0 0 1rem;
+        font-size: 0.88rem;
+        color: var(--text-muted);
+      }
+
+      .empty-btn {
+        min-height: 44px;
+        padding: 0.55rem 1rem;
+        background: var(--accent);
+        border: 1px solid var(--accent);
+        border-radius: var(--radius-sm);
+        color: var(--on-accent);
+        font: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+
+      .empty-btn:hover {
+        background: var(--accent-dark);
+        border-color: var(--accent-dark);
+      }
+
+      /* ── Pager (buttons injected by JS → :global) ───────────────────── */
+      .pager {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 1.75rem;
+      }
+
+      .pager[hidden] {
+        display: none;
+      }
+
+      .pager :global(button) {
+        min-width: 38px;
+        min-height: 38px;
+        padding: 0 0.6rem;
+        background: transparent;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+
+      .pager :global(button:hover:not(:disabled)) {
+        background: var(--bg-secondary);
+        border-color: var(--border-hover);
+        color: var(--text-primary);
+      }
+
+      .pager :global(button[aria-current='page']) {
+        background: var(--accent-glow);
+        border-color: var(--accent);
+        color: var(--accent-light);
+        font-weight: 600;
+      }
+
+      .pager :global(button:disabled) {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      .pager :global(.pager-gap) {
+        padding: 0 0.25rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+      }
+
+      /* ── Tablet / mobile: rail becomes two horizontal chip rows ─────── */
+      @media (max-width: 959px) {
+        .lib-shell {
+          width: calc(100% - 2rem);
+          padding: 1.5rem 0 3rem;
+        }
+
+        .lib-head {
+          margin-bottom: 1.25rem;
+        }
+
+        .lib-layout {
+          display: block;
+          padding-top: 1.25rem;
+        }
+
+        .rail {
+          position: static;
+          max-height: none;
+          overflow: visible;
+          margin-bottom: 1.5rem;
+        }
+
+        .rail-block + .rail-block {
+          margin-top: 1rem;
+          padding-top: 1rem;
+        }
+
+        .paths {
+          display: flex;
+          align-items: center;
+          gap: 0.4rem;
+          overflow-x: auto;
+          padding-bottom: 0.35rem;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+        }
+
+        .paths::-webkit-scrollbar,
+        .topics::-webkit-scrollbar {
+          display: none;
+        }
+
+        .path {
+          display: contents;
+        }
+
+        .path-name {
+          flex: 0 0 auto;
+          align-self: center;
+          margin: 0 0.1rem 0 0.25rem;
+          font-family: var(--font-mono);
+          font-size: 0.6rem;
+          font-weight: 600;
+          letter-spacing: 0.05em;
+          text-transform: uppercase;
+          color: var(--text-muted);
+          white-space: nowrap;
+        }
+
+        .path-list,
+        .topics {
+          flex-direction: row;
+          gap: 0.4rem;
+          overflow-x: auto;
+          padding-bottom: 0.35rem;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+        }
+
+        .path-list {
+          overflow: visible;
+          padding-bottom: 0;
+        }
+
+        .path-list li,
+        .topics li {
+          flex: 0 0 auto;
+        }
+
+        .path-link,
+        .topic {
+          min-height: 44px;
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          padding: 0.4rem 0.8rem;
+          white-space: nowrap;
+          font-size: 0.78rem;
+        }
+
+        .path-link {
+          align-items: center;
+        }
+
+        .topic {
+          width: auto;
+          gap: 0.45rem;
+        }
+
+        .topic[aria-pressed='true'] {
+          box-shadow: none;
+        }
+
+        .path-name {
+          margin-bottom: 0.35rem;
+        }
+
+        .entry-link {
+          gap: 0.85rem;
+          padding: 0.85rem 0.35rem;
+        }
+
+        .entry-date {
+          flex-basis: 58px;
+          font-size: 0.66rem;
+        }
+
+        .entry-title {
+          font-size: 1rem;
+        }
+
+        .entry-title {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+
+        .entry-desc {
+          -webkit-line-clamp: 1;
+        }
+
+        .lib-search-kbd {
+          display: none;
+        }
+
+        .lib-search {
+          font-size: 16px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .lib-lede {
+          display: none;
+        }
+
+        .lib-head {
+          margin-bottom: 1rem;
+        }
+
+        .lib-head h1 {
+          font-size: 2rem;
+        }
+
+        .toolbar {
+          gap: 0.6rem;
+        }
+
+        .lib-search-wrap {
+          flex-basis: 100%;
+        }
+
+        .toolbar-meta {
+          width: 100%;
+          justify-content: space-between;
+          margin-left: 0;
+        }
+
+        .entry-date {
+          flex-basis: 52px;
+        }
+
+        .entry-link {
+          gap: 0.7rem;
+        }
+      }
+
+      @media (min-width: 1280px) {
+        .lib-layout {
+          grid-template-columns: 248px minmax(0, 1fr);
+          gap: 3.25rem;
+        }
+
+        .entry-title {
+          font-size: 1.06rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .lib-search,
+        .topic,
+        .entry-title,
+        .empty-btn,
+        .pager :global(button) {
+          transition-duration: 0.001ms;
+        }
+      }
+    </style>
+  </head>
   <body>
+    <a class="lib-skip" href="#lib-results" data-focus-halo>Skip to tutorial list</a>
     <Header themeToggle />
-    <main class="blog-main">
-      <div class="blog-container">
-
-        {/* ── Page Header ── */}
-        <section class="page-header">
-          <h1>Blog</h1>
-          <p class="post-count">
-            {totalPosts} guides covering every aspect of Hermes Agent
+    <main class="lib-main">
+      <div class="lib-shell">
+        <header class="lib-head">
+          <p class="lib-kicker">Hermes Agent · Tutorial library</p>
+          <h1>Tutorials</h1>
+          <p class="lib-lede">
+            {totalPosts} published guides on installing, configuring, and extending Hermes Agent.
+            Start with installation, connect a chat app, or find a guide for your next automation.
           </p>
-        </section>
+        </header>
 
-        {/* ── Featured Hero Card ── */}
-        {posts[0] && (
-          <a href={`/blog/${posts[0].id}`} class="hero-card">
-            {posts[0].data.heroImage && (
-              <div class="hero-image">
-                <img
-                  src={posts[0].data.heroImage}
-                  alt={posts[0].data.title}
-                  width="640"
-                  height="360"
-                />
-              </div>
-            )}
-            <div class="hero-content">
-              <span class="hero-badge">Latest</span>
-              <h2 class="hero-title">{posts[0].data.title}</h2>
-              <div class="hero-meta">
-                <FormattedDate date={posts[0].data.pubDate} />
-              </div>
-              {posts[0].data.tags && posts[0].data.tags.length > 0 && (
-                <div class="hero-tags">
-                  {posts[0].data.tags.map((tag) => (
-                    <span class="tag">{tag}</span>
-                  ))}
-                </div>
-              )}
-              <p class="hero-description">{posts[0].data.description}</p>
-            </div>
-          </a>
-        )}
-
-        {/* ── Search ── */}
-        <div class="search-bar">
-          <label for="blog-search" class="sr-only">Search posts</label>
-          <input
-            type="text"
-            id="blog-search"
-            placeholder="Search posts by title or description…"
-          />
-        </div>
-
-        {/* ── Tag Filter ── */}
-        <div class="filter-bar" role="group" aria-label="Filter by tag">
-          <button class="filter-tag active" data-tag="all">All</button>
-          {allTags.map((tag) => (
-            <button class="filter-tag" data-tag={tag}>{tag}</button>
-          ))}
-        </div>
-
-        {/* ── Card Grid ── */}
-        <div class="card-grid" id="card-grid" style="display:none">
-          {posts.map((post) => (
-            <article
-              class="card"
-              data-title={(post.data.title || '').toLowerCase()}
-              data-description={(post.data.description || '').toLowerCase()}
-              data-tags={(post.data.tags || []).join(',').toLowerCase()}
+        <div class="toolbar">
+          <div class="lib-search-wrap">
+            <svg
+              class="lib-search-icon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
             >
-              <a href={`/blog/${post.id}`} class="card-link">
-                <div class="card-body">
-                  {post.data.heroImage && (
-                    <img
-                      class="card-thumb"
-                      src={post.data.heroImage}
-                      alt=""
-                      width="40"
-                      height="40"
-                      loading="lazy"
-                    />
-                  )}
-                  <h3 class="card-title">{post.data.title}</h3>
-                  <div class="card-meta">
-                    <FormattedDate date={post.data.pubDate} />
-                  </div>
-                  {post.data.tags && post.data.tags.length > 0 && (
-                    <div class="card-tags">
-                      {post.data.tags.slice(0, 2).map((tag) => (
-                        <span class="tag">{tag}</span>
-                      ))}
-                    </div>
-                  )}
-                  <p class="card-description">{post.data.description}</p>
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label class="sr-only" for="lib-search">Search tutorials</label>
+            <input
+              id="lib-search"
+              class="lib-search"
+              type="search"
+              placeholder="Search titles, summaries, tags…"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="lib-search-kbd" aria-hidden="true">/</kbd>
+          </div>
+          <div class="toolbar-meta">
+            <p class="lib-count" id="lib-count" aria-live="polite">{totalPosts} tutorials</p>
+            <label class="sort-box">
+              <span>Sort</span>
+              <select id="lib-sort">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="title">Title A–Z</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <noscript>
+          <p class="noscript">Search, topic filters, and paging need JavaScript. All {totalPosts} tutorials are listed below.</p>
+        </noscript>
+
+        <div class="active-filters" id="lib-active" hidden>
+          <span class="af-label">Filtered</span>
+          <span class="af-text" id="lib-active-text"></span>
+          <button type="button" class="af-clear" data-clear-filters>Clear</button>
+        </div>
+
+        <div class="lib-layout">
+          <aside class="rail" aria-labelledby="rail-title">
+            <h2 id="rail-title" class="sr-only">Browse tutorials by path and topic</h2>
+
+            <section class="rail-block">
+              <h3 class="rail-title">Start here</h3>
+              <div class="paths">
+              {paths.map((group) => (
+                <div class="path">
+                  <p class="path-name">{group.title}</p>
+                  <ol class="path-list">
+                    {group.items.map((item, i) => (
+                      <li>
+                        <a class="path-link" href={`/blog/${item.post.id}/`}>
+                          <span class="path-num">{String(i + 1).padStart(2, '0')}</span>
+                          <span>{item.label}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
-              </a>
-            </article>
-          ))}
-        </div>
+              ))}
+              </div>
+            </section>
 
-        {/* ── Empty State ── */}
-        <div class="empty-state" id="empty-state" style="display:none">
-          <p>No posts match your search or filter.</p>
-        </div>
+            <section class="rail-block">
+              <div class="rail-head">
+                <h3 class="rail-title" id="topics-title">Topics</h3>
+                <a class="rail-all" href="/tags/">All topics</a>
+              </div>
+              <ul class="topics" id="lib-topics" aria-labelledby="topics-title">
+                <li>
+                  <button type="button" class="topic" data-tag="all" aria-pressed="true">
+                    All tutorials <span class="topic-count">{totalPosts}</span>
+                  </button>
+                </li>
+                {topics.map((topic) => (
+                  <li>
+                    <button type="button" class="topic" data-tag={topic.tag} aria-pressed="false">
+                      {topic.label} <span class="topic-count">{topic.count}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </aside>
 
-        {/* ── Pagination ── */}
-        <nav class="pagination" id="pagination" aria-label="Page navigation">
-        </nav>
+          <section class="library" id="lib-results" tabindex="-1" aria-label="Tutorial results">
+            <h2 class="sr-only" id="results-title">Tutorial results</h2>
+
+            <ol class="entries" id="lib-entries" aria-labelledby="results-title">
+              {posts.map((post) => {
+                const date = fmtDate(post.data.pubDate);
+                const tags = displayTags(post.data.tags || []);
+                return (
+                  <li
+                    class="entry"
+                    data-title={post.data.title.toLowerCase()}
+                    data-search={`${post.data.title} ${post.data.description} ${(post.data.tags || []).join(' ')}`.toLowerCase()}
+                    data-tags={`|${(post.data.tags || []).join('|').toLowerCase()}|`}
+                    data-date={date.ts}
+                  >
+                    <a class="entry-link" href={`/blog/${post.id}/`}>
+                      <time class="entry-date" datetime={date.iso}>
+                        <span>{date.day}</span>
+                        <span class="entry-year">{date.year}</span>
+                      </time>
+                      <div class="entry-body">
+                        <h3 class="entry-title">{post.data.title}</h3>
+                        <div class="entry-desc">{post.data.description}</div>
+                        {tags.length > 0 && (
+                          <span class="entry-tags">
+                            {tags.map((tag) => (
+                              <span class="entry-tag">{tag}</span>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div class="empty" id="lib-empty" hidden>
+              <p class="empty-title">No tutorials match those filters</p>
+              <p class="empty-text">Try a shorter keyword, a different topic, or clear both.</p>
+              <button type="button" class="empty-btn" data-clear-filters data-focus-halo>Clear search and topic</button>
+            </div>
+
+            <nav class="pager" id="lib-pager" aria-label="Tutorial pages" hidden></nav>
+          </section>
+        </div>
       </div>
     </main>
     <Footer />
 
     <script is:inline>
       (function () {
-        const POSTS_PER_PAGE = 24;
-        const allCards = Array.from(document.querySelectorAll('.card'));
-        const searchInput = document.getElementById('blog-search');
-        const tagButtons = document.querySelectorAll('.filter-tag');
-        const cardGrid = document.getElementById('card-grid');
-        const emptyState = document.getElementById('empty-state');
-        const paginationEl = document.getElementById('pagination');
+        var listEl = document.getElementById('lib-entries');
+        if (!listEl) return;
 
-        let currentPage = 0;
-        let activeTag = 'all';
-        let searchQuery = '';
+        var entries = Array.prototype.slice.call(listEl.querySelectorAll('.entry'));
+        var total = entries.length;
+        var PAGE_SIZE = 20;
 
-        function getFilteredCards() {
-          return allCards.filter(function (card) {
-            var matchesSearch =
-              !searchQuery ||
-              card.dataset.title.indexOf(searchQuery) !== -1 ||
-              card.dataset.description.indexOf(searchQuery) !== -1;
-            var tags = card.dataset.tags ? card.dataset.tags.split(',') : [];
-            var matchesTag =
-              activeTag === 'all' || tags.indexOf(activeTag) !== -1;
-            return matchesSearch && matchesTag;
+        var searchEl = document.getElementById('lib-search');
+        var sortEl = document.getElementById('lib-sort');
+        var countEl = document.getElementById('lib-count');
+        var activeEl = document.getElementById('lib-active');
+        var activeTextEl = document.getElementById('lib-active-text');
+        var emptyEl = document.getElementById('lib-empty');
+        var pagerEl = document.getElementById('lib-pager');
+        var topicsEl = document.getElementById('lib-topics');
+
+        var SORTS = ['newest', 'oldest', 'title'];
+        var state = { q: '', tag: 'all', sort: 'newest', page: 1 };
+
+        function readURL() {
+          var params = new URLSearchParams(window.location.search);
+          state.q = (params.get('q') || '').trim();
+          var tag = (params.get('tag') || 'all').trim();
+          state.tag = tag || 'all';
+          var sort = params.get('sort') || 'newest';
+          state.sort = SORTS.indexOf(sort) > -1 ? sort : 'newest';
+          var page = parseInt(params.get('page') || '1', 10);
+          state.page = isNaN(page) || page < 1 ? 1 : page;
+        }
+
+        function writeURL(push) {
+          var params = new URLSearchParams();
+          if (state.q) params.set('q', state.q);
+          if (state.tag && state.tag !== 'all') params.set('tag', state.tag);
+          if (state.sort !== 'newest') params.set('sort', state.sort);
+          if (state.page > 1) params.set('page', String(state.page));
+          var qs = params.toString();
+          var url = window.location.pathname + (qs ? '?' + qs : '');
+          try {
+            if (push) window.history.pushState({ lib: true }, '', url);
+            else window.history.replaceState({ lib: true }, '', url);
+          } catch (e) {
+            /* history can be unavailable in sandboxed frames */
+          }
+        }
+
+        function terms() {
+          return state.q.toLowerCase().split(/\s+/).filter(Boolean);
+        }
+
+        function filteredEntries() {
+          var needle = terms();
+          var tag = state.tag.toLowerCase();
+          var tagNeedle = '|' + tag + '|';
+          var out = entries.filter(function (el) {
+            if (tag !== 'all' && el.dataset.tags.indexOf(tagNeedle) === -1) return false;
+            if (needle.length === 0) return true;
+            var hay = el.dataset.search;
+            for (var i = 0; i < needle.length; i++) {
+              if (hay.indexOf(needle[i]) === -1) return false;
+            }
+            return true;
           });
+          out.sort(function (a, b) {
+            if (state.sort === 'title') return a.dataset.title.localeCompare(b.dataset.title);
+            var da = Number(a.dataset.date);
+            var db = Number(b.dataset.date);
+            return state.sort === 'oldest' ? da - db : db - da;
+          });
+          return out;
+        }
+
+        function pageNumbers(current, totalPages) {
+          var wanted = [1, totalPages];
+          for (var i = current - 1; i <= current + 1; i++) {
+            if (i >= 1 && i <= totalPages) wanted.push(i);
+          }
+          wanted = wanted
+            .filter(function (v, idx, arr) {
+              return arr.indexOf(v) === idx;
+            })
+            .sort(function (a, b) {
+              return a - b;
+            });
+          var out = [];
+          var prev = 0;
+          wanted.forEach(function (n) {
+            if (n - prev > 1) out.push('gap');
+            out.push(n);
+            prev = n;
+          });
+          return out;
+        }
+
+        function makeButton(label, page, extra) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = label;
+          btn.setAttribute('data-page', String(page));
+          if (extra) {
+            Object.keys(extra).forEach(function (key) {
+              btn.setAttribute(key, extra[key]);
+            });
+          }
+          return btn;
+        }
+
+        function renderPager(totalPages) {
+          pagerEl.innerHTML = '';
+          pagerEl.hidden = totalPages <= 1;
+          if (totalPages <= 1) return;
+
+          var prev = makeButton('\u2190', Math.max(1, state.page - 1), {
+            'aria-label': 'Previous page',
+          });
+          prev.disabled = state.page === 1;
+          pagerEl.appendChild(prev);
+
+          pageNumbers(state.page, totalPages).forEach(function (n) {
+            if (n === 'gap') {
+              var gap = document.createElement('span');
+              gap.className = 'pager-gap';
+              gap.setAttribute('aria-hidden', 'true');
+              gap.textContent = '\u2026';
+              pagerEl.appendChild(gap);
+              return;
+            }
+            var attrs = { 'aria-label': 'Page ' + n };
+            if (n === state.page) attrs['aria-current'] = 'page';
+            pagerEl.appendChild(makeButton(String(n), n, attrs));
+          });
+
+          var next = makeButton('\u2192', Math.min(totalPages, state.page + 1), {
+            'aria-label': 'Next page',
+          });
+          next.disabled = state.page === totalPages;
+          pagerEl.appendChild(next);
+        }
+
+        function syncRail() {
+          if (!topicsEl) return;
+          var buttons = topicsEl.querySelectorAll('button[data-tag]');
+          for (var i = 0; i < buttons.length; i++) {
+            var tag = buttons[i].getAttribute('data-tag');
+            var on =
+              tag === 'all'
+                ? state.tag === 'all'
+                : state.tag.toLowerCase() === tag.toLowerCase();
+            buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+        }
+
+        function renderActive() {
+          var parts = [];
+          if (state.q) parts.push('\u201c' + state.q + '\u201d');
+          if (state.tag !== 'all') parts.push('topic: ' + state.tag);
+          if (activeEl) activeEl.hidden = parts.length === 0;
+          if (activeTextEl) activeTextEl.textContent = parts.join(' \u00b7 ');
         }
 
         function render() {
-          var filtered = getFilteredCards();
-          var totalPages = Math.ceil(filtered.length / POSTS_PER_PAGE);
+          var visible = filteredEntries();
+          var totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+          if (state.page > totalPages) state.page = totalPages;
+          if (state.page < 1) state.page = 1;
 
-          if (totalPages === 0) {
-            currentPage = 0;
-          } else if (currentPage >= totalPages) {
-            currentPage = totalPages - 1;
-          }
+          var start = (state.page - 1) * PAGE_SIZE;
+          var pageItems = visible.slice(start, start + PAGE_SIZE);
 
-          for (var i = 0; i < allCards.length; i++) {
-            allCards[i].style.display = 'none';
-          }
-
-          var start = currentPage * POSTS_PER_PAGE;
-          var end = start + POSTS_PER_PAGE;
-          var pageCards = filtered.slice(start, end);
-          for (var j = 0; j < pageCards.length; j++) {
-            pageCards[j].style.display = '';
-          }
-
-          if (filtered.length === 0) {
-            emptyState.style.display = '';
-            cardGrid.style.display = 'none';
-          } else {
-            emptyState.style.display = 'none';
-            cardGrid.style.display = '';
-          }
-
-          renderPagination(totalPages);
-        }
-
-        function renderPagination(totalPages) {
-          paginationEl.innerHTML = '';
-          if (totalPages <= 1) {
-            paginationEl.style.display = 'none';
-            return;
-          }
-          paginationEl.style.display = '';
-
-          var prev = document.createElement('button');
-          prev.textContent = '\u2190 Prev';
-          prev.disabled = currentPage === 0;
-          prev.addEventListener('click', function () {
-            currentPage--;
-            render();
-            scrollToGrid();
+          entries.forEach(function (el) {
+            el.hidden = true;
           });
-          paginationEl.appendChild(prev);
-
-          for (var i = 0; i < totalPages; i++) {
-            (function (pageIdx) {
-              var btn = document.createElement('button');
-              btn.textContent = String(pageIdx + 1);
-              if (pageIdx === currentPage) btn.classList.add('active');
-              btn.addEventListener('click', function () {
-                currentPage = pageIdx;
-                render();
-                scrollToGrid();
-              });
-              paginationEl.appendChild(btn);
-            })(i);
-          }
-
-          var next = document.createElement('button');
-          next.textContent = 'Next \u2192';
-          next.disabled = currentPage >= totalPages - 1;
-          next.addEventListener('click', function () {
-            currentPage++;
-            render();
-            scrollToGrid();
+          pageItems.forEach(function (el) {
+            el.hidden = false;
+            listEl.appendChild(el);
           });
-          paginationEl.appendChild(next);
+
+          listEl.hidden = visible.length === 0;
+          emptyEl.hidden = visible.length !== 0;
+          countEl.textContent =
+            visible.length === total
+              ? total + ' tutorials'
+              : visible.length + ' of ' + total + ' tutorials';
+
+          renderActive();
+          renderPager(totalPages);
+          syncRail();
         }
 
-        function scrollToGrid() {
-          var rect = cardGrid.getBoundingClientRect();
-          if (rect.height === 0) {
-            rect = emptyState.getBoundingClientRect();
-          }
-          var offset = window.scrollY + rect.top - 80;
-          window.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
+        function syncQueryFromInput() {
+          if (searchEl) state.q = searchEl.value.trim();
         }
+
+        function syncControls() {
+          if (searchEl) searchEl.value = state.q;
+          if (sortEl) sortEl.value = state.sort;
+          syncRail();
+        }
+
+        function scrollToList() {
+          if (listEl.hidden) return;
+          var reduce = false;
+          try {
+            reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          } catch (e) {
+            reduce = false;
+          }
+          listEl.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        }
+
+        function clearFilters() {
+          clearTimeout(debounce);
+          state.q = '';
+          state.tag = 'all';
+          state.page = 1;
+          if (searchEl) searchEl.value = '';
+          render();
+          writeURL(true);
+          if (searchEl) searchEl.focus();
+        }
+
+        if (topicsEl) {
+          topicsEl.addEventListener('click', function (event) {
+            var btn = event.target.closest('button[data-tag]');
+            if (!btn) return;
+            clearTimeout(debounce);
+            syncQueryFromInput();
+            var tag = btn.getAttribute('data-tag');
+            state.tag = tag === state.tag && tag !== 'all' ? 'all' : tag;
+            state.page = 1;
+            render();
+            writeURL(true);
+            try {
+              if (window.matchMedia('(max-width: 959px)').matches) scrollToList();
+            } catch (e) {
+              /* matchMedia unavailable — leave scroll position alone */
+            }
+          });
+        }
+
+        document.querySelectorAll('[data-clear-filters]').forEach(function (btn) {
+          btn.addEventListener('click', clearFilters);
+        });
 
         var debounce;
-        searchInput.addEventListener('input', function () {
-          var self = this;
-          clearTimeout(debounce);
-          debounce = setTimeout(function () {
-            searchQuery = self.value.toLowerCase().trim();
-            currentPage = 0;
-            render();
-          }, 150);
-        });
-
-        tagButtons.forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            tagButtons.forEach(function (b) {
-              b.classList.remove('active');
-            });
-            this.classList.add('active');
-            activeTag = this.dataset.tag;
-            currentPage = 0;
-            render();
+        if (searchEl) {
+          searchEl.addEventListener('input', function () {
+            var value = searchEl.value;
+            clearTimeout(debounce);
+            debounce = setTimeout(function () {
+              state.q = value.trim();
+              state.page = 1;
+              render();
+              writeURL(false);
+            }, 200);
           });
+
+          searchEl.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              clearTimeout(debounce);
+              state.q = searchEl.value.trim();
+              state.page = 1;
+              render();
+              writeURL(true);
+            } else if (event.key === 'Escape' && searchEl.value) {
+              event.preventDefault();
+              clearTimeout(debounce);
+              state.q = '';
+              searchEl.value = '';
+              state.page = 1;
+              render();
+              writeURL(true);
+            }
+          });
+        }
+
+        if (sortEl) {
+          sortEl.addEventListener('change', function () {
+            clearTimeout(debounce);
+            syncQueryFromInput();
+            state.sort = sortEl.value;
+            state.page = 1;
+            render();
+            writeURL(true);
+          });
+        }
+
+        pagerEl.addEventListener('click', function (event) {
+          var btn = event.target.closest('button[data-page]');
+          if (!btn || btn.disabled) return;
+          clearTimeout(debounce);
+          syncQueryFromInput();
+          var page = parseInt(btn.getAttribute('data-page'), 10);
+          if (!page || page === state.page) return;
+          state.page = page;
+          render();
+          writeURL(true);
+          var current = pagerEl.querySelector('button[aria-current="page"]');
+          if (current) current.focus();
+          scrollToList();
         });
 
+        document.addEventListener('keydown', function (event) {
+          if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+          var target = event.target;
+          if (
+            target &&
+            (target.tagName === 'INPUT' ||
+              target.tagName === 'TEXTAREA' ||
+              target.tagName === 'SELECT' ||
+              target.isContentEditable)
+          ) {
+            return;
+          }
+          event.preventDefault();
+          searchEl.focus();
+          searchEl.select();
+        });
+
+        window.addEventListener('popstate', function () {
+          clearTimeout(debounce);
+          readURL();
+          syncControls();
+          render();
+        });
+
+        readURL();
+        syncControls();
         render();
       })();
     </script>
