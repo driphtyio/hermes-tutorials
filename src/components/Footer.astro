@@ -1,5 +1,20 @@
 ---
 import { SITE_TITLE } from '../consts';
+
+const network = [
+	{ name: 'NiteAgent', href: 'https://niteagent.com' },
+	{ name: 'ToolBrain', href: 'https://toolbrain.net' },
+	{ name: 'CodeIntel', href: 'https://codeintel.xyz' },
+	{ name: 'StacksFree', href: 'https://stacksfree.com' },
+	{ name: 'QuantBrainAI', href: 'https://quantbrainai.net' },
+	{ name: 'AIGamingDev', href: 'https://aigamingdev.com' },
+	{ name: 'CyberSec AI', href: 'https://cybersec-ai.xyz' },
+	{ name: 'Design Agent', href: 'https://design-agent.dev' },
+	{ name: 'NoCode Insider', href: 'https://nocodeinsider.com' },
+	{ name: 'Smart Home Field Guide', href: 'https://smarthomefieldguide.com' },
+	{ name: 'Healthy Wallet', href: 'https://healthywallet.net' },
+	{ name: 'CareerML', href: 'https://careerml.com' },
+];
 ---
 
 <footer>
@@ -27,6 +42,14 @@ import { SITE_TITLE } from '../consts';
 			</div>
 			<a class="footer-email" href="mailto:toolbrainai@gmail.com">toolbrainai@gmail.com</a>
 		</div>
+		<nav class="footer-network" aria-label="Our network">
+			<span class="footer-heading">Our network</span>
+			<div class="footer-network-links">
+				{network.map((site) => (
+					<a href={site.href}>{site.name}</a>
+				))}
+			</div>
+		</nav>
 	</div>
 	<div class="footer-bottom">
 		<p>&copy; {new Date().getFullYear()} {SITE_TITLE} · Powered by <a href="https://astro.build">Astro</a></p>
@@ -104,6 +127,50 @@ import { SITE_TITLE } from '../consts';
 
 	.footer-email {
 		font-size: 0.82em;
+	}
+
+	/* ── Our network ── */
+	.footer-network {
+		grid-column: 1 / -1;
+		padding-top: 1em;
+		border-top: 1px solid var(--border);
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 0.25em 1.25em;
+	}
+
+	.footer-network .footer-heading {
+		margin-bottom: 0;
+		white-space: nowrap;
+	}
+
+	.footer-network-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1em;
+	}
+
+	.footer-network a {
+		font-size: 0.82em;
+		color: var(--text-muted);
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+		min-height: 24px;
+		transition: color 0.15s;
+	}
+
+	.footer-network a:hover {
+		color: var(--accent-light);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.footer-network a:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
+		border-radius: 2px;
 	}
 
 	/* ── Footer bottom bar ── */
