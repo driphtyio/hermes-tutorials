@@ -24,12 +24,12 @@ const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
 		transition: all 0.15s ease;
 	}
 	a:hover {
-		color: #fff;
+		color: var(--nav-icon-hover);
 		background: var(--bg-tertiary);
 	}
 	a.active {
-		color: #fff;
-		background: rgba(255, 255, 255, 0.08);
+		color: var(--nav-icon-hover);
+		background: var(--nav-active-bg);
 		font-weight: 500;
 	}
 </style>
