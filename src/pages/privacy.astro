@@ -7,7 +7,7 @@ import Header from '../components/Header.astro';
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title="Privacy Policy - Hermes Agent Tutorials" description="What Hermes Agent Tutorials collects, which third-party services load on these pages, how Google AdSense cookies work, and how to opt out." />
+		<BaseHead title="Privacy Policy - Hermes Agent Tutorials" description="What Hermes Agent Tutorials collects, which third-party services load on these pages, how Google AdSense cookies work, and how to opt out." themeSwitch />
 		<style>
 			.page-heading { margin-bottom: 2em; }
 			.page-heading h1 { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.3em; }
@@ -17,7 +17,7 @@ import Header from '../components/Header.astro';
 			.content p { color: var(--text-secondary); }
 			.content ul { color: var(--text-secondary); line-height: 1.8; padding-left: 1.5em; }
 			.content li { margin-bottom: 0.4em; }
-			.content li strong { color: #fff; }
+			.content li strong { color: var(--text-strong); }
 			.content a { color: var(--accent-light); text-decoration: none; border-bottom: 1px solid rgba(108, 92, 231, 0.3); }
 			.content a:hover { border-bottom-color: var(--accent); }
 			.content code { font-family: var(--font-mono); font-size: 0.85em; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
@@ -25,11 +25,11 @@ import Header from '../components/Header.astro';
 			.summary p { margin: 0; color: var(--text-secondary); }
 			table.services { width: 100%; border-collapse: collapse; margin: 1.25em 0; font-size: 0.92rem; }
 			table.services th, table.services td { border: 1px solid var(--border); padding: 0.55em 0.7em; text-align: left; vertical-align: top; color: var(--text-secondary); }
-			table.services th { background: var(--bg-secondary); color: #fff; font-weight: 600; }
+			table.services th { background: var(--bg-secondary); color: var(--text-strong); font-weight: 600; }
 		</style>
 	</head>
 	<body>
-		<Header />
+		<Header themeToggle />
 		<main>
 			<div class="page-heading">
 				<h1>Privacy Policy</h1>

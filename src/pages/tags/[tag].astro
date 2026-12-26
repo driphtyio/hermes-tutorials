@@ -34,6 +34,7 @@ const taggedPosts = allPosts
 			title={`${tag} tutorials — ${SITE_TITLE}`}
 			description={`Tutorials tagged with "${tag}" — Hermes Agent guides and tutorials.`}
 			noindex
+		themeSwitch
 		/>
 		<style>
 			.back-link {
@@ -52,7 +53,7 @@ const taggedPosts = allPosts
 		</style>
 	</head>
 	<body>
-		<Header />
+		<Header themeToggle />
 		<main>
 			<a class="back-link" href="/blog">&larr; Back to all tutorials</a>
 			<h1>#{tag}</h1>

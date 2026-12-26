@@ -9,19 +9,22 @@ const subpath = pathname.match(/[^\/]+/g);
 const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
 ---
 
-<a href={href} class:list={[className, { active: isActive }]} {...props}>
+<a href={href} class:list={[className, { active: isActive }]} aria-current={isActive ? 'page' : undefined} {...props}>
 	<slot />
 </a>
 <style>
 	a {
-		display: inline-block;
+		display: inline-flex;
+		align-items: center;
+		min-height: 32px;
 		padding: 0.4em 0.8em;
 		border-radius: 999px;
 		font-size: 0.88em;
 		font-weight: 500;
 		color: var(--text-secondary);
 		text-decoration: none;
-		transition: all 0.15s ease;
+		white-space: nowrap;
+		transition: color 0.15s ease, background 0.15s ease;
 	}
 	a:hover {
 		color: var(--nav-icon-hover);
@@ -31,5 +34,26 @@ const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
 		color: var(--nav-icon-hover);
 		background: var(--nav-active-bg);
 		font-weight: 500;
+	}
+
+	/* Inline row at 1280-1439px: trim the pills so all eleven links fit
+	   beside the logo and the icon buttons instead of overflowing. */
+	@media (min-width: 1280px) and (max-width: 1439px) {
+		a {
+			padding: 0.4em 0.55em;
+			font-size: 0.82em;
+		}
+	}
+
+	/* Collapsed panel below 1280px: full-width rows, 44px tap targets. */
+	@media (max-width: 1279px) {
+		a {
+			display: flex;
+			width: 100%;
+			min-height: 44px;
+			padding: 0.65em 0.9em;
+			border-radius: var(--radius-md);
+			font-size: 0.95em;
+		}
 	}
 </style>

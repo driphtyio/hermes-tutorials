@@ -54,6 +54,7 @@ const breadcrumbSchema = {
 			updatedDate={updatedDate}
 			tags={tags}
 			keywords={keywords}
+			themeSwitch
 		/>
 		<script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
 		<script type="application/ld+json" set:html={JSON.stringify(breadcrumbSchema)} />
@@ -200,7 +201,7 @@ const breadcrumbSchema = {
 			}
 			.toc-link:hover {
 				color: var(--text-secondary);
-				background: rgba(255,255,255,0.03);
+				background: var(--row-hover-bg);
 			}
 			.toc-link.active {
 				color: var(--accent-light);
@@ -388,7 +389,7 @@ const breadcrumbSchema = {
 		</style>
 	</head>
 	<body>
-		<Header />
+		<Header themeToggle />
 		<nav class="breadcrumbs" aria-label="Breadcrumb">
 			<a href="/blog">Tutorials</a><span class="sep">›</span>
 			<span style="color: var(--text-secondary)">{title}</span>

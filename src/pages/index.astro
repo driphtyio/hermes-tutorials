@@ -1042,9 +1042,18 @@ const websiteSchema = {
 
 			/* ── Focus rings ── */
 			.home-wrap :is(a, button, summary):focus-visible {
-				outline: 3px solid var(--accent-light);
+				outline: 3px solid var(--focus-ring);
 				outline-offset: 3px;
 				border-radius: 8px;
+			}
+			/* Primary CTA and the skip link are filled with --accent, where the
+			   ring alone is 2.0:1 (dark) / 1.18:1 (light). A solid 3px band of
+			   the page colour separates ring from fill on both edges. */
+			.btn-primary:focus-visible,
+			.skip-link:focus-visible {
+				outline: 3px solid var(--focus-ring);
+				outline-offset: 3px;
+				box-shadow: 0 0 0 3px var(--focus-halo);
 			}
 			.skip-link:focus-visible {
 				outline-offset: 2px;

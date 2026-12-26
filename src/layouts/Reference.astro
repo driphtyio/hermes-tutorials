@@ -43,7 +43,7 @@ const {
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={`${title} — ${SITE_TITLE}`} description={description} />
+    <BaseHead title={`${title} — ${SITE_TITLE}`} description={description} themeSwitch />
     <style>
       /* Shell + controls (elements live in this layout → scoped) */
       .ref-main { padding: 2rem 1rem 4rem; min-height: 50vh; }
@@ -165,10 +165,28 @@ const {
         :global(.info-grid) { grid-template-columns: 1fr; }
         :global(.proscons) { grid-template-columns: 1fr; }
       }
+
+      /* ── Light mode ─────────────────────────────────────────────
+         The shell and cards paint from global tokens, so they flip with
+         html[data-theme="light"]. Only the raw literals below need help:
+         the semantic badge greens/ambers/reds are tuned for the dark canvas
+         and land under 4.5:1 on white, and .chip-muted's white wash vanishes
+         on a white surface. Measured on #ffffff: 4.9:1 / 7.1:1 / 5.9:1. */
+      html[data-theme="light"] :global(.card .badge-beginner),
+      html[data-theme="light"] :global(.card .badge-on),
+      html[data-theme="light"] :global(.card .badge-built-in),
+      html[data-theme="light"] :global(.card .badge-bundled) { background: rgba(22, 101, 52, 0.1); color: #166534; }
+      html[data-theme="light"] :global(.card .badge-intermediate),
+      html[data-theme="light"] :global(.card .badge-off),
+      html[data-theme="light"] :global(.card .badge-plugin),
+      html[data-theme="light"] :global(.card .badge-community) { background: rgba(146, 64, 14, 0.1); color: #92400e; }
+      html[data-theme="light"] :global(.card .badge-advanced),
+      html[data-theme="light"] :global(.card .badge-request) { background: rgba(185, 28, 28, 0.1); color: #b91c1c; }
+      html[data-theme="light"] :global(.chip-muted) { background: rgba(16, 16, 22, 0.05); }
     </style>
   </head>
   <body>
-    <Header />
+    <Header themeToggle />
     <main class="ref-main">
       <div class="ref-container">
         <div class="page-header">

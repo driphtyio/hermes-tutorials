@@ -239,6 +239,7 @@ const jsonLd = {
       title={`Arena: model leaderboard & match archive — ${SITE_TITLE}`}
       description={`${totalMatches} judged matches across ${livePool.length} active models: latest head-to-head results with the published tutorials, career standings, a searchable match archive, and the retired-model ledger. Updated ${lastUpdated}.`}
       keywords={['Hermes Agent', 'LLM arena', 'model comparison', 'model leaderboard', 'AI evaluation']}
+    themeSwitch
     />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <style is:global>
@@ -567,6 +568,7 @@ const jsonLd = {
       }
       .chip.retired { color: var(--ink-3); text-decoration: line-through; }
       .chip.live { color: var(--st-ok); border-color: rgba(34, 197, 94, 0.35); }
+      .chip.below { color: var(--st-bad); border-color: rgba(239, 68, 68, 0.35); }
       .chip.prov { color: var(--accent-light); border-color: rgba(108, 92, 231, 0.35); }
       .st-ok { color: var(--st-ok); }
       .st-warn { color: var(--st-warn); }
@@ -885,10 +887,43 @@ const jsonLd = {
       }
       html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h, 64px) + 56px); }
       :target { scroll-margin-top: calc(var(--nav-h, 64px) + 56px); }
+
+      /* ── Light mode ─────────────────────────────────────────────
+         This page paints its own palette on main.arena-page instead of using
+         the site tokens, so the light theme needs its own override here.
+         Only applies when <html data-theme="light"> (set by BaseHead/Header);
+         otherwise the dark values above stand unchanged.
+         Contrast vs #ffffff / #f2f2f6: ink 18.4/16.4, ink-2 9.6/8.6,
+         ink-3 6.3/5.6, accent 6.3/5.6, accent-light 7.4/6.6,
+         ok 7.1/6.4, warn 7.1/6.4, bad 6.5/5.8 — all ≥ 4.5:1 for body text. */
+      html[data-theme="light"] main.arena-page {
+        --canvas: #f7f7fa;
+        --surface-1: #ffffff;
+        --surface-2: #f2f2f6;
+        --surface-3: #e9e9ef;
+        --border: #e2e2e8;
+        --border-light: #d3d3dc;
+        --ink: #14141a;
+        --ink-2: #44444f;
+        --ink-3: #5f5f6b;
+        --accent: #5a4bd1;
+        --accent-light: #4b3fc9;
+        --accent-glow: rgba(90, 75, 209, 0.09);
+        --st-ok: #166534;
+        --st-warn: #92400e;
+        --st-bad: #b91c1c;
+      }
+      /* Chips and controls that hardcode a dark rgba need a light equivalent. */
+      html[data-theme="light"] main.arena-page nav.subnav a.active { border-color: rgba(90, 75, 209, 0.45); }
+      html[data-theme="light"] main.arena-page .chip.live { border-color: rgba(22, 101, 52, 0.4); }
+      html[data-theme="light"] main.arena-page .chip.below { border-color: rgba(185, 28, 28, 0.4); }
+      html[data-theme="light"] main.arena-page .chip.prov { border-color: rgba(90, 75, 209, 0.4); }
+      html[data-theme="light"] main.arena-page .field input:hover,
+      html[data-theme="light"] main.arena-page .field select:hover { border-color: #b6b6c2; }
     </style>
   </head>
   <body>
-    <Header />
+    <Header themeToggle />
     <main class="arena-page" id="arena">
       <div class="wrap">
 
@@ -1078,7 +1113,7 @@ const jsonLd = {
                       <span class="log-tail">
                         <span class="chip type">{typeLabel(m)}</span>
                         {gate === true && <span class="chip live" title="cleared the 8.0 gate">pass</span>}
-                        {gate === false && <span class="chip" style="color:var(--st-bad);border-color:rgba(239,68,68,.35)" title="below the 8.0 gate">below</span>}
+                        {gate === false && <span class="chip below" title="below the 8.0 gate">below</span>}
                       </span>
                     </summary>
                     <div class="log-body">

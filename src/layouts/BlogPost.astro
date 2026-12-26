@@ -105,12 +105,12 @@ const breadcrumbSchema = {
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={title} description={description} />
+    <BaseHead title={title} description={description} themeSwitch />
     <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
     <script type="application/ld+json" set:html={JSON.stringify(breadcrumbSchema)} />
   </head>
   <body>
-    <Header />
+    <Header themeToggle />
     <main>
       <nav class="breadcrumbs">
         <a href="/blog">Tutorials</a>
@@ -391,16 +391,20 @@ const breadcrumbSchema = {
     </script>
 
     <style>
+      /* --canvas and --text are local aliases for the global canvas/ink tokens,
+         so html[data-theme="light"] (set by BaseHead/Header) repaints this
+         layout instead of pinning it to the dark values.
+         The remaining names below deliberately shadow global.css with the
+         layout's own dark tints: the light palette in global.css overrides
+         them by specificity (html[data-theme] beats :root), so each one flips
+         in light mode while the dark rendering stays byte-identical. */
       :root {
-        --canvas: #0a0a0b;
-        --bg-secondary: #121214;
-        --accent: #6c5ce7;
+        --canvas: var(--bg);
         --accent-glow: rgba(108, 92, 231, 0.25);
-        --text: #e8e8ea;
+        --text: var(--text-primary);
         --text-muted: #8a8a93;
         --border: #1f1f23;
         --border-light: #2a2a30;
-        --nav-height: 64px;
       }
 
       * {
@@ -589,7 +593,7 @@ const breadcrumbSchema = {
         opacity: 0.5;
       }
       .tag-link {
-        color: var(--accent);
+        color: var(--accent-light);
         text-decoration: none;
         font-size: 0.8125rem;
         /* WCAG 2.2 2.5.8: a chip is a standalone control, not a word inside a sentence.
@@ -652,7 +656,7 @@ const breadcrumbSchema = {
         max-width: 68ch;
       }
       .provenance-value a {
-        color: var(--accent);
+        color: var(--accent-light);
         text-decoration: none;
         /* WCAG 2.2 2.5.8: pad the hit area, keep the type size. */
         display: inline-flex;
@@ -932,6 +936,14 @@ const breadcrumbSchema = {
         .sidebar.collapsed {
           width: 240px;
         }
+      }
+
+      /* ── Light mode ─────────────────────────────────────────────
+         This layout paints from tokens, so most of it flips on its own.
+         Only the status green is a raw literal tuned for the dark canvas;
+         #15803d keeps the "executed" cue readable on white (4.9:1). */
+      html[data-theme="light"] .provenance-basis.executed {
+        color: #15803d;
       }
     </style>
   </body>

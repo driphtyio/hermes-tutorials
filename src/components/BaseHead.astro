@@ -19,22 +19,21 @@ interface Props {
 	// indexable surface: 228 tag pages were 36% of indexed URLs at 0.40% CTR.
 	noindex?: boolean;
 	/**
-	 * Enable the opt-in light/dark theme for this page: writes
-	 * <html data-theme> before first paint (no flash) and lets the light
-	 * palette in global.css apply. Omit it to fall back to the route check
-	 * (homepage only) so dark-only pages render exactly as before.
+	 * Sitewide light/dark theme. On by default: writes <html data-theme>
+	 * before first paint (no flash) and lets the light palette in global.css
+	 * apply to every page. Pass `false` only for a page that must stay dark
+	 * regardless of the reader's choice.
 	 */
 	themeSwitch?: boolean;
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
-const { title, description, image, type = 'website', pubDate, updatedDate, tags = [], keywords = [], noindex = false, themeSwitch } = Astro.props;
+const { title, description, image, type = 'website', pubDate, updatedDate, tags = [], keywords = [], noindex = false, themeSwitch = true } = Astro.props;
 
-// Opt-in light/dark theme. Default scope is the homepage only; other pages are
-// dark-only and must not gain a data-theme attribute (see DESIGN.md).
-const themePath = Astro.url.pathname.replace(/\/+$/, '') || '/';
-const useThemeSwitch = themeSwitch ?? themePath === '/';
+// Theme is sitewide: stored choice wins, otherwise the OS preference, and the
+// dark palette stays the no-JS default. Pages opt out explicitly, not in.
+const useThemeSwitch = themeSwitch;
 
 // Default social image fallback
 const ogImage = image
@@ -45,6 +44,8 @@ const ogImage = image
 <!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- Both palettes are authored; the inline script below pins the active one. -->
+<meta name="color-scheme" content="dark light" />
 {useThemeSwitch && (
 	<script is:inline>
 		// Resolve the theme BEFORE first paint so there is no dark→light flash.
