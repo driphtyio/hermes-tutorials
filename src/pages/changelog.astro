@@ -5,196 +5,797 @@ import Footer from '../components/Footer.astro';
 import { SITE_TITLE } from '../consts';
 import { changelog, type ChangelogEntry } from '../data/changelog';
 import { renderNotes, escapeUnsafe, NOTES_DAYS, NOTES_CUTOFF } from '../lib/release-notes';
+
 const PILOT = new Set(['v0.23.1', 'v0.23.0', 'v0.23.6', 'v0.23.5', 'v0.23.4']);
 
-// Full release notes are rendered for releases from the last 90 days; older entries keep their
-// summary and links. The complete history is unchanged in src/data/changelog.ts and on GitHub.
-// A date rule rather than a release count: this project ships several releases per week, so a
-// count-based window collapses to days and cannot be described as "recent" to a reader.
-const total = changelog.length;
-const codenamed = changelog.filter(e => e.codename).length;
-const latest = changelog[0];
-const span = `${changelog[changelog.length - 1].date} → ${latest.date}`;
-// Stable fragment per release: /changelog/#v1-0-2 — a search result can point at one release.
+// Stable fragment per release: /changelog/#v1-0-2 — unchanged from the first version of this
+// page, so every link, search result and in-page reference that already exists keeps working.
 const anchorId = (v: string) => 'v' + v.replace(/^v/i, '').replace(/\./g, '-');
 
-// Group by month for the timeline
+// Two channels exist in the data, not one flat list: tagged `vX.Y.Z` releases and
+// `canary.<timestamp>-vX.Y.Z` preview builds. The tag prefix is the only channel signal GitHub
+// gives us, so it is the only channel boundary this page draws.
+const isPreview = (v: string) => v.startsWith('canary.');
+const channelOf = (e: ChangelogEntry) => (isPreview(e.version) ? 'preview' : 'stable');
+// A preview tag embeds the version it was cut from (`...-v1.1.1`), so grouping by minor line
+// works for both channels without a second source of truth.
+const lineOf = (e: ChangelogEntry) => 'v' + (e.version.match(/v(\d+)\.(\d+)/)?.slice(1).join('.') ?? '0.0');
+
+const total = changelog.length;
+const stableReleases = changelog.filter((e) => !isPreview(e.version));
+const previewReleases = changelog.filter((e) => isPreview(e.version));
+const latest = stableReleases[0];
+const latestPreview = previewReleases[0];
+const codenamed = changelog.filter((e) => e.codename).length;
+const oldest = changelog[changelog.length - 1];
+
+// Version-line index for the desktop rail: one entry per minor line, pointing at the newest
+// stable release in that line. `count` counts stable releases only, so the rail never claims a
+// total the timeline does not show.
+const lineMap = new Map<string, { label: string; anchor: string; newest: string; oldest: string; count: number }>();
+for (const e of stableReleases) {
+  const label = lineOf(e);
+  const hit = lineMap.get(label);
+  if (hit) {
+    hit.count += 1;
+    hit.oldest = e.version;
+  } else {
+    lineMap.set(label, { label, anchor: anchorId(e.version), newest: e.version, oldest: e.version, count: 1 });
+  }
+}
+const versionLines = [...lineMap.values()];
+
+const newestDate = changelog[0].date;
+
+// Month groups keep the order of the source array (newest first) instead of re-sorting.
 const byMonth = new Map<string, ChangelogEntry[]>();
 for (const e of changelog) {
   const key = e.date.slice(0, 7);
   if (!byMonth.has(key)) byMonth.set(key, []);
   byMonth.get(key)!.push(e);
 }
-const months = [...byMonth.keys()].sort((a, b) => b.localeCompare(a));
+const months = [...byMonth.keys()];
+const monthLabel = (key: string) =>
+  new Date(key + '-02').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-const description = `Latest: ${latest.version} (${latest.date}). All ${total} Hermes Agent releases from ${changelog[changelog.length - 1].date}, with codenames and full notes for the last ${NOTES_DAYS} days.`;
+const title = `Hermes Agent changelog & release notes — ${latest.version} (${latest.date})`;
+const description = `Explore ${total} Hermes Agent releases through ${newestDate}. Search stable and preview notes, compare changes on GitHub and find the latest stable release, ${latest.version}.`;
+
+// JSON-LD describes what is actually on the page: a collection, its newest twelve releases
+// listed by anchor, and the software version those notes belong to.
+const recent = changelog.slice(0, 12);
+const pageUrl = 'https://hermes-tutorials.dev/changelog/';
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description,
+    url: pageUrl,
+    isPartOf: { '@type': 'WebSite', name: SITE_TITLE, url: 'https://hermes-tutorials.dev/' },
+    dateModified: newestDate,
+    about: {
+      '@type': 'SoftwareApplication',
+      name: 'Hermes Agent',
+      applicationCategory: 'DeveloperApplication',
+      softwareVersion: latest.version,
+      releaseNotes: latest.url,
+    },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: recent.length,
+      itemListElement: recent.map((e, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: e.version,
+        url: `${pageUrl}#${anchorId(e.version)}`,
+      })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://hermes-tutorials.dev/' },
+      { '@type': 'ListItem', position: 2, name: 'Changelog', item: pageUrl },
+    ],
+  },
+];
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={`Hermes Agent Changelog & Release Notes — ${latest.version} (${latest.date})`} description={description} themeSwitch />
+    <BaseHead title={title} description={description} themeSwitch />
+    {structuredData.map((node) => (
+      <script type="application/ld+json" set:html={JSON.stringify(node)} />
+    ))}
     <style>
-      .cl-wrap { max-width: min(1000px, 94vw); margin: 0 auto; }
-      .page-header { text-align: center; padding: 2em 0 1em; }
-      .page-header h1 { font-size: 2.8rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.3em; }
-      .page-header .subtitle { color: var(--text-secondary); max-width: 640px; margin: 0 auto; }
-      .stats-bar { display: flex; justify-content: center; gap: 2.5em; margin: 1.5em 0; flex-wrap: wrap; }
-      .stat-number { font-size: 1.6rem; font-weight: 700; color: var(--accent-light); }
-      .stat-label { font-size: 0.8em; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+      .wrap { max-width: min(1240px, 94vw); margin: 0 auto; padding: 0 0 4rem; }
 
-      details.rel { scroll-margin-top: 96px; }
-      .latest-hero {
-        border: 1px solid var(--border-light); border-radius: var(--radius-md);
-        background: linear-gradient(180deg, rgba(108,92,231,0.08), rgba(18,18,20,0.4));
-        padding: 1.4em 1.6em; margin: 1.5em 0 2.5em;
+      /* ── Intro ───────────────────────────────────────────────── */
+      .intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem 2rem; padding: 0.2rem 0 1rem; }
+      .eyebrow {
+        font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em;
+        text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.7rem;
+        font-variant-numeric: tabular-nums;
       }
-      .latest-hero .lh-head { display: flex; align-items: baseline; gap: 0.8em; flex-wrap: wrap; }
-      .latest-hero h2 { margin: 0; font-size: 1.4rem; }
-      .codename { color: var(--accent-light); font-weight: 600; }
-      .lh-date { color: var(--text-muted); font-size: 0.85em; }
-      .latest-hero p { color: var(--text-secondary); font-size: 0.92em; line-height: 1.6; }
-      .latest-hero .lh-links { display: flex; gap: 1em; flex-wrap: wrap; margin-top: 0.6em; }
+      .intro h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 0.65rem; max-width: 22ch; }
+      .lede { color: var(--text-secondary); max-width: 66ch; margin: 0; line-height: 1.65; }
+      .lede code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-inline-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+      .nw { white-space: nowrap; }
+      .facts b.sm { font-size: 0.72rem; font-weight: 400; color: var(--text-secondary); }
 
-      .month-h { font-size: 1.15rem; color: var(--accent-light); margin: 2.2em 0 0.8em; letter-spacing: 0.02em; }
+      .facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; margin: 1rem 0 0; padding: 0; list-style: none; font-size: 0.78rem; color: var(--text-muted); }
+      .facts li { display: flex; align-items: baseline; gap: 0.4rem; }
+      .facts b { font-family: var(--font-mono); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; order: 2; }
+      .facts span { order: 1; }
+      .facts b.sm { font-size: 0.72rem; font-weight: 400; color: var(--text-secondary); }
+      @media (min-width: 900px) {
+        /* The intro's right column becomes a spec sheet: the numbers are the thing a release
+           reader scans for, and they fill the width the headline does not need. */
+        .intro { grid-template-columns: minmax(0, 1fr) 212px; align-items: end; }
+        .facts { flex-direction: column; gap: 0.3rem; margin: 0 0 0.1rem; border-left: 1px solid var(--border); padding-left: 1.1rem; }
+        .facts li { justify-content: space-between; }
+        .facts li:last-child { display: block; }
+        .facts b.sm { display: block; white-space: nowrap; padding-top: 0.15rem; }
+      }
 
-      .rel { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); margin-bottom: 0.8em; transition: border-color 0.15s ease; }
+      /* ── Spotlight: newest stable beside the preview channel ───
+         The two panels are deliberately unequal. Stable is what most readers came for, so it
+         gets the surface, the accent wash, the larger type and the solid CTA; preview is
+         dashed and quieter so it can never be read as the shipped version. */
+      .spotlight { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 0.9rem; margin: 0.4rem 0 1.5rem; }
+      .panel { border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 1.1rem 1.2rem 1.15rem; background: var(--bg-secondary); }
+      .panel.stable { border-color: var(--border-hover); background: linear-gradient(180deg, var(--accent-glow), transparent 62%), var(--bg-secondary); }
+      .panel.preview { border-style: dashed; background: transparent; }
+      .kicker { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.55rem; }
+      .kicker .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); flex: none; }
+      .panel.preview .kicker .dot { background: transparent; border: 1px dashed var(--text-muted); box-shadow: none; width: 7px; height: 7px; }
+      .panel .ver { display: block; font-family: var(--font-mono); font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); }
+      .panel.stable .ver { font-size: 1.5rem; margin: 0 0 0.2rem; }
+      .panel.preview .ver { font-size: 0.9rem; font-weight: 600; line-height: 1.5; margin: 0 0 0.15rem; overflow-wrap: anywhere; }
+      .panel .stamp { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; margin: 0; }
+      .panel .stamp a { color: var(--accent-light); text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; }
+      .panel .stamp a:hover { text-decoration: underline; }
+      .panel .note { font-size: 0.86rem; line-height: 1.6; color: var(--text-secondary); margin: 0.7rem 0 0; }
+      .panel .note :global(strong) { color: var(--text-primary); }
+      .panel .note :global(code) { font-family: var(--font-mono); font-size: 0.9em; white-space: nowrap; }
+      .panel .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 1.1rem; margin-top: 0.85rem; font-size: 0.84rem; }
+      .panel .acts a { color: var(--accent-light); text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; }
+      .panel .acts a:hover { text-decoration: underline; }
+      .panel .acts a.primary { color: var(--btn-solid-fg); background: var(--btn-solid-bg); border-radius: var(--radius-sm); padding: 0.34rem 0.7rem; font-weight: 600; }
+      .panel .acts button {
+        font: inherit; font-size: 0.78rem; min-height: 30px; padding: 0 0.6rem; cursor: pointer;
+        color: var(--text-secondary); background: transparent; border: 1px solid var(--border-light);
+        border-radius: var(--radius-sm);
+      }
+      .panel .acts button:hover { color: var(--text-primary); border-color: var(--border-hover); }
+
+      /* ── Toolbar ─────────────────────────────────────────────── */
+      .tools {
+        position: sticky; top: var(--nav-height); z-index: 40;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+        padding: 0.55rem 0.65rem; margin: 0 0 1.2rem;
+        border: 1px solid var(--border); border-radius: var(--radius-lg);
+        background: var(--header-bg-strong);
+        backdrop-filter: blur(8px);
+      }
+      .search { position: relative; display: flex; align-items: center; flex: 1 1 16rem; min-width: 0; }
+      .search svg { position: absolute; left: 0.6rem; width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
+      .search input {
+        width: 100%; min-height: 34px; padding: 0.35rem 2.4rem 0.35rem 2.05rem;
+        font-family: inherit; font-size: 0.86rem; color: var(--text-primary);
+        background: var(--bg-tertiary); border: 1px solid var(--border-light); border-radius: var(--radius-md);
+        appearance: none;
+      }
+      .search input::placeholder { color: var(--text-muted); }
+      .search input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 1px; border-color: transparent; }
+      .search kbd {
+        position: absolute; right: 0.55rem; font-family: var(--font-mono); font-size: 0.68rem;
+        color: var(--text-muted); border: 1px solid var(--border-light); border-radius: 4px;
+        padding: 0.05rem 0.3rem; pointer-events: none; background: var(--bg-secondary);
+      }
+      .chans { display: flex; align-items: center; gap: 0.15rem; padding: 0.15rem; border-radius: var(--radius-md); background: var(--bg-tertiary); border: 1px solid var(--border); }
+      .chans button {
+        min-height: 30px; padding: 0 0.6rem; font: inherit; font-size: 0.78rem; line-height: 1;
+        color: var(--text-secondary); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer;
+        display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+      }
+      .chans button:hover { color: var(--text-primary); background: var(--bg-secondary); }
+      .chans button span { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+      .chans button[aria-pressed="true"] { background: var(--bg-secondary); color: var(--text-primary); box-shadow: var(--shadow-sm); border-color: var(--border-light); }
+      .tools .act {
+        min-height: 32px; padding: 0 0.65rem; font: inherit; font-size: 0.78rem;
+        color: var(--text-secondary); background: transparent; border: 1px solid var(--border-light);
+        border-radius: var(--radius-md); cursor: pointer; white-space: nowrap;
+      }
+      .tools .act:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-hover); }
+      .tools .act:disabled { opacity: 0.45; cursor: default; }
+      .count { margin: 0 0 0 auto; padding-right: 0.2rem; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+      .noscript-note { margin: 0; font-size: 0.8rem; color: var(--text-secondary); }
+
+      /* ── Layout: rail + timeline ─────────────────────────────── */
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+      .vrail-h { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.5rem; }
+      .vrail ul { list-style: none; margin: 0; padding: 0 0 0.3rem; display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: thin; }
+      .vrail a {
+        display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;
+        min-height: 28px; padding: 0 0.5rem; border-radius: var(--radius-sm);
+        border: 1px solid var(--border); color: var(--text-secondary); text-decoration: none;
+        font-family: var(--font-mono); font-size: 0.74rem; font-variant-numeric: tabular-nums;
+      }
+      .vrail a:hover { color: var(--text-primary); border-color: var(--border-hover); background: var(--bg-secondary); }
+      .vrail a[aria-current="true"] { color: var(--text-primary); border-color: var(--accent); background: var(--accent-glow); }
+      .vrail a .n { color: var(--text-muted); font-size: 0.68rem; }
+      .vrail a[aria-current="true"] .n { color: var(--accent-light); }
+      .vrail .foot { display: none; }
+
+      /* ── Month + rows ────────────────────────────────────────── */
+      .month { margin: 0 0 1.6rem; }
+      .month[hidden] { display: none; }
+      /* 22px against a 16px base: the month is the page's real second-level heading, so it has
+         to out-size body copy, not sit under it like a label. */
+      .mh {
+        display: flex; align-items: center; gap: 0.6rem;
+        font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; color: var(--text-primary);
+        margin: 0 0 0.6rem;
+      }
+      .mh::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+      .mh b { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+      .rel { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); margin-bottom: 0.4rem; scroll-margin-top: var(--anchor-offset, 150px); }
       .rel:hover { border-color: var(--border-hover); }
-      .rel summary { cursor: pointer; padding: 0.9em 1.2em; display: flex; align-items: center; gap: 0.8em; flex-wrap: wrap; list-style: none; }
+      .rel[hidden] { display: none; }
+      .rel[data-ch="preview"] { border-style: dashed; background: transparent; }
+      .rel summary {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.7rem;
+        padding: 0.62rem 0.85rem; min-height: 44px; cursor: pointer; list-style: none;
+      }
       .rel summary::-webkit-details-marker { display: none; }
-      .rel .r-arrow { color: var(--text-muted); font-size: 0.75em; transition: transform 0.15s ease; }
-      .rel[open] .r-arrow { transform: rotate(90deg); }
-      .rel .r-ver { font-family: var(--font-mono); font-weight: 600; color: var(--text-primary); min-width: 5.5em; }
-      .rel .r-codename { color: var(--accent-light); font-size: 0.88em; font-weight: 600; }
-      .rel .r-date { margin-left: auto; color: var(--text-muted); font-size: 0.82em; font-family: var(--font-mono); }
+      .rel summary:focus-visible { outline-offset: -3px; }
+      .rel .ver { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+      .rel[data-ch="preview"] .ver { font-size: 0.78rem; font-weight: 400; color: var(--text-secondary); }
+      .rel .tag {
+        font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.09em; text-transform: uppercase;
+        color: var(--text-muted); border: 1px solid var(--border-light); border-radius: 3px; padding: 0.05rem 0.32rem;
+      }
+      .rel .code { color: var(--accent-light); font-size: 0.78rem; font-weight: 600; }
+      .rel .date { margin-left: auto; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+      .rel .chev {
+        width: 6px; height: 6px; margin: 0 0.15rem 0.15rem 0.15rem; align-self: center; flex: none;
+        border-right: 1.5px solid var(--text-muted); border-bottom: 1.5px solid var(--text-muted);
+        transform: rotate(-45deg); transition: transform 0.15s ease;
+      }
+      .rel[open] .chev { transform: rotate(45deg); }
+      @media (prefers-reduced-motion: reduce) { .rel .chev { transition: none; } }
 
-      .rel-body { padding: 0.2em 1.4em 1.2em; border-top: 1px solid var(--border); }
-      .rel-body .r-summary { color: var(--text-secondary); font-size: 0.88em; line-height: 1.6; margin: 0.9em 0; }
-      .rel-body h4 { font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); margin: 1em 0 0.5em; }
-      .rel-body ul { margin: 0; padding-left: 1.2em; }
-      .rel-body li { color: var(--text-secondary); font-size: 0.87em; line-height: 1.55; margin-bottom: 0.4em; }
-      .rel-body li::marker { color: var(--accent); }
+      .body { border-top: 1px solid var(--border); padding: 0.2rem 1rem 1rem; }
+      .sum { color: var(--text-secondary); font-size: 0.87rem; line-height: 1.65; margin: 0.75rem 0; }
+      .more { margin: 0.8rem 0; font-size: 0.85rem; }
+      .more a { color: var(--accent-light); }
 
-      .r-notes { color: var(--text-secondary); font-size: 0.88em; line-height: 1.65; overflow-wrap: anywhere; }
-      .r-notes :global(h2) { font-size: 1.05rem; color: var(--text-primary); margin: 1.6em 0 0.5em; }
-      .r-notes :global(h3) { font-size: 0.95rem; color: var(--text-primary); margin: 1.3em 0 0.4em; }
-      .r-notes :global(h4) { font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); margin: 1.1em 0 0.4em; }
-      .r-notes :global(p) { margin: 0.7em 0; }
-      .r-notes :global(ul), .r-notes :global(ol) { margin: 0.5em 0; padding-left: 1.3em; }
-      .r-notes :global(li) { margin-bottom: 0.35em; }
-      .r-notes :global(li::marker) { color: var(--accent); }
-      .r-notes :global(code) { font-family: var(--font-mono); font-size: 0.92em; background: var(--code-inline-bg); padding: 0.1em 0.35em; border-radius: 4px; }
-      .r-notes :global(pre) { overflow-x: auto; background: rgba(0,0,0,0.3); padding: 0.8em 1em; border-radius: var(--radius-md); }
-      .r-notes :global(pre code) { background: none; padding: 0; }
-      .r-notes :global(blockquote) { margin: 0.8em 0; padding: 0.1em 1em; border-left: 3px solid var(--accent); color: var(--text-secondary); }
-      .r-notes :global(table) { border-collapse: collapse; display: block; overflow-x: auto; }
-      .r-notes :global(th), .r-notes :global(td) { border: 1px solid var(--border); padding: 0.35em 0.7em; }
-      .r-notes :global(a) { color: var(--accent-light); }
-      .r-notes :global(hr) { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
-      .link-row { display: flex; gap: 0.6em 1.2em; flex-wrap: wrap; margin-top: 0.9em; padding-top: 0.8em; border-top: 1px dashed var(--border); }
-      .link-row a { font-size: 0.82em; color: var(--accent-light); text-decoration: none; }
-      .link-row a:hover { text-decoration: underline; }
-      .link-row .lr-label { color: var(--text-muted); font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 0.2em; }
+      .notes { color: var(--text-secondary); font-size: 0.86rem; line-height: 1.65; overflow-wrap: anywhere; }
+      .notes :global(h2) { font-size: 1.05rem; color: var(--text-primary); margin: 1.4em 0 0.4em; }
+      .notes :global(h3) { font-size: 0.94rem; color: var(--text-primary); margin: 1.2em 0 0.35em; }
+      .notes :global(h4) { font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin: 1.1em 0 0.35em; }
+      .notes :global(p) { margin: 0.65em 0; }
+      .notes :global(ul), .notes :global(ol) { margin: 0.45em 0; padding-left: 1.25em; }
+      .notes :global(li) { margin-bottom: 0.3em; }
+      .notes :global(li::marker) { color: var(--accent); }
+      .notes :global(code) { font-family: var(--font-mono); font-size: 0.92em; background: var(--code-inline-bg); padding: 0.1em 0.33em; border-radius: 4px; }
+      .notes :global(pre) { overflow-x: auto; background: var(--bg-tertiary); padding: 0.7em 0.9em; border-radius: var(--radius-md); }
+      .notes :global(pre code) { background: none; padding: 0; }
+      .notes :global(blockquote) { margin: 0.7em 0; padding: 0.1em 0.9em; border-left: 3px solid var(--accent); color: var(--text-secondary); }
+      .notes :global(table) { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; font-size: 0.95em; }
+      .notes :global(th), .notes :global(td) { border: 1px solid var(--border); padding: 0.3em 0.6em; }
+      .notes :global(a) { color: var(--accent-light); }
+      .notes :global(hr) { border: 0; border-top: 1px solid var(--border); margin: 1.1em 0; }
 
-      /* ── Light mode ─────────────────────────────────────────────
-         Everything else on this page paints from global tokens. The hero
-         gradient bottoms out on a near-black rgba tuned for the dark canvas,
-         so it gets a light twin; the dark rule stays untouched. */
-      html[data-theme="light"] .latest-hero {
-        background: linear-gradient(180deg, rgba(90, 75, 209, 0.07), rgba(246, 246, 248, 0.9));
+      .links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem; margin-top: 0.85rem; padding-top: 0.7rem; border-top: 1px dashed var(--border); }
+      .links .lbl { font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+      .links a { font-size: 0.8rem; color: var(--accent-light); text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; }
+      .links a:hover { text-decoration: underline; }
+
+      .empty { border: 1px dashed var(--border-light); border-radius: var(--radius-md); padding: 1.5rem 1rem; text-align: center; color: var(--text-secondary); font-size: 0.88rem; }
+      .empty[hidden] { display: none; }
+      .empty button { font: inherit; color: var(--accent-light); background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 0.2rem 0.25rem; }
+
+      /* Flash the row a deep link lands on, so the jump is visible instead of inferred. */
+      .rel.flash { animation: cl-flash 1.2s ease-out 1; }
+      @keyframes cl-flash { from { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); } to { border-color: var(--border); } }
+      @media (prefers-reduced-motion: reduce) { .rel.flash { animation: none; border-color: var(--accent); } }
+
+      /* ── Breakpoints ─────────────────────────────────────────── */
+      @media (min-width: 960px) {
+        .layout { grid-template-columns: 172px minmax(0, 1fr); gap: 1.9rem; }
+        .vrail { position: sticky; top: calc(var(--nav-height) + 4.9rem); align-self: start; }
+        .vrail ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; overflow: visible; padding-bottom: 0; }
+        .vrail a { justify-content: space-between; padding: 0 0.45rem; }
+        .vrail .foot { display: block; margin: 0.8rem 0 0; font-size: 0.72rem; }
+        .vrail .foot a { color: var(--text-muted); text-decoration: none; }
+        .vrail .foot a:hover { color: var(--text-secondary); }
+      }
+      @media (min-width: 1240px) {
+        .layout { grid-template-columns: 208px minmax(0, 1fr); }
+        .rel summary { padding: 0.62rem 1rem; }
+        .vrail a { min-height: 30px; }
+      }
+      @media (max-width: 800px) {
+        .spotlight { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 560px) {
+        .intro h1 { max-width: none; }
+        .tools { gap: 0.4rem; border-radius: var(--radius-md); padding: 0.5rem; }
+        .search { flex: 1 1 100%; }
+        .chans { order: 2; flex: 1 1 auto; }
+        .count { order: 3; }
+        .tools .act { order: 4; }
+        .rel summary { padding: 0.6rem 0.7rem; gap: 0.1rem 0.5rem; }
+        .body { padding: 0.2rem 0.7rem 0.9rem; }
+        .notes { font-size: 0.84rem; }
+        .notes :global(table) { font-size: 0.9em; }
+        .mh { font-size: 1.2rem; }
+      }
+
+      /* The interactive cluster is inert without JS, so it stays hidden until the script at the
+         end of the body removes the attribute. `hidden` here is presentation only; the no-JS
+         reader keeps the whole log, including full notes. */
+      [data-js-only] { display: none; }
+      .jump { position: absolute; left: 1rem; top: -10rem; z-index: 9999; padding: .75rem; background: var(--bg); color: var(--accent-light); }
+      .jump:focus { top: .5rem; }
+      #releases { scroll-margin-top: 80px; }
+      @media (max-width: 899px) {
+        .facts, .panel .note, .panel.preview .stamp { display: none; }
+        .panel { padding: .75rem; }
+        .panel .acts { margin-top: .45rem; }
+        .spotlight { margin: 0 0 .75rem; gap: .5rem; }
+        .intro { padding-bottom: .6rem; }
+        .lede { font-size: .9rem; line-height: 1.4; }
       }
     </style>
   </head>
   <body>
+    <a class="jump" href="#releases">Skip to release archive</a>
     <Header themeToggle />
-    <main>
-      <div class="cl-wrap">
-        <div class="page-header">
-          <h1>Hermes Agent Changelog &amp; Release Notes</h1>
-          <p class="subtitle">Every tagged release of Hermes Agent — {total} versions, {codenamed} with codenames. Releases from the last {NOTES_DAYS} days include full notes; every version links to its complete notes on GitHub.</p>
+    <main id="top">
+      <div class="wrap">
+        <div class="intro">
+          <div class="intro-main">
+            <p class="eyebrow">Release log · updated {newestDate}</p>
+            <h1>Hermes Agent changelog &amp; release notes</h1>
+            <p class="lede">
+              Browse {total} releases. Read the last {NOTES_DAYS} days of notes here or open older releases on GitHub.
+            </p>
+          </div>
+          <ul class="facts">
+            <li><span>Releases</span><b>{total}</b></li>
+            <li><span>Stable</span><b>{stableReleases.length}</b></li>
+            <li><span>Preview</span><b>{previewReleases.length}</b></li>
+            <li><span>Version lines</span><b>{versionLines.length}</b></li>
+            <li><span>Codenames</span><b>{codenamed}</b></li>
+            <li><span>Span</span><b class="sm">{oldest.date} → {newestDate}</b></li>
+          </ul>
         </div>
 
-        <div class="stats-bar">
-          <div><div class="stat-number">{total}</div><div class="stat-label">Releases</div></div>
-          <div><div class="stat-number">{codenamed}</div><div class="stat-label">Codenames</div></div>
-          <div><div class="stat-number">{months.length}</div><div class="stat-label">Months</div></div>
+        <div class="spotlight">
+          <section class="panel stable" aria-labelledby="latest-stable">
+            <p class="kicker" id="latest-stable"><span class="dot" aria-hidden="true"></span>Latest stable</p>
+            <span class="ver">{latest.version}</span>
+            <p class="stamp">
+              <time datetime={latest.date}>{latest.date}</time>
+              {latest.codename && <span>{latest.codename}</span>}
+              <a href={latest.url} rel="noopener">GitHub release ↗</a>
+            </p>
+            {latest.summary && <p class="note" set:html={escapeUnsafe(latest.summary)} />}
+            <div class="acts">
+              <a class="primary" href={`#${anchorId(latest.version)}`}>Read the notes</a>
+              {latest.compare && <a href={latest.compare} rel="noopener">Diff since previous ↗</a>}
+              {latest.links.filter((l) => l.url !== latest.url).map((l) => <a href={l.url} rel="noopener">{l.label} →</a>)}
+            </div>
+          </section>
+
+          <section class="panel preview" aria-labelledby="latest-preview">
+            <p class="kicker" id="latest-preview"><span class="dot" aria-hidden="true"></span>Preview channel</p>
+            <span class="ver">{latestPreview.version}</span>
+            <p class="stamp">
+              <time datetime={latestPreview.date}>{latestPreview.date}</time>
+              <a href={latestPreview.url} rel="noopener">GitHub release ↗</a>
+            </p>
+            <p class="note">
+              Tags starting with <code>canary.</code> are preview builds. Compare their changes with the latest stable release before switching.
+            </p>
+            <div class="acts">
+              <a href={`#${anchorId(latestPreview.version)}`}>Open preview notes</a>
+              <button type="button" data-ch="preview" data-js-only>Filter to previews</button>
+            </div>
+          </section>
         </div>
 
-        <div class="latest-hero">
-          <div class="lh-head">
-            <span class="codename">LATEST</span>
-            <h2>{latest.version}</h2>
-            {latest.codename && <span class="codename">{latest.codename}</span>}
-            <span class="lh-date">{latest.date}</span>
+        <div class="tools" id="releases" tabindex="-1">
+          <noscript>
+            <p class="noscript-note">Search and filters need JavaScript. Expand any release below to read its notes or open the original on GitHub.</p>
+          </noscript>
+          <div class="search" data-js-only>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input
+              id="cl-q"
+              type="search"
+              placeholder="Search a version, codename, date or keyword in the notes"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Search releases"
+              aria-describedby="cl-count"
+              data-js-only
+            />
+            <kbd aria-hidden="true">/</kbd>
           </div>
-          <p set:html={escapeUnsafe(latest.summary)} />
-          <div class="lh-links">
-            <a href={latest.url}>Release notes on GitHub ↗</a>
-            {latest.compare && <a href={latest.compare}>Full diff ↗</a>}
-            {latest.links.map(l => <a href={l.url}>{l.label} →</a>)}
+          <div class="chans" role="group" aria-label="Channel" data-js-only>
+            <button type="button" data-ch="all" aria-pressed="true">All <span>{total}</span></button>
+            <button type="button" data-ch="stable" aria-pressed="false">Stable <span>{stableReleases.length}</span></button>
+            <button type="button" data-ch="preview" aria-pressed="false">Preview <span>{previewReleases.length}</span></button>
           </div>
+          <button class="act" type="button" data-reset disabled data-js-only>Reset</button>
+          <button class="act" type="button" data-share title="Copy a link to this view" data-js-only>Copy link</button>
+          <p class="count" id="cl-count" aria-live="polite" data-js-only>{total} releases</p>
         </div>
 
-        {months.map(mo => (
-          <div>
-            <h3 class="month-h">{new Date(mo + '-02').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h3>
-            {byMonth.get(mo)!.map(e => {
-              const full = e.date >= NOTES_CUTOFF;
-              return (
-              <details class="rel" id={anchorId(e.version)}>
-                <summary>
-                  <span class="r-arrow">▶</span>
-                  <span class="r-ver">{e.version}</span>
-                  {e.codename && <span class="r-codename">{e.codename}</span>}
-                  <span class="r-date">{e.date}</span>
-                </summary>
-                <div class="rel-body">
-                  {e.summary && <p class="r-summary" set:html={escapeUnsafe(e.summary)} />}
-                  {full
-                    ? <div class="r-notes" set:html={renderNotes(e.body)} />
-                    : <p class="r-more"><a href={e.url}>Full release notes for {e.version} on GitHub ↗</a></p>}
-                  <div class="link-row">
-                    <span class="lr-label">Links</span>
-                    {PILOT.has(e.version) && <a href={`/releases/${e.version.replace(/\./g, '-')}/`}>Release notes page →</a>}
-                    <a href={e.url}>GitHub release notes ↗</a>
-                    {e.compare && <a href={e.compare}>Full diff ↗</a>}
-                    {e.links.map(l => <a href={l.url}>{l.label} →</a>)}
-                  </div>
-                </div>
-              </details>
-              );
-            })}
+        <div class="layout">
+          <nav class="vrail" aria-label="Version index">
+            <p class="vrail-h">Version lines</p>
+            <ul>
+              {versionLines.map((l) => (
+                <li>
+                  <a href={`#${l.anchor}`} data-line={l.label}>
+                    {l.label}<span class="n">{l.count}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p class="foot"><a href="#top">Top of log ↑</a></p>
+          </nav>
+
+          <div class="timeline">
+            {months.map((mo) => (
+              <section class="month" data-month={mo}>
+                <h2 class="mh">{monthLabel(mo)} <b>{byMonth.get(mo)!.length}</b></h2>
+                {byMonth.get(mo)!.map((e) => {
+                  const full = e.date >= NOTES_CUTOFF;
+                  const ch = channelOf(e);
+                  return (
+                    <details class="rel" id={anchorId(e.version)} data-ch={ch}>
+                      <summary>
+                        <span class="ver">{e.version}</span>
+                        {ch === 'preview'
+                          ? <span class="tag">preview</span>
+                          : e.codename && <span class="code">{e.codename}</span>}
+                        <time class="date" datetime={e.date}>{e.date}</time>
+                        <span class="chev" aria-hidden="true"></span>
+                      </summary>
+                      <div class="body">
+                        {e.summary && <p class="sum" set:html={escapeUnsafe(e.summary)} />}
+                        {full
+                          ? <div class="notes" set:html={renderNotes(e.body)} />
+                          : <p class="more"><a href={e.url} rel="noopener">Full release notes for {e.version} on GitHub ↗</a></p>}
+                        <div class="links">
+                          <span class="lbl">Links</span>
+                          {PILOT.has(e.version) && <a href={`/releases/${e.version.replace(/\./g, '-')}/`}>Release notes page →</a>}
+                          <a href={e.url} rel="noopener">GitHub notes ↗</a>
+                          {e.compare && <a href={e.compare} rel="noopener">Diff ↗</a>}
+                          {e.links.filter((l) => l.url !== e.url).map((l) => <a href={l.url} rel="noopener">{l.label} →</a>)}
+                        </div>
+                      </div>
+                    </details>
+                  );
+                })}
+              </section>
+            ))}
+            <p class="empty" data-empty hidden>
+              No releases match <b data-empty-q>that search</b>. <button type="button" data-reset>Reset filters</button>
+            </p>
           </div>
-        ))}
+        </div>
       </div>
     </main>
     <Footer />
-  
-  <script is:inline>
-    // A fragment like #v1-0-2 must open the release it points at: <details> does not
-    // expand on hash navigation, so a deep link would otherwise land on a collapsed row.
-    function openHashRelease() {
-      const id = location.hash.slice(1);
-      if (!id) return;
-      const el = document.getElementById(id);
-      if (!(el instanceof HTMLDetailsElement)) return;
-      el.open = true;
-      // The document is still growing while assets load, so re-assert the position.
-      const jump = () => {
-        const root = document.documentElement;
-        const prev = root.style.scrollBehavior;
-        root.style.scrollBehavior = 'auto';
-        el.scrollIntoView({ block: 'start' });
-        root.style.scrollBehavior = prev;
-      };
-      requestAnimationFrame(jump);
-      setTimeout(jump, 250);
-      setTimeout(jump, 1000);
-    }
-    openHashRelease();
-    addEventListener('hashchange', openHashRelease);
-    addEventListener('load', openHashRelease);
-    addEventListener('DOMContentLoaded', openHashRelease);
-  </script>
-</body>
+
+    <script is:inline>
+      (function () {
+        // Reveal the JS-only cluster. Everything below this line is an enhancement: the log,
+        // its notes, its anchors and its links all work with this script absent.
+        [].slice.call(document.querySelectorAll('[data-js-only]')).forEach(function (el) {
+          el.removeAttribute('data-js-only');
+        });
+
+        var root = document.documentElement;
+        var rows = [].slice.call(document.querySelectorAll('details.rel'));
+        var months = [].slice.call(document.querySelectorAll('section.month'));
+        var railLinks = [].slice.call(document.querySelectorAll('.vrail a[data-line]'));
+        var input = document.getElementById('cl-q');
+        var countEl = document.getElementById('cl-count');
+        var emptyEl = document.querySelector('[data-empty]');
+        var emptyQ = document.querySelector('[data-empty-q]');
+        var resetBtns = [].slice.call(document.querySelectorAll('[data-reset]'));
+        var chanBtns = [].slice.call(document.querySelectorAll('button[data-ch]'));
+        var shareBtn = document.querySelector('[data-share]');
+        var tools = document.querySelector('.tools');
+        var state = { q: '', ch: 'all' };
+        var hay = null;
+        var timer = null;
+
+        // The version line a row belongs to is derived from the version text it already shows,
+        // so the markup does not ship a parallel copy of it.
+        rows.forEach(function (r) {
+          var ver = r.querySelector('.ver');
+          var m = ver ? ver.textContent.match(/v(\d+)\.(\d+)/) : null;
+          if (m) r.setAttribute('data-line', 'v' + m[1] + '.' + m[2]);
+        });
+
+        // The haystack is built from the rendered row the first time it is needed, so search
+        // covers exactly what a reader can see — version, date, summary, notes — and the page
+        // ships no duplicated index.
+        function buildHay() {
+          hay = rows.map(function (r) {
+            var ver = r.querySelector('.ver');
+            var date = r.querySelector('.date');
+            var body = r.querySelector('.body');
+            return [
+              ver ? ver.textContent : '',
+              date ? date.getAttribute('datetime') : '',
+              body ? body.textContent : ''
+            ].join(' ').replace(/\s+/g, ' ').toLowerCase();
+          });
+        }
+
+        function matches(i, tokens) {
+          var h = hay[i];
+          for (var k = 0; k < tokens.length; k++) {
+            if (h.indexOf(tokens[k]) === -1) return false;
+          }
+          return true;
+        }
+
+        function apply(opt) {
+          opt = opt || {};
+          var q = state.q.trim().toLowerCase();
+          var tokens = q ? q.split(/\s+/) : [];
+          if (tokens.length && !hay) buildHay();
+          var shown = 0;
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            var ok = (!tokens.length || matches(i, tokens)) &&
+              (state.ch === 'all' || r.getAttribute('data-ch') === state.ch);
+            if (ok) shown++;
+            r.hidden = !ok;
+          }
+          for (var m = 0; m < months.length; m++) {
+            months[m].hidden = !months[m].querySelector('details.rel:not([hidden])');
+          }
+          if (emptyEl) {
+            emptyEl.hidden = shown > 0;
+            if (emptyQ) emptyQ.textContent = state.q.trim() || 'the selected channel';
+          }
+          if (countEl) {
+            countEl.textContent = shown === rows.length && !tokens.length && state.ch === 'all'
+              ? rows.length + ' releases'
+              : shown + ' of ' + rows.length + ' releases';
+          }
+          chanBtns.forEach(function (b) {
+            if (b.hasAttribute('aria-pressed')) {
+              b.setAttribute('aria-pressed', String(b.getAttribute('data-ch') === state.ch));
+            }
+          });
+          resetBtns.forEach(function (b) { b.disabled = !tokens.length && state.ch === 'all'; });
+          if (input && input.value !== state.q) input.value = state.q;
+          if (opt.url !== false) writeURL(opt.push);
+          spy();
+        }
+
+        function writeURL(push) {
+          var u = new URL(location.href);
+          if (state.q) u.searchParams.set('q', state.q); else u.searchParams.delete('q');
+          if (state.ch !== 'all') u.searchParams.set('ch', state.ch); else u.searchParams.delete('ch');
+          // A fragment pointing at a row the filter just hid would be a broken promise; drop it.
+          if (u.hash) {
+            var target = document.getElementById(u.hash.slice(1));
+            if (target && target.hidden) u.hash = '';
+          }
+          if (u.href === location.href) return;
+          history[push ? 'pushState' : 'replaceState']({ q: state.q, ch: state.ch }, '', u.href);
+        }
+
+        function readURL() {
+          var p = new URLSearchParams(location.search);
+          var ch = p.get('ch');
+          state.q = p.get('q') || '';
+          state.ch = ch === 'stable' || ch === 'preview' ? ch : 'all';
+        }
+
+        function reset(opt) {
+          opt = opt || {};
+          clearTimeout(timer);
+          state.q = '';
+          state.ch = 'all';
+          if (input) input.value = '';
+          apply({ push: !!opt.push, url: opt.url });
+        }
+
+        // A #-fragment must open the release it points at: <details> does not expand on hash
+        // navigation, and a filtered view could hide the row entirely. The fragment wins over
+        // filters — a shared deep link is the stronger intent.
+        var jumps = [];
+        function openHash(scroll) {
+          var id = location.hash.slice(1);
+          if (!id) return false;
+          var el = document.getElementById(id);
+          if (!el || el.tagName !== 'DETAILS') return false;
+          if (el.hidden) {
+            state.q = '';
+            state.ch = 'all';
+            if (input) input.value = '';
+            apply({ url: true });
+          }
+          el.open = true;
+          if (scroll) scrollToRow(el);
+          return true;
+        }
+
+        function scrollToRow(el) {
+          // html{scroll-behavior:smooth} is sitewide; an anchor jump must land instantly, so the
+          // smooth rule is suspended for the duration of the jump (as the first version did).
+          var jump = function () {
+            var prev = root.style.scrollBehavior;
+            root.style.scrollBehavior = 'auto';
+            el.scrollIntoView({ block: 'start' });
+            root.style.scrollBehavior = prev;
+          };
+          requestAnimationFrame(jump);
+          // Assets and fonts keep settling after load, so re-assert the position twice.
+          jumps.forEach(clearTimeout);
+          jumps = [setTimeout(jump, 250), setTimeout(jump, 1000)];
+          clearTimeout(el._flash);
+          el.classList.remove('flash');
+          void el.offsetWidth;
+          el.classList.add('flash');
+          el._flash = setTimeout(function () { el.classList.remove('flash'); }, 1400);
+        }
+
+        // The sticky toolbar changes height with the viewport, so the anchor offset is measured
+        // rather than guessed; every row reads it from --anchor-offset.
+        function offset() {
+          var nav = document.querySelector('header');
+          var h = (nav ? nav.offsetHeight : 0) + (tools ? tools.offsetHeight : 0) + 16;
+          root.style.setProperty('--anchor-offset', h + 'px');
+        }
+
+        // Scrollspy: mark the version line of the last row that has passed under the toolbar.
+        var spyTick = 0;
+        function spy() {
+          if (!railLinks.length) return;
+          var now = Date.now();
+          if (now - spyTick < 80) return;
+          spyTick = now;
+          var line = null;
+          for (var i = 0; i < rows.length; i++) {
+            if (rows[i].hidden) continue;
+            if (rows[i].getBoundingClientRect().top < 190) line = rows[i].getAttribute('data-line');
+            else break;
+          }
+          if (!line && rows.length) line = rows[0].getAttribute('data-line');
+          railLinks.forEach(function (a) {
+            if (a.getAttribute('data-line') === line) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
+        }
+
+        if (input) {
+          input.addEventListener('input', function () {
+            clearTimeout(timer);
+            var v = input.value;
+            timer = setTimeout(function () {
+              state.q = v;
+              apply({ url: true, push: false });
+            }, 130);
+          });
+          input.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              if (input.value) {
+                clearTimeout(timer);
+                input.value = '';
+                state.q = '';
+                apply({ url: true });
+              } else {
+                input.blur();
+              }
+            }
+            if (e.key === 'Enter') {
+              clearTimeout(timer);
+              state.q = input.value;
+              apply({ url: true, push: true });
+            }
+          });
+        }
+
+        chanBtns.forEach(function (b) {
+          b.addEventListener('click', function () {
+            clearTimeout(timer);
+            state.ch = b.getAttribute('data-ch');
+            apply({ url: true, push: true });
+          });
+        });
+        resetBtns.forEach(function (b) {
+          b.addEventListener('click', function () {
+            reset({ push: true });
+            if (input && document.activeElement !== input) input.focus({ preventScroll: true });
+          });
+        });
+
+        if (shareBtn) {
+          shareBtn.addEventListener('click', function () {
+            var label = shareBtn.textContent;
+            var restore = function (text) {
+              shareBtn.textContent = text;
+              setTimeout(function () { shareBtn.textContent = label; }, 1600);
+            };
+            var copy = function (s) {
+              if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(s);
+              var ta = document.createElement('textarea');
+              ta.value = s;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
+              return Promise.resolve();
+            };
+            copy(location.href).then(function () { restore('Copied'); }, function () { restore('Copy failed'); });
+          });
+        }
+
+        // "/" jumps to the search box; Ctrl/⌘+K stays the sitewide search.
+        document.addEventListener('keydown', function (e) {
+          if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+          var t = e.target;
+          if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+          if (!input) return;
+          e.preventDefault();
+          input.focus();
+        });
+
+        // Opening a row makes its fragment shareable; Back still returns to the previous view.
+        rows.forEach(function (r) {
+          r.addEventListener('toggle', function () {
+            if (!r.open) return;
+            if (location.hash === '#' + r.id) return;
+            history.replaceState(history.state, '', '#' + r.id);
+          });
+        });
+
+        addEventListener('hashchange', function () { openHash(true); });
+        addEventListener('popstate', function () {
+          readURL();
+          apply({ url: false });
+          openHash(true);
+        });
+        addEventListener('scroll', function () {
+          requestAnimationFrame(spy);
+        }, { passive: true });
+        addEventListener('resize', function () { offset(); spy(); });
+        addEventListener('pageshow', function (e) {
+          if (!e.persisted) return;
+          readURL();
+          apply({ url: false });
+          openHash(false);
+        });
+
+        readURL();
+        offset();
+        apply({ url: false });
+        openHash(true);
+        addEventListener('load', function () { offset(); openHash(true); });
+      })();
+    </script>
+  </body>
 </html>
