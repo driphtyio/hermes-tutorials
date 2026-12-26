@@ -7,79 +7,88 @@ import { getCollection } from 'astro:content';
 import FormattedDate from '../components/FormattedDate.astro';
 import { changelog } from '../data/changelog';
 import releaseStats from '../data/release-stats.json';
-import { countsText } from '../data/counts';
+import { countsText, counts } from '../data/counts';
 
-const siteURL = Astro.site?.toString() || 'https://hermes-tutorials.dev';
+const siteBase = new URL(Astro.site ?? 'https://hermes-tutorials.dev/', Astro.url).toString();
 
-const websiteSchema = {
-	'@context': 'https://schema.org',
-	'@type': 'WebSite',
-	name: SITE_TITLE,
-	description: SITE_DESCRIPTION,
-	url: siteURL,
-	publisher: {
-		'@type': 'Organization',
-		name: 'Toolbrain AI team',
-		logo: { '@type': 'ImageObject', url: new URL('/favicon.svg', Astro.site).toString() },
-	},
+// ── Real data only ──────────────────────────────────────────────────────────
+// Release facts come from changelog.ts. Nightly canaries carry a timestamp in
+// the version and empty notes; the "latest release" shown to readers is the
+// newest stable tag, not the nightly build at index 0.
+const fmtDate = (iso: string) =>
+	new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+		timeZone: 'UTC',
+	});
+const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const clamp = (s: string, max: number) => {
+	const t = plain(s);
+	if (t.length <= max) return t;
+	const cut = t.slice(0, max);
+	const word = cut.lastIndexOf(' ');
+	return `${(word > max * 0.6 ? cut.slice(0, word) : cut).replace(/[,.;:]$/, '')}…`;
 };
 
-// ── SEO (F1): title ≠ h1 string, description carries a live count + audience term ──
-const pageTitle = 'Hermes Agent Tutorials — install, gateway, first session';
-const pageDescription = `Beginner-friendly Hermes Agent tutorials: install, first session, gateway setup, plus ${countsText.tools} and ${countsText.plugins} documented.`;
-
-// ── Release facts. Single source: changelog[0] + release-stats.json (R7, N4) ──
-const latestRelease = changelog[0];
+const stableReleases = changelog.filter((e) => !/canary/i.test(e.version));
+const latestRelease = stableReleases[0];
+const releaseFacts = latestRelease.prs ? `${latestRelease.version} · ${latestRelease.prs} PRs` : latestRelease.version;
+const releaseStrip = stableReleases.slice(0, 3);
+const releaseAnchor = (v: string) => `#v${v.replace(/^v/i, '').replace(/\./g, '-')}`;
 const starsK = Math.floor(releaseStats.stars / 1000);
-const releaseChip = latestRelease.prs
-	? `${latestRelease.version} — latest release · ${latestRelease.prs} PRs`
-	: `${latestRelease.version} — latest release`;
 
-// ── Minimal stroke icons, no raster, no network (M1.4, E4) ──
-const icon = (d: string) =>
-	`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+// ── Posts ───────────────────────────────────────────────────────────────────
+const typeLabel = (entry: any): string => {
+	const data: any = entry?.data ?? {};
+	const raw = data.kind ?? data.type ?? data.category;
+	if (typeof raw === 'string' && raw.trim() !== '') {
+		const t = raw.trim();
+		return t.charAt(0).toUpperCase() + t.slice(1);
+	}
+	return 'Tutorial';
+};
 
-// ── Six guide cards, ordered by GSC 90-day clicks descending (M3.1, R11) ──
+// Six starting points, ordered by Google Search Console clicks for the 12
+// months to 2026-12-11 (see .baselines/gsc-pages-20261211.json):
+// gateway-setup 114, multi-agent-setup 82, commands-reference 40,
+// getting-started 15, provider-setup 15, memory-profiles 7. desktop-webapp
+// is not in that export and sits last rather than being ranked on guesswork.
 const guides = [
-	{
-		title: 'Getting Started',
-		desc: 'Install the CLI, run a first session, and see the output each step should produce.',
-		href: '/blog/getting-started/',
-		icon: icon('<polygon points="6 3 20 12 6 21 6 3"/>'),
-	},
 	{
 		title: 'Gateway — messaging setup',
 		desc: 'Connect one chat account — Telegram, Discord, Slack, iMessage or WhatsApp — and message your agent from that app.',
 		href: '/blog/gateway-setup/',
-		icon: icon('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
+		flag: 'Messaging',
 	},
 	{
-		title: 'Desktop & web app',
-		desc: 'What the desktop workspace puts on screen, and how sign-in works.',
-		href: '/blog/hermes-desktop-webapp-guide/',
-		icon: icon('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'),
+		title: 'Multi-agent setup',
+		desc: 'Run a second agent in its own worktree, delegate a task with delegate_task, and keep the main session usable.',
+		href: '/blog/multi-agent-setup/',
 	},
 	{
 		title: 'Commands reference',
 		desc: 'Every CLI command and flag in one page you can search.',
 		href: '/blog/commands-reference/',
-		icon: icon('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'),
+	},
+	{
+		title: 'Getting started',
+		desc: 'Install the CLI, run a first session, and see the output each step should produce.',
+		href: '/blog/getting-started/',
 	},
 	{
 		title: 'Providers — setup guide',
 		desc: `Choose a model provider and store its credentials; covers the ${countsText.providers} in the catalog.`,
 		href: '/blog/provider-setup/',
-		icon: icon('<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>'),
 	},
 	{
-		title: 'Memory & profiles',
-		desc: 'Persistent context, named profiles, and searching earlier sessions.',
-		href: '/blog/memory-profiles/',
-		icon: icon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>'),
+		title: 'Desktop & web app',
+		desc: 'What the desktop workspace puts on screen, and how sign-in works.',
+		href: '/blog/hermes-desktop-webapp-guide/',
 	},
 ];
 
-// ── Problem-first cards: symptom → guide → observable result (M3.4) ──
+// ── Problem-first rows: symptom → guide → observable result ─────────────────
 const problems = [
 	{
 		symptom: 'The CLI is installed, but nothing responds',
@@ -88,10 +97,10 @@ const problems = [
 		result: 'The doctor command names the check that failed, and the guide says which log or setting to read next.',
 	},
 	{
-		symptom: 'One agent cannot keep up with the work',
-		guide: 'Multi-agent setup',
-		href: '/blog/multi-agent-setup/',
-		result: 'A second agent works in its own worktree while your main session stays usable.',
+		symptom: 'Your agent forgets everything between sessions',
+		guide: 'Memory & profiles',
+		href: '/blog/memory-profiles/',
+		result: 'Your next session starts with the preferences, files, and past conversations you chose to keep.',
 	},
 	{
 		symptom: 'You repeat the same setup by hand every day',
@@ -101,26 +110,29 @@ const problems = [
 	},
 ];
 
-// ── Interactive utilities, hrefs verbatim (M3.6) ──
+// ── Interactive utilities (client-side, no network) ─────────────────────────
 const utilities = [
 	{
+		label: 'cron',
 		title: 'Cron expression builder',
 		desc: 'Set the minute, hour, and day fields, then read the schedule back in plain words before you paste it into a job.',
-		href: '/utilities/cron-expression-builder',
+		href: '/utilities/cron-expression-builder/',
 	},
 	{
+		label: 'skills',
 		title: 'SKILL.md generator',
 		desc: 'Fill in a name, a trigger, and the steps, then copy the SKILL.md skeleton it writes for you.',
-		href: '/utilities/skill-md-generator',
+		href: '/utilities/skill-md-generator/',
 	},
 	{
+		label: 'cost',
 		title: 'Token cost estimator',
 		desc: 'Enter a prompt size and a model to see how the per-run cost arithmetic works.',
-		href: '/utilities/token-cost-estimator',
+		href: '/utilities/token-cost-estimator/',
 	},
 ];
 
-// ── Practical exercises: task + checkable outcome, no timing/accuracy claims (M3.5, N5) ──
+// ── Practical exercises: task + checkable outcome ───────────────────────────
 const exercises = [
 	{
 		title: 'Read the diagnostic report',
@@ -144,7 +156,7 @@ const exercises = [
 	},
 ];
 
-// ── One reference hub, grouped; each catalog href appears once (M3.2, B5) ──
+// ── Reference hub, grouped; each catalog href appears once ──────────────────
 const refGroups = [
 	{
 		heading: 'Catalogs',
@@ -164,68 +176,110 @@ const refGroups = [
 	},
 ];
 
-// ── Latest rail (M1.3, M4.3, A5, R10) ──
-// Posts already linked as cards above are filtered out so page hrefs stay unique (R3);
-// within the newest eligible posts, kind=guide is preferred, then date desc.
-const typeLabel = (entry: any): string => {
-	const data: any = entry?.data ?? {};
-	const raw = data.kind ?? data.type ?? data.category;
-	if (typeof raw === 'string' && raw.trim() !== '') {
-		const t = raw.trim();
-		return t.charAt(0).toUpperCase() + t.slice(1);
-	}
-	return 'Tutorial';
+const pageIndex = [
+	{ n: '01', label: 'Start here — three steps', href: '#beginner-path' },
+	{ n: '02', label: 'Solve a real problem', href: '#problems-heading' },
+	{ n: '03', label: 'Setup and usage guides', href: '#guides-heading' },
+	{ n: '04', label: 'Latest tutorials and changes', href: '#latest-heading' },
+	{ n: '05', label: 'Practice and reference', href: '#reference-heading' },
+];
+
+const featuredHrefs = new Set(guides.map((g) => g.href).concat(problems.map((p) => p.href)));
+const allPosts = [...(await getCollection('blog'))].sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const latestPosts = allPosts.filter((post) => !featuredHrefs.has(`/blog/${post.id}/`)).slice(0, 3);
+
+// ── SEO ─────────────────────────────────────────────────────────────────────
+// Title ≠ h1 on purpose: the h1 speaks to a reader, the title matches the
+// query shape ("hermes agent tutorial", "hermes agent install").
+const pageTitle = 'Hermes Agent Tutorials — Install, First Session, Gateway';
+const pageDescription = `Install Hermes Agent, run a real task, connect Telegram or Slack. ${allPosts.length} independent tutorials, ${counts.tools} tools and ${counts.plugins} plugins documented.`;
+const pageKeywords = ['Hermes Agent tutorial', 'Hermes Agent install', 'Hermes Agent gateway setup', 'Hermes Agent CLI'];
+
+const websiteSchema = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'WebSite',
+			'@id': `${siteBase}#website`,
+			name: SITE_TITLE,
+			description: SITE_DESCRIPTION,
+			url: siteBase,
+			inLanguage: 'en',
+			publisher: { '@id': `${siteBase}#organization` },
+		},
+		{
+			'@type': 'Organization',
+			'@id': `${siteBase}#organization`,
+			name: 'Toolbrain AI team',
+			url: siteBase,
+			logo: { '@type': 'ImageObject', url: new URL('/favicon.svg', siteBase).toString() },
+		},
+		{
+			'@type': 'CollectionPage',
+			'@id': `${siteBase}#webpage`,
+			url: siteBase,
+			name: pageTitle,
+			description: pageDescription,
+			isPartOf: { '@id': `${siteBase}#website` },
+			about: { '@type': 'SoftwareApplication', name: 'Hermes Agent', applicationCategory: 'DeveloperApplication' },
+			mainEntity: { '@id': `${siteBase}#guides` },
+		},
+		{
+			'@type': 'ItemList',
+			'@id': `${siteBase}#guides`,
+			name: 'Hermes Agent setup and usage guides',
+			numberOfItems: guides.length,
+			itemListOrder: 'https://schema.org/ItemListOrderDescending',
+			itemListElement: guides.map((g, i) => ({
+				'@type': 'ListItem',
+				position: i + 1,
+				name: g.title,
+				url: new URL(g.href, siteBase).toString(),
+			})),
+		},
+	],
 };
-const isGuide = (entry: any) => typeLabel(entry).toLowerCase() === 'guide';
-
-const featured = new Set(guides.map((g) => g.href).concat(problems.map((p) => p.href)));
-
-const allPosts = [...(await getCollection('blog'))].sort(
-	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
-const eligible = allPosts.filter((post) => !featured.has(`/blog/${post.id}/`));
-const newest = eligible.slice(0, 9);
-const railPosts = newest
-	.slice()
-	.sort(
-		(a, b) =>
-			Number(isGuide(b)) - Number(isGuide(a)) || b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-	)
-	.slice(0, 3)
-	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
-const railGuideCount = railPosts.filter((post) => isGuide(post)).length;
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title={pageTitle} description={pageDescription} />
+		<BaseHead title={pageTitle} description={pageDescription} keywords={pageKeywords} />
 		<script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} />
 		<style is:inline>
+			footer { --text-muted: var(--text-secondary); }
+			footer a, header .logo { display: inline-flex; align-items: center; min-height: 32px; min-width: 24px; }
 			/* ─────────────────────────────────────────────────────────────
-			   Inline critical CSS for the homepage only.
-			   Scoped-reset contract: .home-wrap / .home-wrap main stays as
-			   the original page reset. Tokens come from the global sheet.
+			   Homepage — "field manual" masthead + ledger sections.
+			   Colour contract: every value below is a global token from
+			   global.css, so html[data-theme="light"] flips the whole page.
+			   No literal hex, rgb, or named colours in this block.
 			   ───────────────────────────────────────────────────────────── */
 			.home-wrap {
-				width: min(calc(100% - 2rem), var(--home-max-w, 880px));
+				width: min(100% - clamp(2rem, 5vw, 4rem), 1280px);
 				margin: 0 auto;
-				padding: 1.5em 1em 3em;
+				padding: 0 0 4rem;
 			}
 			.home-wrap main {
 				all: unset;
 				display: block;
 			}
+			.home-wrap main [id] {
+				scroll-margin-top: calc(var(--nav-height) + 1.25rem);
+			}
 
-			/* Skip link — first focusable element in <body> (R6) */
+			/* Skip link — first focusable element in <body> */
 			.skip-link {
 				position: absolute;
 				left: 1rem;
-				top: -4.5rem;
-				z-index: 99;
-				padding: 0.65rem 1.1rem;
-				background: var(--accent, #6c5ce7);
-				color: #fff;
+				top: -5rem;
+				z-index: 200;
+				padding: 0.7rem 1.1rem;
+				min-height: 44px;
+				display: inline-flex;
+				align-items: center;
+				background: var(--accent);
+				color: var(--on-accent);
 				font-weight: 600;
 				font-size: 0.9rem;
 				border-radius: 0 0 10px 10px;
@@ -233,250 +287,665 @@ const railGuideCount = railPosts.filter((post) => isGuide(post)).length;
 				transition: top 0.15s ease;
 			}
 			.skip-link:focus {
-				top: 0.5rem;
-				background: #171427;
+				top: 0.25rem;
 			}
 
-			/* ── Hero ── */
-			.hero {
-				text-align: center;
-				padding: 2.5em 0 1.5em;
+			/* ── Type ── */
+			.home-wrap h1,
+			.home-wrap h2,
+			.home-wrap h3 {
+				color: var(--heading-color);
 			}
-			.hero h1 {
-				font-size: clamp(2.3rem, 4.4vw, 4rem);
+			.home-wrap h2 {
+				margin: 0;
+				font-size: clamp(1.55rem, 2.4vw, 2.05rem);
 				font-weight: 700;
-				letter-spacing: -0.04em;
-				line-height: 1.05;
-				margin: 0 0 0.4em;
-				color: #fff;
-				background: linear-gradient(135deg, #fff 30%, var(--accent-light) 62%, #74b9ff 100%);
-				-webkit-background-clip: text;
-				background-clip: text;
-				-webkit-text-fill-color: transparent;
+				letter-spacing: -0.025em;
+				line-height: 1.15;
+				text-wrap: balance;
 			}
-			.lede {
-				max-width: 44rem;
-				margin: 0 auto 1.4em;
-				color: var(--text-secondary);
-				font-size: clamp(1rem, 1.2vw, 1.15rem);
-				line-height: 1.65;
-			}
-			.install {
-				display: block;
-				width: min(100%, 32rem);
-				margin: 0 auto 0.6em;
-				padding: 1em 1.1em;
-				text-align: left;
-				overflow-x: auto;
-				border: 1px solid var(--border-light);
-				border-radius: var(--radius-lg, 12px);
-				background: var(--surface-1);
-			}
-			.install code {
-				display: block;
-				font-size: 0.95em;
-				line-height: 1.9;
-				white-space: pre;
-				color: #f2f2f5;
-			}
-			.install-note {
-				margin: 0 0 1.3em;
-				font-size: 0.85em;
-				color: var(--text-muted);
-			}
-			.hero-actions {
-				display: flex;
-				flex-wrap: wrap;
-				justify-content: center;
-				gap: 0.6em;
-			}
-
-			/* ── Buttons + chips (all ≥24px tall → D2) ── */
-			.btn-primary,
-			.btn-secondary,
-			.chip {
-				display: inline-flex;
-				align-items: center;
-				gap: 0.4em;
-				min-height: 40px;
-				padding: 0.6em 1.2em;
-				border-radius: 999px;
-				font-weight: 600;
-				font-size: 0.9rem;
-				text-decoration: none;
-				transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-			}
-			.btn-primary {
-				background: var(--accent, #6c5ce7);
-				border: 1px solid var(--accent, #6c5ce7);
-				color: #fff;
-			}
-			.btn-primary:hover {
-				background: var(--accent-light);
-				border-color: var(--accent-light);
-				color: #14141a;
-			}
-			.btn-secondary {
-				background: transparent;
-				border: 1px solid var(--border-light);
-				color: var(--accent-light);
-			}
-			.btn-secondary:hover {
-				background: var(--accent-glow);
-				border-color: var(--accent);
-				color: #fff;
-			}
-			.chips {
-				display: flex;
-				flex-wrap: wrap;
-				justify-content: center;
-				gap: 0.5em;
-				list-style: none;
-				margin: 1.4em 0 0;
-				padding: 0;
-			}
-			.chip {
-				min-height: 32px;
-				padding: 0.4em 0.9em;
-				font-size: 0.8rem;
-				color: var(--accent-light);
-				background: rgba(108, 92, 231, 0.08);
-				border: 1px solid var(--border-light);
-			}
-			.chip:hover {
-				border-color: var(--accent);
-				background: rgba(108, 92, 231, 0.14);
-			}
-
-			/* ── Sections ── */
-			.section {
-				margin: 3em 0 0;
-			}
-			.section > h2 {
-				margin: 0 0 0.3em;
-				font-size: clamp(1.3rem, 1.9vw, 1.7rem);
+			.home-wrap h3 {
+				margin: 0;
+				font-size: 1.125rem;
 				font-weight: 600;
 				letter-spacing: -0.01em;
-				color: #fff;
+				line-height: 1.3;
 			}
-			.section-note {
-				margin: 0 0 1.1em;
-				font-size: 0.9rem;
-				line-height: 1.5;
-				color: var(--text-muted);
+			.home-wrap p {
+				margin: 0;
 			}
-			#beginner-path {
-				scroll-margin-top: 5rem;
+			.mono {
+				font-family: var(--font-mono);
+				font-variant-numeric: tabular-nums;
 			}
 
-			/* ── Cards ── */
-			.grid {
+			/* ── Masthead ── */
+			.mast {
 				display: grid;
-				grid-template-columns: 1fr;
-				gap: 0.7em;
+				gap: 2rem;
+				padding: 2rem 0 0.5rem;
 			}
-			.card {
-				display: flex;
-				align-items: flex-start;
-				gap: 0.8em;
-				padding: 1.05em 1.1em;
-				background: var(--surface-1);
-				border: 1px solid var(--border);
-				border-radius: var(--radius-md, 8px);
-				text-decoration: none;
-				color: inherit;
-				transition: background 0.15s ease, border-color 0.15s ease;
+			.mast-copy {
+				min-width: 0;
+				padding-top: 0.25rem;
 			}
-			.card:hover {
-				background: var(--surface-2);
-				border-color: var(--border-light);
+			.mast-bar {
+				width: 2.25rem;
+				height: 3px;
+				background: var(--accent);
+				margin-bottom: 1.1rem;
 			}
-			.card-icon {
-				flex: 0 0 auto;
-				width: 34px;
-				height: 34px;
-				display: grid;
-				place-items: center;
-				border-radius: 9px;
-				background: var(--accent-glow);
+			.kicker {
+				margin: 0 0 1rem;
+				font-family: var(--font-mono);
+				font-size: 0.74rem;
+				letter-spacing: 0.13em;
+				text-transform: uppercase;
 				color: var(--accent-light);
 			}
-			.card-body {
+			.kicker .prompt {
+				margin-right: 0.5em;
+				user-select: none;
+			}
+			.mast h1 {
+				margin: 0 0 1.1rem;
+				font-size: clamp(2.35rem, 5.2vw, 4.35rem);
+				font-weight: 700;
+				letter-spacing: -0.04em;
+				line-height: 1.02;
+				text-wrap: balance;
+			}
+			.h1-accent {
+				color: var(--accent-light);
+				white-space: nowrap;
+			}
+			.lede {
+				max-width: 52ch;
+				color: var(--text-secondary);
+				font-size: clamp(1.02rem, 1.15vw, 1.16rem);
+				line-height: 1.65;
+			}
+			.cta-row {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 0.75rem 1.25rem;
+				margin-top: 1.75rem;
+			}
+			.btn-primary {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.5em;
+				min-height: 46px;
+				padding: 0.7em 1.25em;
+				border: 1px solid var(--accent);
+				border-radius: 8px;
+				background: var(--accent);
+				color: var(--on-accent);
+				font-weight: 600;
+				font-size: 0.95rem;
+				text-decoration: none;
+				transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+			}
+			.btn-primary:hover {
+				background: var(--accent-dark);
+				border-color: var(--accent-dark);
+				color: var(--on-accent);
+			}
+			.btn-primary:active {
+				transform: scale(0.98);
+			}
+			.btn-primary .arrow {
+				font-family: var(--font-mono);
+				font-size: 0.9em;
+			}
+			.facts {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.35rem 1.75rem;
+				margin-top: 2.5rem;
+				padding-top: 1rem;
+				border-top: 1px solid var(--border);
+			}
+			.fact {
+				display: inline-flex;
+				align-items: baseline;
+				gap: 0.45rem;
+				min-height: 32px;
+				padding: 0.2rem 0;
+				font-size: 0.84rem;
+				color: var(--text-secondary);
+			}
+			.fact .n {
+				font-family: var(--font-mono);
+				font-variant-numeric: tabular-nums;
+				color: var(--heading-color);
+				font-weight: 600;
+			}
+			.fact a {
+				min-height: 32px;
+				display: inline-flex;
+				align-items: center;
+				color: var(--accent-light);
+				text-decoration: none;
+			}
+			.fact a:hover {
+				text-decoration: underline;
+				text-underline-offset: 3px;
+				color: var(--accent-light);
+			}
+			.fact .live {
+				width: 7px;
+				height: 7px;
+				border-radius: 50%;
+				background: var(--accent);
+				display: inline-block;
+				flex: 0 0 auto;
+			}
+
+			/* ── Terminal card ── */
+			.mast-aside {
 				min-width: 0;
 			}
-			.card-body h3 {
-				margin: 0 0 0.3em;
-				font-size: 1rem;
-				font-weight: 600;
-				line-height: 1.3;
-				color: #fff;
+			.term {
+				border: 1px solid var(--border-light);
+				border-radius: 14px;
+				background: var(--bg-secondary);
+				overflow: hidden;
+				box-shadow: var(--shadow-md);
 			}
-			.card-body p {
+			.term-bar {
+				display: flex;
+				align-items: center;
+				gap: 0.45rem;
+				padding: 0.5rem 0.6rem 0.5rem 0.85rem;
+				background: var(--bg-tertiary);
+				border-bottom: 1px solid var(--border);
+				font-family: var(--font-mono);
+				font-size: 0.72rem;
+				color: var(--text-secondary);
+			}
+			.term-dot {
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				background: var(--border-hover);
+				flex: 0 0 auto;
+			}
+			.term-title {
+				margin-left: 0.35rem;
+				letter-spacing: 0.06em;
+			}
+			.copy-btn {
+				margin-left: auto;
+				min-height: 32px;
+				min-width: 64px;
+				padding: 0.3rem 0.7rem;
+				border: 1px solid var(--border-light);
+				border-radius: 6px;
+				background: transparent;
+				color: var(--text-secondary);
+				font-family: var(--font-mono);
+				font-size: 0.72rem;
+				cursor: pointer;
+				transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+			}
+			.copy-btn:hover {
+				border-color: var(--accent);
+				color: var(--heading-color);
+			}
+			.copy-btn:active {
+				transform: scale(0.98);
+			}
+			/* The command block keeps the dark code surface in both themes:
+			   --pre-bg / --pre-text are the same in light mode on purpose. */
+			.term pre {
 				margin: 0;
+				padding: 1.15rem 1rem 1.2rem;
+				border: 0;
+				border-radius: 0;
+				background: var(--pre-bg) !important;
+				color: var(--pre-text);
+				font-size: 0.92rem;
+				line-height: 2;
+				overflow-x: auto;
+			}
+			.term pre code {
+				all: unset;
+				font-family: var(--font-mono);
+				font-size: inherit;
+				white-space: pre;
+			}
+			.term .prompt {
+				color: var(--accent-light);
+				user-select: none;
+				margin-right: 0.35em;
+			}
+			.term-note {
+				padding: 0.8rem 1rem 0.9rem;
+				border-top: 1px solid var(--border);
 				font-size: 0.82rem;
 				line-height: 1.5;
 				color: var(--text-secondary);
 			}
-			.problem-guide {
-				font-weight: 600;
-				color: var(--text-secondary);
-			}
-			.problem-result {
-				margin-top: 0.4em !important;
-			}
-			.problem-result strong {
+			.copy-status {
+				display: block;
+				min-height: 1.2em;
+				font-size: 0.78rem;
 				color: var(--accent-light);
 			}
 
-			/* ── Beginner path (ordered content, numbered) ── */
-			.steps {
+			/* ── On-this-page index ── */
+			.page-index {
+				margin-top: 1.75rem;
+				border-top: 1px solid var(--border);
+				padding-top: 1rem;
+			}
+			.index-label {
+				font-family: var(--font-mono);
+				font-size: 0.7rem;
+				letter-spacing: 0.13em;
+				text-transform: uppercase;
+				color: var(--text-secondary);
+				margin: 0 0 0.35rem;
+			}
+			.page-index ol {
 				list-style: none;
-				counter-reset: step;
 				margin: 0;
 				padding: 0;
-				display: grid;
-				grid-template-columns: 1fr;
-				gap: 0.7em;
 			}
-			.step {
-				counter-increment: step;
-				position: relative;
-				padding: 1em 1.1em 1em 3.4em;
-				background: var(--surface-1);
-				border: 1px solid var(--border);
-				border-radius: var(--radius-md, 8px);
+			.page-index a {
+				display: flex;
+				align-items: baseline;
+				gap: 0.85rem;
+				min-height: 40px;
+				padding: 0.55rem 0.25rem;
+				border-bottom: 1px solid var(--border);
+				text-decoration: none;
+				font-size: 0.95rem;
+				color: var(--text-primary);
+				transition: color 0.15s ease, background 0.15s ease;
 			}
-			.step::before {
-				content: counter(step);
-				position: absolute;
-				left: 0.9em;
-				top: 1em;
-				width: 1.7rem;
-				height: 1.7rem;
-				display: grid;
-				place-items: center;
-				border-radius: 50%;
-				background: var(--accent-glow);
+			.page-index li:last-child a {
+				border-bottom: 0;
+			}
+			.page-index a:hover {
 				color: var(--accent-light);
-				font-weight: 700;
-				font-size: 0.85rem;
+				background: var(--bg-secondary);
 			}
-			.step h3 {
-				margin: 0 0 0.3em;
-				font-size: 1rem;
-				font-weight: 600;
-				color: #fff;
+			.idx-num {
+				font-family: var(--font-mono);
+				font-variant-numeric: tabular-nums;
+				font-size: 0.74rem;
+				color: var(--accent-light);
+				flex: 0 0 1.4rem;
 			}
-			.step p {
-				margin: 0;
-				font-size: 0.86rem;
+
+			/* ── Sections ── */
+			.section {
+				margin-top: clamp(3rem, 6vw, 4.5rem);
+			}
+			.sec-head {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 0.5rem 1.5rem;
+				margin-bottom: 0.5rem;
+			}
+			.eyebrow {
+				font-family: var(--font-mono);
+				font-size: 0.72rem;
+				letter-spacing: 0.13em;
+				text-transform: uppercase;
+				color: var(--accent-light);
+				margin: 0 0 0.55rem;
+			}
+			.sec-note {
+				max-width: 64ch;
+				margin: 0 0 1.35rem;
+				font-size: 0.92rem;
 				line-height: 1.55;
 				color: var(--text-secondary);
 			}
+			.head-link {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.4em;
+				min-height: 36px;
+				font-family: var(--font-mono);
+				font-size: 0.8rem;
+				color: var(--accent-light);
+				text-decoration: none;
+				white-space: nowrap;
+			}
+			.head-link:hover {
+				text-decoration: underline;
+				text-underline-offset: 4px;
+			}
+
+			/* ── Steps ── */
+			.steps {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				border-top: 1px solid var(--border);
+				display: grid;
+				gap: 0;
+			}
+			.step {
+				padding: 1.35rem 0 1.4rem;
+				border-bottom: 1px solid var(--border);
+				min-width: 0;
+			}
+			.step-num {
+				display: block;
+				font-family: var(--font-mono);
+				font-size: 0.78rem;
+				color: var(--accent-light);
+				margin-bottom: 0.6rem;
+			}
+			.step p:not(.outcome) {
+				margin: 0.45rem 0 0;
+				font-size: 0.94rem;
+				line-height: 1.6;
+				color: var(--text-secondary);
+				max-width: 46ch;
+			}
 			.outcome {
-				margin-top: 0.45em !important;
-				color: var(--accent-light) !important;
-				font-size: 0.84rem !important;
+				margin: 0.75rem 0 0;
+				padding-left: 0.85rem;
+				border-left: 2px solid var(--accent);
+				font-size: 0.86rem;
+				line-height: 1.5;
+				color: var(--text-primary);
+				max-width: 44ch;
+			}
+			.outcome b {
+				font-family: var(--font-mono);
+				font-size: 0.72rem;
+				letter-spacing: 0.1em;
+				text-transform: uppercase;
+				font-weight: 400;
+				color: var(--accent-light);
+				display: block;
+				margin-bottom: 0.15rem;
+			}
+			.step-link {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.4em;
+				min-height: 40px;
+				margin-top: 0.6rem;
+				font-size: 0.9rem;
+				font-weight: 600;
+				color: var(--accent-light);
+				text-decoration: none;
+			}
+			.step-link:hover {
+				text-decoration: underline;
+				text-underline-offset: 4px;
+			}
+			.step-link .arrow {
+				font-family: var(--font-mono);
+			}
+
+			/* ── Problem ledger rows ── */
+			.problem-list {
+				display: grid;
+				border-top: 1px solid var(--border);
+			}
+			.problem {
+				display: grid;
+				gap: 0.55rem;
+				padding: 1.3rem 0.75rem;
+				margin: 0 -0.75rem;
+				border-bottom: 1px solid var(--border);
+				border-radius: 8px;
+				text-decoration: none;
+				color: inherit;
+				transition: background 0.15s ease;
+			}
+			.problem:hover {
+				background: var(--bg-secondary);
+			}
+			.problem:hover h3 {
+				color: var(--accent-light);
+			}
+			.problem h3 {
+				font-size: 1.125rem;
+				text-wrap: balance;
+			}
+			.p-label {
+				display: block;
+				font-family: var(--font-mono);
+				font-size: 0.68rem;
+				letter-spacing: 0.12em;
+				text-transform: uppercase;
+				color: var(--text-secondary);
+				margin-bottom: 0.3rem;
+			}
+			.p-guide {
+				font-size: 0.92rem;
+				font-weight: 600;
+				color: var(--text-primary);
+			}
+			.p-result {
+				font-size: 0.9rem;
+				line-height: 1.55;
+				color: var(--text-secondary);
+			}
+
+			/* ── Guides: numbered contents list ── */
+			.toc {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				border-top: 1px solid var(--border);
+			}
+			.toc-row {
+				display: grid;
+				grid-template-columns: 2.3rem minmax(0, 1fr);
+				gap: 0 0.5rem;
+				padding: 1.05rem 0.5rem 1.1rem 0;
+				border-bottom: 1px solid var(--border);
+				text-decoration: none;
+				color: inherit;
+				transition: background 0.15s ease;
+			}
+			.toc-row:hover {
+				background: var(--bg-secondary);
+			}
+			.toc-row:hover h3 {
+				color: var(--accent-light);
+			}
+			.toc-num {
+				font-family: var(--font-mono);
+				font-variant-numeric: tabular-nums;
+				font-size: 0.8rem;
+				color: var(--accent-light);
+				padding-top: 0.25rem;
+			}
+			.toc-main {
+				min-width: 0;
+			}
+			.toc-main h3 {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 0.35rem 0.6rem;
+			}
+			.flag {
+				display: inline-flex;
+				align-items: center;
+				padding: 0.1rem 0.5rem;
+				border: 1px solid var(--accent);
+				border-radius: 6px;
+				font-family: var(--font-mono);
+				font-size: 0.66rem;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				font-weight: 400;
+				color: var(--accent-light);
+			}
+			.toc-main p {
+				margin: 0.35rem 0 0;
+				font-size: 0.92rem;
+				line-height: 1.55;
+				color: var(--text-secondary);
+				max-width: 54ch;
+			}
+
+			/* ── Latest + current changes band ── */
+			.band {
+				display: grid;
+				gap: 3rem;
+			}
+			.band-col {
+				min-width: 0;
+			}
+			.post-rows {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				border-top: 1px solid var(--border);
+			}
+			.post-row {
+				border-bottom: 1px solid var(--border);
+			}
+			.post-row a {
+				display: block;
+				padding: 1.1rem 0.6rem 1.15rem 0;
+				text-decoration: none;
+				color: inherit;
+				transition: background 0.15s ease;
+				border-radius: 8px;
+			}
+			.post-row a:hover {
+				background: var(--bg-secondary);
+			}
+			.post-row a:hover h3 {
+				color: var(--accent-light);
+			}
+			.post-meta {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 0.25rem 0.6rem;
+				margin: 0 0 0.4rem;
+				font-family: var(--font-mono);
+				font-size: 0.72rem;
+				color: var(--text-secondary);
+			}
+			.post-meta time {
+				color: var(--accent-light);
+			}
+			.post-row h3 {
+				text-wrap: pretty;
+			}
+			.post-row p.post-desc {
+				margin: 0.4rem 0 0;
+				font-size: 0.9rem;
+				line-height: 1.55;
+				color: var(--text-secondary);
+				max-width: 58ch;
+			}
+			.release-rows {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				border-top: 1px solid var(--border);
+			}
+			.release-row {
+				border-bottom: 1px solid var(--border);
+			}
+			.release-row a {
+				display: block;
+				padding: 1rem 0.6rem 1.05rem 0;
+				text-decoration: none;
+				color: inherit;
+				transition: background 0.15s ease;
+				border-radius: 8px;
+			}
+			.release-row a:hover {
+				background: var(--bg-secondary);
+			}
+			.release-row a:hover .rel-ver {
+				color: var(--accent-light);
+			}
+			.rel-top {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 0.35rem 0.7rem;
+				margin-bottom: 0.35rem;
+			}
+			.rel-ver {
+				font-family: var(--font-mono);
+				font-variant-numeric: tabular-nums;
+				font-size: 0.95rem;
+				font-weight: 600;
+				color: var(--heading-color);
+			}
+			.rel-date {
+				font-family: var(--font-mono);
+				font-size: 0.72rem;
+				color: var(--text-secondary);
+			}
+			.rel-sum {
+				font-size: 0.88rem;
+				line-height: 1.55;
+				color: var(--text-secondary);
+				max-width: 56ch;
+			}
+			.band-foot {
+				margin-top: 1rem;
+			}
+
+			/* ── Tool ledger rows ── */
+			.tool-list {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				border-top: 1px solid var(--border);
+			}
+			.tool-row {
+				border-bottom: 1px solid var(--border);
+			}
+			.tool-row a {
+				display: grid;
+				grid-template-columns: 1fr;
+				gap: 0.3rem;
+				padding: 1.05rem 0.6rem 1.1rem 0;
+				text-decoration: none;
+				color: inherit;
+				transition: background 0.15s ease;
+				border-radius: 8px;
+			}
+			.tool-row a:hover {
+				background: var(--bg-secondary);
+			}
+			.tool-row a:hover h3 {
+				color: var(--accent-light);
+			}
+			.tool-tag {
+				font-family: var(--font-mono);
+				font-size: 0.68rem;
+				letter-spacing: 0.12em;
+				text-transform: uppercase;
+				color: var(--accent-light);
+			}
+			.tool-row p {
+				margin: 0.3rem 0 0;
+				font-size: 0.9rem;
+				line-height: 1.55;
+				color: var(--text-secondary);
+				max-width: 58ch;
+			}
+			.tool-go {
+				font-family: var(--font-mono);
+				font-size: 0.8rem;
+				color: var(--accent-light);
 			}
 
 			/* ── Exercises ── */
@@ -485,218 +954,230 @@ const railGuideCount = railPosts.filter((post) => isGuide(post)).length;
 				margin: 0;
 				padding: 0;
 				display: grid;
-				grid-template-columns: 1fr;
-				gap: 0.7em;
+				gap: 0;
+				border-top: 1px solid var(--border);
 			}
 			.exercise {
-				padding: 1em 1.1em;
-				background: var(--surface-1);
-				border: 1px solid var(--border);
-				border-radius: var(--radius-md, 8px);
+				padding: 1.2rem 0 1.25rem;
+				border-bottom: 1px solid var(--border);
+				min-width: 0;
 			}
-			.exercise h3 {
-				margin: 0 0 0.3em;
-				font-size: 0.98rem;
-				font-weight: 600;
-				color: #fff;
+			.exercise .ex-num {
+				font-family: var(--font-mono);
+				font-size: 0.74rem;
+				color: var(--accent-light);
+				display: block;
+				margin-bottom: 0.45rem;
 			}
 			.exercise p {
-				margin: 0;
-				font-size: 0.85rem;
-				line-height: 1.55;
+				margin: 0.4rem 0 0;
+				font-size: 0.92rem;
+				line-height: 1.6;
 				color: var(--text-secondary);
+				max-width: 52ch;
 			}
-			.check {
-				margin-top: 0.5em !important;
-				font-size: 0.83rem !important;
-				color: var(--accent-light) !important;
+			.exercise .check {
+				margin-top: 0.55rem;
+				font-size: 0.84rem;
+				color: var(--text-primary);
 			}
-
-			/* ── Latest rail ── */
-			.post-meta {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				gap: 0.5em;
-				margin: 0 0 0.45em;
-				font-size: 0.74rem;
-				color: var(--text-muted);
-			}
-			.post-meta time {
+			.exercise .check b {
+				font-family: var(--font-mono);
+				font-size: 0.68rem;
+				letter-spacing: 0.12em;
+				text-transform: uppercase;
+				font-weight: 400;
 				color: var(--accent-light);
-				font-weight: 500;
-			}
-			.type-label {
-				display: inline-flex;
-				align-items: center;
-				padding: 0.15em 0.55em;
-				border: 1px solid var(--border-light);
-				border-radius: 999px;
-				color: var(--text-secondary);
-			}
-			.view-all {
-				margin: 1.4em 0 0;
-				text-align: center;
+				margin-right: 0.45rem;
 			}
 
 			/* ── Reference hub ── */
 			.ref-groups {
 				display: grid;
-				grid-template-columns: 1fr;
-				gap: 0.7em;
-			}
-			.ref-group {
-				padding: 1em 1.1em;
-				background: var(--surface-1);
-				border: 1px solid var(--border);
-				border-radius: var(--radius-md, 8px);
+				gap: 1.75rem;
+				border-top: 1px solid var(--border);
+				padding-top: 1.35rem;
 			}
 			.ref-group h3 {
-				margin: 0 0 0.5em;
-				font-size: 0.75rem;
-				font-weight: 700;
-				letter-spacing: 0.1em;
+				font-family: var(--font-mono);
+				font-size: 0.7rem;
+				font-weight: 400;
+				letter-spacing: 0.13em;
 				text-transform: uppercase;
-				color: var(--text-muted);
+				color: var(--text-secondary);
+				margin: 0 0 0.35rem;
 			}
 			.ref-group ul {
 				list-style: none;
 				margin: 0;
 				padding: 0;
-				display: grid;
-				gap: 0.1em;
 			}
 			.ref-group a {
 				display: flex;
 				align-items: baseline;
 				justify-content: space-between;
-				gap: 0.8em;
-				min-height: 32px;
-				padding: 0.45em 0.15em;
+				gap: 0.9rem;
+				min-height: 44px;
+				padding: 0.65rem 0.25rem;
 				border-bottom: 1px solid var(--border);
 				text-decoration: none;
-				font-size: 0.9rem;
-				color: #fff;
+				font-size: 0.95rem;
+				color: var(--text-primary);
+				transition: color 0.15s ease, background 0.15s ease;
 			}
 			.ref-group li:last-child a {
 				border-bottom: 0;
 			}
 			.ref-group a:hover {
 				color: var(--accent-light);
+				background: var(--bg-secondary);
 			}
 			.ref-meta {
+				font-family: var(--font-mono);
+				font-size: 0.74rem;
+				color: var(--text-secondary);
 				text-align: right;
-				font-size: 0.78rem;
-				color: var(--text-muted);
+				white-space: nowrap;
 			}
 
-			/* ── Focus rings: per component, 3px, never outline:none (D3) ── */
-			.skip-link:focus-visible,
-			.btn-primary:focus-visible,
-			.btn-secondary:focus-visible,
-			.chip:focus-visible,
-			.card:focus-visible,
-			.ref-group a:focus-visible {
-				outline: 3px solid var(--accent-light, #a29bfe);
+			/* ── Focus rings ── */
+			.home-wrap :is(a, button, summary):focus-visible {
+				outline: 3px solid var(--accent-light);
 				outline-offset: 3px;
-				border-radius: 10px;
+				border-radius: 8px;
 			}
-			a:focus-visible,
-			button:focus-visible,
-			[tabindex]:focus-visible {
-				outline: 3px solid var(--accent-light, #a29bfe);
+			.skip-link:focus-visible {
 				outline-offset: 2px;
 			}
 
-			/* ── Responsive: widescreen-first tiers, then collapse ── */
-			@media (min-width: 700px) {
-				.grid,
-				.ref-groups,
-				.steps,
+			/* ── Breakpoints: widen with information density, not type ── */
+			@media (min-width: 720px) {
+				.steps {
+					grid-template-columns: repeat(3, minmax(0, 1fr));
+					border-bottom: 1px solid var(--border);
+				}
+				.step {
+					border-bottom: 0;
+					border-right: 1px solid var(--border);
+					padding: 1.35rem 1.5rem 1.5rem;
+				}
+				.step:first-child {
+					padding-left: 0;
+				}
+				.step:last-child {
+					border-right: 0;
+					padding-right: 0;
+				}
 				.exercises {
-					grid-template-columns: repeat(2, 1fr);
+					grid-template-columns: repeat(2, minmax(0, 1fr));
+					column-gap: 2.25rem;
+				}
+				.ref-groups {
+					grid-template-columns: repeat(2, minmax(0, 1fr));
+					column-gap: 2.25rem;
+				}
+				.tool-row a {
+					grid-template-columns: 5.25rem minmax(0, 1fr) auto;
+					align-items: baseline;
+					column-gap: 1.25rem;
+				}
+				.tool-copy {
+					display: contents;
+				}
+				.tool-tag {
+					grid-column: 1;
+				}
+				.tool-row h3,
+				.tool-row p {
+					grid-column: 2;
+				}
+				.tool-row p {
+					grid-column: 2;
+				}
+				.tool-go {
+					grid-column: 3;
+					grid-row: 1;
+				}
+			}
+			@media (min-width: 900px) {
+				.problem {
+					grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.62fr) minmax(0, 1.05fr);
+					align-items: start;
+					gap: 1.75rem;
+					padding: 1.4rem 1rem;
+				}
+				.mast {
+					grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+					gap: clamp(2.5rem, 5vw, 4.5rem);
+					align-items: start;
+					padding-top: 2.75rem;
+				}
+				.mast-aside {
+					padding-top: 0.4rem;
 				}
 			}
 			@media (min-width: 1000px) {
-				.grid,
-				.ref-groups {
-					grid-template-columns: repeat(3, 1fr);
-				}
-				.steps {
-					grid-template-columns: repeat(3, 1fr);
+				.toc {
+					display: grid;
+					grid-template-rows: repeat(3, auto);
+					grid-auto-flow: column;
+					grid-auto-columns: minmax(0, 1fr);
+					column-gap: 2.75rem;
 				}
 			}
-			@media (min-width: 1200px) {
-				.home-wrap {
-					--home-max-w: 1140px;
+			@media (min-width: 1100px) {
+				.band {
+					grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+					gap: clamp(2.5rem, 4vw, 4rem);
 				}
 			}
 			@media (min-width: 1440px) {
 				.home-wrap {
-					--home-max-w: 1320px;
-					padding: 2.5em 1.5em 3.5em;
-				}
-				.grid {
-					gap: 0.85em;
-				}
-				.card {
-					padding: 1.15em 1.25em;
+					width: min(100% - 5rem, 1360px);
 				}
 			}
-			@media (min-width: 1600px) {
+			@media (min-width: 1700px) {
 				.home-wrap {
-					--home-max-w: 1460px;
+					width: min(100% - 6rem, 1500px);
 				}
-				.hero h1 {
-					font-size: 4.2rem;
-				}
-			}
-			@media (min-width: 1800px) {
-				.home-wrap {
-					--home-max-w: 1560px;
-				}
-				.grid,
-				.ref-groups {
-					gap: 1em;
+				.mast {
+					gap: 6rem;
 				}
 			}
-			@media (max-width: 540px) {
-				.grid,
-				.ref-groups,
-				.steps,
-				.exercises {
-					grid-template-columns: 1fr;
+			@media (max-width: 719px) {
+				.mast {
+					padding-top: 1.5rem;
 				}
-				.hero {
-					padding: 1.75em 0 1em;
+				.mast h1 {
+					font-size: clamp(2.1rem, 9.5vw, 2.75rem);
 				}
-				.hero h1 {
-					font-size: 2.1rem;
+				.problem {
+					padding: 1.15rem 0.5rem;
+					margin: 0 -0.5rem;
 				}
-				.install {
-					padding: 0.85em 0.9em;
+				.term pre {
+					font-size: 0.86rem;
 				}
-				.install code {
-					font-size: 0.85em;
+			}
+			@media (max-width: 380px) {
+				.h1-accent {
+					white-space: normal;
 				}
-				.step {
-					padding-left: 3.1em;
+				.facts {
+					gap: 0.2rem 1.1rem;
 				}
 			}
 
-			/* ── Reduced motion (D4, R5) ── */
+			/* ── Reduced motion ── */
 			@media (prefers-reduced-motion: reduce) {
-				*,
-				*::before,
-				*::after {
+				.home-wrap *,
+				.home-wrap *::before,
+				.home-wrap *::after {
 					animation-duration: 0.001ms !important;
-					animation-delay: 0ms !important;
-					animation-iteration-count: 1 !important;
 					transition-duration: 0.001ms !important;
 					scroll-behavior: auto !important;
 				}
 			}
-			main :is(.step, .exercise, .card-body, .ref-group) h3 { font-size: 1.125rem; }
 		</style>
 	</head>
 	<body>
@@ -704,143 +1185,250 @@ const railGuideCount = railPosts.filter((post) => isGuide(post)).length;
 		<Header />
 		<div class="home-wrap">
 			<main id="main">
-				<section class="hero" aria-labelledby="page-title">
-					<h1 id="page-title">Hermes Agent Tutorials</h1>
-					<p class="lede">Install Hermes Agent, start a session, and connect a chat gateway. Independent guides and interactive tools from the Toolbrain AI team.</p>
-					<pre class="install" aria-label="After installation"><code>hermes setup
-hermes doctor</code></pre>
-					<p class="install-note">Already installed? Configure your provider, then check the setup.</p>
-					<div class="hero-actions">
-						<a class="btn-primary" href="#beginner-path">Start the beginner path</a>
+				<!-- ── Masthead: the whole first job on one screen ── -->
+				<section class="mast" aria-labelledby="page-title">
+					<div class="mast-copy">
+						<div class="mast-bar" aria-hidden="true"></div>
+						<p class="kicker"><span class="prompt" aria-hidden="true">❯</span>Independent Hermes Agent tutorials</p>
+						<h1 id="page-title">Hermes Agent tutorials that end in a <span class="h1-accent">working agent</span></h1>
+						<p class="lede">
+							Install Hermes Agent, finish one real task in your first session, then connect the chat app you already use.
+							Each step says what you should see before you move on. Independent guides and interactive tools from the
+							Toolbrain AI team.
+						</p>
+						<div class="cta-row">
+							<a class="btn-primary" href="#beginner-path">Start the install path <span class="arrow" aria-hidden="true">↓</span></a>
+						</div>
+						<p class="facts">
+							<span class="fact">
+								<span class="live" aria-hidden="true"></span>
+								<span><span class="n">{releaseFacts}</span> {fmtDate(latestRelease.date)}</span>
+							</span>
+							<span class="fact"><span class="n">{allPosts.length}</span> tutorials</span>
+							<span class="fact"><span class="n">{counts.tools}</span> tools</span>
+							<span class="fact"><span class="n">{counts.plugins}</span> plugins</span>
+							<span class="fact">
+								<a
+									href="https://github.com/nousresearch/hermes-agent"
+									rel="nofollow noopener"
+									target="_blank"
+									aria-label={`${starsK}k stars on GitHub (opens in a new tab)`}
+								>
+									<span class="n">{starsK}k★</span> GitHub
+								</a>
+							</span>
+						</p>
 					</div>
-					<ul class="chips">
-						<li>
-							<a class="chip" href="/changelog/">{releaseChip}</a>
-						</li>
-						<li>
-							<a
-								class="chip"
-								href="https://github.com/nousresearch/hermes-agent"
-								rel="nofollow noopener"
-								target="_blank"
-								aria-label={`${starsK}k stars on GitHub (opens in a new tab)`}>{starsK}k★ on GitHub</a
-							>
-						</li>
-					</ul>
+
+					<div class="mast-aside">
+						<div class="term">
+							<div class="term-bar">
+								<span class="term-dot" aria-hidden="true"></span>
+								<span class="term-dot" aria-hidden="true"></span>
+								<span class="term-dot" aria-hidden="true"></span>
+								<span class="term-title">bash — after install</span>
+								<button class="copy-btn" type="button" id="copy-install" aria-label="Copy the two setup commands">Copy</button>
+							</div>
+							<pre aria-label="Setup commands to run after installing Hermes Agent"><code><span class="prompt" aria-hidden="true">$</span> hermes setup
+<span class="prompt" aria-hidden="true">$</span> hermes doctor</code></pre>
+							<p class="term-note">
+								After installing, run both. <code>hermes doctor</code> prints one line per check — read the lines that fail, then
+								follow the guide for that symptom.
+								<span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
+							</p>
+						</div>
+
+						<nav class="page-index" aria-label="On this page">
+							<p class="index-label">On this page</p>
+							<ol>
+								{pageIndex.map((it) => (
+									<li>
+										<a href={it.href}>
+											<span class="idx-num" aria-hidden="true">{it.n}</span>
+											<span>{it.label}</span>
+										</a>
+									</li>
+								))}
+							</ol>
+						</nav>
+					</div>
 				</section>
 
+				<!-- ── 01 Start here ── -->
 				<section class="section" id="beginner-path" aria-labelledby="beginner-heading">
-					<h2 id="beginner-heading">Start here: three steps to a working agent</h2>
-					<p class="section-note">Each step ends in something you can see on your own machine.</p>
+					<p class="eyebrow">01 — Start</p>
+					<div class="sec-head">
+						<h2 id="beginner-heading">Start here: three steps to a working agent</h2>
+					</div>
+					<p class="sec-note">Do these in order. Each step ends with something you can see on your own machine.</p>
 					<ol class="steps">
 						<li class="step">
-							<h3>Install and check</h3>
-							<p>Follow the <a href="https://hermes-agent.nousresearch.com/docs/getting-started/installation/">official installation instructions</a> for your platform. Then run the setup and diagnostic commands above.</p>
-							<p class="outcome">You will have a report that lists every check it performed.</p>
+							<span class="step-num" aria-hidden="true">step 01</span>
+							<h3>Install and verify</h3>
+							<p>Follow the official installation instructions for your platform, then run the two commands above. The doctor report lists every check it ran.</p>
+							<p class="outcome"><b>You should see</b>A report where each check says it passed.</p>
+							<a class="step-link" href="https://hermes-agent.nousresearch.com/docs/getting-started/installation/" rel="noopener">
+								Official installation instructions <span class="arrow" aria-hidden="true">↗</span>
+							</a>
 						</li>
 						<li class="step">
-							<h3>Start a first session</h3>
-							<p>Open a session and send one prompt — a question about your own files is enough.</p>
-							<p class="outcome">You will have a reply in the same window: that is one completed session.</p>
-						</li>
-						<li class="step">
+							<span class="step-num" aria-hidden="true">step 02</span>
 							<h3>Finish one real task</h3>
-							<p>Ask for something with an artefact: summarise a short paragraph you wrote or draft a message without sending it.</p>
-							<p class="outcome">You will have the file, summary, or message where you can open and check it.</p>
+							<p>Open a session and ask for something with an artefact: summarise a paragraph you wrote, or draft a message without sending it.</p>
+							<p class="outcome"><b>You should see</b>The file, summary, or draft where you can open and check it.</p>
+						</li>
+						<li class="step">
+							<span class="step-num" aria-hidden="true">step 03</span>
+							<h3>Connect a chat app</h3>
+							<p>Link Telegram, Discord, Slack, iMessage or WhatsApp, then send the agent the same task from that app.</p>
+							<p class="outcome"><b>You should see</b>A reply in the chat app you already use.</p>
 						</li>
 					</ol>
 				</section>
 
-				<section class="section" aria-labelledby="guides-heading">
-					<h2 id="guides-heading">Setup and usage guides</h2>
-					<p class="section-note">Six starting points, ordered by what readers open most. Reference material lives further down.</p>
-					<div class="grid">
-						{guides.map((g) => (
-							<a class="card" href={g.href}>
-								<span class="card-icon" set:html={g.icon} />
-								<div class="card-body">
-									<h3>{g.title}</h3>
-									<p>{g.desc}</p>
-								</div>
-							</a>
-						))}
-					</div>
-				</section>
-
+				<!-- ── 02 Solve a problem ── -->
 				<section class="section" aria-labelledby="problems-heading">
-					<h2 id="problems-heading">Solve a real problem</h2>
-					<p class="section-note">Symptom first, then the guide that addresses it, then what you should see afterwards.</p>
-					<div class="grid">
+					<p class="eyebrow">02 — Solve</p>
+					<div class="sec-head">
+						<h2 id="problems-heading">Solve a real problem</h2>
+					</div>
+					<p class="sec-note">Symptom first, then the guide that addresses it, then what you should see afterwards.</p>
+					<div class="problem-list">
 						{problems.map((p) => (
-							<a class="card" href={p.href}>
-								<div class="card-body">
-									<h3>{p.symptom}</h3>
-									<p class="problem-guide">Guide: {p.guide}</p>
-									<p class="problem-result"><strong>Result:</strong> {p.result}</p>
-								</div>
+							<a class="problem" href={p.href}>
+								<h3>{p.symptom}</h3>
+								<span class="p-guide"><span class="p-label">Guide</span>{p.guide}</span>
+								<span class="p-result"><span class="p-label">After</span>{p.result}</span>
 							</a>
 						))}
 					</div>
 				</section>
 
-				<section class="section" aria-labelledby="utilities-heading">
-					<h2 id="utilities-heading">Interactive utilities</h2>
-					<p class="section-note">Three small tools that run in the page: build a cron expression, draft a SKILL.md, size a prompt budget.</p>
-					<div class="grid">
-						{utilities.map((u) => (
-							<a class="card" href={u.href}>
-								<div class="card-body">
-									<h3>{u.title}</h3>
-									<p>{u.desc}</p>
-								</div>
-							</a>
-						))}
+				<!-- ── 03 Guides as a contents list ── -->
+				<section class="section" aria-labelledby="guides-heading">
+					<p class="eyebrow">03 — Read</p>
+					<div class="sec-head">
+						<h2 id="guides-heading">Setup and usage guides</h2>
 					</div>
-				</section>
-
-				<section class="section" aria-labelledby="exercises-heading">
-					<h2 id="exercises-heading">Practical exercises</h2>
-					<p class="section-note">Four things to do once, each with a line you can tick off at the end.</p>
-					<ol class="exercises">
-						{exercises.map((ex) => (
-							<li class="exercise">
-								<h3>{ex.title}</h3>
-								<p>{ex.task}</p>
-								<p class="check"><strong>Check:</strong> {ex.check}</p>
+					<p class="sec-note">
+						The six starting points readers open most, ordered by Search Console clicks for the 12 months to 11 Dec 2026.
+						Reference material sits at the bottom of this page.
+					</p>
+					<ol class="toc">
+						{guides.map((g, i) => (
+							<li>
+								<a class="toc-row" href={g.href}>
+									<span class="toc-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+									<span class="toc-main">
+										<h3>
+											{g.title}
+											{g.flag && <span class="flag">{g.flag}</span>}
+										</h3>
+										<p>{g.desc}</p>
+									</span>
+								</a>
 							</li>
 						))}
 					</ol>
 				</section>
 
-				{railPosts.length > 0 && (
-					<section class="section" aria-labelledby="latest-heading">
-						<h2 id="latest-heading">Latest tutorials</h2>
-						<p class="section-note">
-							Newest {railPosts.length} posts{railGuideCount > 0 ? ` — ${railGuideCount} of them step-by-step guides` : ''}.
-						</p>
-						<div class="grid">
-							{railPosts.map((post) => (
-								<a class="card" href={`/blog/${post.id}/`}>
-									<div class="card-body">
-										<p class="post-meta">
-											<FormattedDate date={post.data.pubDate} />
-											<span class="type-label">{typeLabel(post)}</span>
-										</p>
-										<h3>{post.data.title}</h3>
-										<p>{post.data.description}</p>
-									</div>
-								</a>
-							))}
+				<!-- ── 04 Latest tutorials + current changes ── -->
+				<section class="section band" aria-label="Latest tutorials and current changes">
+					<div class="band-col" aria-labelledby="latest-heading">
+						<p class="eyebrow">04 — Latest</p>
+						<div class="sec-head">
+							<h2 id="latest-heading">Latest tutorials</h2>
+							<a class="head-link" href="/blog">All {allPosts.length} tutorials <span aria-hidden="true">→</span></a>
 						</div>
-						<p class="view-all">
-							<a class="btn-secondary" href="/blog">View all tutorials →</a>
-						</p>
-					</section>
-				)}
+						<p class="sec-note">Newest published posts, newest first.</p>
+						{latestPosts.length > 0 && (
+							<ul class="post-rows">
+								{latestPosts.map((post) => (
+									<li class="post-row">
+										<a href={`/blog/${post.id}/`}>
+											<p class="post-meta">
+												<FormattedDate date={post.data.pubDate} />
+												<span>{typeLabel(post)}</span>
+											</p>
+											<h3>{post.data.title}</h3>
+											<p class="post-desc">{post.data.description}</p>
+										</a>
+									</li>
+								))}
+							</ul>
+						)}
+					</div>
 
+					<div class="band-col" id="current-changes" aria-labelledby="changes-heading">
+						<p class="eyebrow">Changes</p>
+						<div class="sec-head">
+							<h2 id="changes-heading">Current changes</h2>
+							<a class="head-link" href="/changelog/">Full changelog <span aria-hidden="true">→</span></a>
+						</div>
+						<p class="sec-note">Stable releases, newest first. Nightly canary builds stay on the changelog page.</p>
+						<ul class="release-rows">
+							{releaseStrip.map((rel) => (
+								<li class="release-row">
+									<a href={`/changelog/${releaseAnchor(rel.version)}`}>
+										<span class="rel-top">
+											<span class="rel-ver">{rel.version}</span>
+											<span class="rel-date">{fmtDate(rel.date)}{rel.prs ? ` · ${rel.prs} PRs` : ''}</span>
+										</span>
+										<span class="rel-sum">{clamp(rel.summary, 165)}</span>
+									</a>
+								</li>
+							))}
+						</ul>
+					</div>
+				</section>
+
+				<!-- ── 05 Practice ── -->
+				<section class="section" aria-labelledby="utilities-heading">
+					<p class="eyebrow">05 — Practice</p>
+					<div class="sec-head">
+						<h2 id="utilities-heading">Tools that run in the page</h2>
+					</div>
+					<p class="sec-note">Three small tools that run in your browser: build a cron expression, draft a SKILL.md, size a prompt budget.</p>
+					<ul class="tool-list">
+						{utilities.map((u) => (
+							<li class="tool-row">
+								<a href={u.href}>
+									<span class="tool-tag">{u.label}</span>
+									<span class="tool-copy">
+										<h3>{u.title}</h3>
+										<p>{u.desc}</p>
+									</span>
+									<span class="tool-go" aria-hidden="true">open →</span>
+								</a>
+							</li>
+						))}
+					</ul>
+				</section>
+
+				<section class="section" aria-labelledby="exercises-heading">
+					<div class="sec-head">
+						<h2 id="exercises-heading">Practical exercises</h2>
+					</div>
+					<p class="sec-note">Four things to do once, each with a line you can tick off at the end.</p>
+					<ol class="exercises">
+						{exercises.map((ex, i) => (
+							<li class="exercise">
+								<span class="ex-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+								<h3>{ex.title}</h3>
+								<p>{ex.task}</p>
+								<p class="check"><b>Check</b>{ex.check}</p>
+							</li>
+						))}
+					</ol>
+				</section>
+
+				<!-- ── 06 Reference hub ── -->
 				<section class="section" aria-labelledby="reference-heading">
-					<h2 id="reference-heading">Reference hub</h2>
-					<p class="section-note">One hop to every catalog and runtime surface. Release notes live in the changelog, linked at the top of this page.</p>
+					<p class="eyebrow">06 — Reference</p>
+					<div class="sec-head">
+						<h2 id="reference-heading">Reference hub</h2>
+					</div>
+					<p class="sec-note">One hop to every catalog and runtime surface. Release notes live in the changelog.</p>
 					<div class="ref-groups">
 						{refGroups.map((group) => (
 							<div class="ref-group">
@@ -862,5 +1450,44 @@ hermes doctor</code></pre>
 			</main>
 		</div>
 		<Footer />
+
+		<script is:inline>
+			(function () {
+				var btn = document.getElementById('copy-install');
+				var status = document.getElementById('copy-status');
+				if (!btn) return;
+				var text = 'hermes setup\nhermes doctor';
+				var done = function () {
+					btn.textContent = 'Copied';
+					if (status) status.textContent = 'Commands copied to the clipboard.';
+					setTimeout(function () {
+						btn.textContent = 'Copy';
+						if (status) status.textContent = '';
+					}, 2200);
+				};
+				btn.addEventListener('click', function () {
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(text).then(done, function () {
+							if (status) status.textContent = 'Press Ctrl+C in the block to copy.';
+						});
+						return;
+					}
+					var ta = document.createElement('textarea');
+					ta.value = text;
+					ta.setAttribute('readonly', '');
+					ta.style.position = 'absolute';
+					ta.style.left = '-9999px';
+					document.body.appendChild(ta);
+					ta.select();
+					try {
+						document.execCommand('copy');
+						done();
+					} catch (e) {
+						if (status) status.textContent = 'Press Ctrl+C in the block to copy.';
+					}
+					document.body.removeChild(ta);
+				});
+			})();
+		</script>
 	</body>
 </html>
