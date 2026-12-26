@@ -111,7 +111,14 @@ const structuredData = [
       <script type="application/ld+json" set:html={JSON.stringify(node)} />
     ))}
     <style>
-      .wrap { max-width: min(1240px, 94vw); margin: 0 auto; padding: 0 0 4rem; }
+      /* Match the homepage shell exactly: it is the site's widest page, so its
+         gutters are the reference edge at every breakpoint. Horizontal padding
+         is dropped from main so the gutter is not counted twice; vertical
+         spacing still comes from the global rule. */
+      main { padding-left: 0; padding-right: 0; }
+      .wrap { width: min(100% - clamp(2rem, 5vw, 4rem), 1280px); margin: 0 auto; padding: 0 0 4rem; }
+      @media (min-width: 1440px) { .wrap { width: min(100% - 5rem, 1360px); } }
+      @media (min-width: 1700px) { .wrap { width: min(100% - 6rem, 1500px); } }
 
       /* ── Intro ───────────────────────────────────────────────── */
       .intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem 2rem; padding: 0.2rem 0 1rem; }
