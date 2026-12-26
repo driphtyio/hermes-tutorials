@@ -49,17 +49,11 @@ const typeLabel = (entry: any): string => {
 	return 'Tutorial';
 };
 
-// Six starting points, ordered by Google Search Console clicks for the 12
-// months to 2026-12-11 (see .baselines/gsc-pages-20261211.json):
-// gateway-setup 114, multi-agent-setup 82, commands-reference 40,
-// getting-started 15, provider-setup 15, memory-profiles 7. desktop-webapp
-// is not in that export and sits last rather than being ranked on guesswork.
 const guides = [
 	{
-		title: 'Gateway — messaging setup',
-		desc: 'Connect one chat account — Telegram, Discord, Slack, iMessage or WhatsApp — and message your agent from that app.',
-		href: '/blog/gateway-setup/',
-		flag: 'Messaging',
+		title: 'Getting started',
+		desc: 'Install the CLI, run a first session, and see the output each step should produce.',
+		href: '/blog/getting-started/',
 	},
 	{
 		title: 'Multi-agent setup',
@@ -72,9 +66,10 @@ const guides = [
 		href: '/blog/commands-reference/',
 	},
 	{
-		title: 'Getting started',
-		desc: 'Install the CLI, run a first session, and see the output each step should produce.',
-		href: '/blog/getting-started/',
+		title: 'Gateway — messaging setup',
+		desc: 'Connect one chat account — Telegram, Discord, Slack, iMessage or WhatsApp — and message your agent from that app.',
+		href: '/blog/gateway-setup/',
+		flag: 'Messaging',
 	},
 	{
 		title: 'Providers — setup guide',
@@ -229,7 +224,6 @@ const websiteSchema = {
 			'@id': `${siteBase}#guides`,
 			name: 'Hermes Agent setup and usage guides',
 			numberOfItems: guides.length,
-			itemListOrder: 'https://schema.org/ItemListOrderDescending',
 			itemListElement: guides.map((g, i) => ({
 				'@type': 'ListItem',
 				position: i + 1,
@@ -1320,7 +1314,7 @@ const websiteSchema = {
 						<h2 id="guides-heading">Setup and usage guides</h2>
 					</div>
 					<p class="sec-note">
-						The six starting points readers open most, ordered by Search Console clicks for the 12 months to 11 Dec 2026.
+						New to Hermes Agent? Choose Getting started. Otherwise, jump to the task you need.
 						Reference material sits at the bottom of this page.
 					</p>
 					<ol class="toc">
