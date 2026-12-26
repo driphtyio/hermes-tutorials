@@ -24112,6 +24112,110 @@
       "notes": "8/8 lanes produced a draft. Canonical per-file judge (body-only): mimo 9.10/0.38 PASS, deepseek 8.98/0.88 FAIL(spread), gpt-6-luna 8.75/0.50 PASS, claude-haiku 8.60/0.00 PASS, glm-5.3-flash 8.38/1.00 FAIL, muse-ember 8.30/0.50 FAIL(unsupported), minimax 6.78/4.62 FAIL, hy4 5.82/5.50 FAIL. Dossier = first-party CLI probe (R2) + official CLI reference + third-party reference + kanban docs. Verifier initially rejected 2 claims and needs_validation 1; all three were phrasing/scope overreach and were reworded from the dossier, then re-judged/re-QA'd/re-verified to 6/6 confirmed.",
       "word_count": 952,
       "external_sources": 8
+    },
+    {
+      "match_id": "arena-hermes-emergency-stop",
+      "date": "2026-12-26",
+      "topic": "hermes pause / hermes resume — the global emergency stop: what it holds, what it does not, and how to recover",
+      "slug": "hermes-emergency-stop",
+      "winner": "mimo-v2.6-flash",
+      "ship_override": false,
+      "winner_selection": "canonical per-file judge mean on final bytes",
+      "judge_model": "qwen3.7-flash",
+      "plan_model": "gpt-6.2-sol",
+      "orchestrator": null,
+      "final_judge_mean": 8.617,
+      "results": [
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "canonical_mean": 9.05,
+          "canonical_spread": 0.0,
+          "gate": "PASS",
+          "words": 2228,
+          "score": 8.617,
+          "qa_verdict": "PASS",
+          "note": "winner; final-bytes re-judge 8.62/0.00",
+          "word_count": 2204,
+          "external_sources": 4,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-26-hermes-emergency-stop/arena-hermes-emergency-stop/opencode-go-mimo-v2.6-flash.mdx",
+          "rank": 1
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "canonical_mean": 9.05,
+          "canonical_spread": 0.12,
+          "gate": "PASS",
+          "note": "body H1 defect; not selected",
+          "word_count": 1569,
+          "external_sources": 3,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-26-hermes-emergency-stop/arena-hermes-emergency-stop/vibe-glm-5.3-flash.mdx",
+          "rank": 2
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "canonical_mean": 9.0,
+          "canonical_spread": 0.0,
+          "gate": "PASS",
+          "word_count": 2494,
+          "external_sources": 4,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-26-hermes-emergency-stop/arena-hermes-emergency-stop/vibe-deepseek-v4.1-flash.mdx",
+          "rank": 3
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opendesign",
+          "canonical_mean": 8.98,
+          "canonical_spread": 0.0,
+          "gate": "PASS",
+          "word_count": 1823,
+          "external_sources": 4,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-26-hermes-emergency-stop/arena-hermes-emergency-stop/opendesign-minimax-m3.1-flash.mdx",
+          "rank": 4
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "batch_mean": 9.05,
+          "batch_gate": "PASS",
+          "word_count": null,
+          "external_sources": null,
+          "rank": 5
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "tokenharbor",
+          "batch_mean": 8.23,
+          "batch_gate": "PASS",
+          "word_count": null,
+          "external_sources": null,
+          "rank": 6
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "batch_mean": 8.47,
+          "batch_gate": "PASS",
+          "word_count": null,
+          "external_sources": null,
+          "rank": 7
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "batch_mean": 8.18,
+          "batch_gate": "FAIL",
+          "note": "spread 0.88 noisy",
+          "word_count": null,
+          "external_sources": null,
+          "rank": 8
+        }
+      ],
+      "notes": "",
+      "word_count": 2204,
+      "external_sources": 4
     }
   ],
   "leaderboard": [
