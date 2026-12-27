@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 110
+    "total_matches": 112
   },
   "model_pool": [
     {
@@ -24216,6 +24216,85 @@
       "notes": "",
       "word_count": 2204,
       "external_sources": 4
+    },
+    {
+      "match_id": "arena-hermes-110-release-migration",
+      "date": "2026-12-27",
+      "topic": "Hermes Agent v1.1.0 (Marquee) and v1.1.1 migration guide: changed defaults, breaking changes, config keys to keep, and the Mobile sign-in fix",
+      "slug": "hermes-110-release-migration",
+      "winner": "gpt-6-luna",
+      "ship_override": false,
+      "winner_selection": "canonical per-file judge mean on final bytes",
+      "judge_model": "qwen3.7-flash",
+      "plan_model": "gpt-6.2-sol",
+      "orchestrator": null,
+      "final_judge_mean": 8.6,
+      "notes": "8/8 lanes produced drafts. 4 drafts passed the batch gate; gpt-6-luna (9.32/0.45) and minimax-m3.1-flash (9.23/0.50) were placeholder-free; minimax carried a body H1 and was not selected. Final bytes judged 8.60/0.125, QA PASS (glm-5.3), verifier 5/5 confirmed (claude family, tokenharbor->opencode-go). Defaults table pairs the v1.0.2 probe baseline with Marquee's documented changes.",
+      "word_count": 1469,
+      "external_sources": 6,
+      "results": [
+        {
+          "model": "gpt-6-luna",
+          "provider": "openai-codex",
+          "canonical_mean": 8.6,
+          "canonical_spread": 0.125,
+          "batch_mean": 9.32,
+          "gate": "PASS",
+          "words": 1442,
+          "score": 8.6,
+          "qa_verdict": "PASS",
+          "note": "winner; final-bytes canonical judge 8.60/0.13"
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opendesign (served by tokenharbor)",
+          "batch_mean": 9.23,
+          "batch_gate": "PASS",
+          "note": "body H1 defect; not selected"
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "batch_mean": 9.28,
+          "batch_gate": "PASS",
+          "note": "NEEDS_RESEARCH placeholder mention; ineligible"
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "batch_mean": 9.05,
+          "batch_gate": "PASS",
+          "note": "NEEDS_RESEARCH placeholder mention; ineligible"
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "batch_mean": 9.1,
+          "batch_gate": "FAIL",
+          "note": "spread 0.88 noisy; NEEDS_RESEARCH placeholder mention"
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "batch_mean": 8.87,
+          "batch_gate": "FAIL",
+          "note": "spread 0.7 noisy; body H1"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "batch_mean": 8.85,
+          "batch_gate": "FAIL",
+          "note": "spread 0.62; TWO NEEDS_RESEARCH links"
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "batch_mean": 8.78,
+          "batch_gate": "FAIL",
+          "note": "spread 1.00; body H1; 3 NEEDS_RESEARCH markers"
+        }
+      ]
     }
   ],
   "leaderboard": [
@@ -24561,8 +24640,8 @@
       "rank": 31
     }
   ],
-  "last_updated": "2026-12-25",
-  "total_matches": 110,
+  "last_updated": "2026-12-27",
+  "total_matches": 112,
   "retired_models": [
     {
       "model": "mimo-v2.5",
