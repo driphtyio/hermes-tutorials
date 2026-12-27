@@ -222,9 +222,7 @@ For audit or read-back, the GitHub REST API provides `GET /repos/{owner}/{repo}/
 curl -L \
   -H "Accept: application/vnd.github+json" \
   -H "Authorization: Bearer <YOUR-TOKEN>" \
-  -H "X-GitHub-Api-Version: 2026-03-10" \
-  https://api.github.com/repos/OWNER/REPO/pulls/PULL_NUMBER/reviews?per_page=30&page=1
-```
+  -H "X-GitHub-Api-Version: 2026-03-10" \```
 
 The `per_page` parameter defaults to `30` with a maximum of `100`, and `page` defaults to `1`. The response can include a review object with `"state": "APPROVED"`. Fine-grained tokens need "Pull requests" repository permissions (read); public resources can be requested unauthenticated. This REST path is useful as a read/audit surface after the CLI submits a review.
 

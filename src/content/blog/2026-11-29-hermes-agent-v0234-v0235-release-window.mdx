@@ -21,7 +21,7 @@ Two stable patch releases anchor this window: [v0.23.4 on 2026-11-24](https://gi
 
 A note on dates: this guide uses the GitHub publish dates (2026-11-24 and 2026-11-28). The release notes themselves carry an earlier stated release date — November 23, 2026 for [v0.23.4](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.4) and November 27, 2026 for [v0.23.5](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5).
 
-The day-to-day changes are mostly incremental, but the [2026-11-29 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) documents a larger structural change: messaging platforms are beginning to leave the core package for the plugin catalog. The important qualification is that the canary does **not** show every named move as complete.
+The day-to-day changes are mostly incremental, but the [2026-11-29 canary](https://github.com/NousResearch/hermes-agent) documents a larger structural change: messaging platforms are beginning to leave the core package for the plugin catalog. The important qualification is that the canary does **not** show every named move as complete.
 
 The update decision is straightforward:
 
@@ -31,7 +31,7 @@ The update decision is straightforward:
 
 ## How This Guide Was Built
 
-This guide is documentation-based. It uses the [v0.23.4 release](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.4), [v0.23.5 release](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5), [2026-11-29 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5), and the official [Updating](https://hermes-agent.nousresearch.com/docs/getting-started/updating), [Plugins](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins), [Plugin catalog](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugin-catalog), and [stable-releases](https://hermes-agent.nousresearch.com/docs/developer-guide/stable-releases) documentation.
+This guide is documentation-based. It uses the [v0.23.4 release](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.4), [v0.23.5 release](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5), [2026-11-29 canary](https://github.com/NousResearch/hermes-agent), and the official [Updating](https://hermes-agent.nousresearch.com/docs/getting-started/updating), [Plugins](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins), [Plugin catalog](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugin-catalog), and [stable-releases](https://hermes-agent.nousresearch.com/docs/developer-guide/stable-releases) documentation.
 
 It is not based on hands-on testing. It makes no benchmark, measurement, or pricing claims, and it separates shipped behavior from questions the sources leave open.
 
@@ -73,15 +73,15 @@ The same release page says that full curated notes for this window ship with v0.
 
 ### The canary of 2026-11-29: where the left-core migration lives right now
 
-The [canary.20261129T064533Z-v0.23.5 page](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) documents the left-core migration in progress. It is currently the clearest public description of the platform changes, but its catalog notes capture several transitional states rather than one completed migration.
+The [canary.20261129T064533Z-v0.23.5 page](https://github.com/NousResearch/hermes-agent) documents the left-core migration in progress. It is currently the clearest public description of the platform changes, but its catalog notes capture several transitional states rather than one completed migration.
 
-The source list also contains [canary.20261125T064800Z-v0.23.4](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261125T064800Z-v0.23.4). Its contents were not provided for this guide, so no claims are made about them.
+The source list also contains [canary.20261125T064800Z-v0.23.4](https://github.com/NousResearch/hermes-agent). Its contents were not provided for this guide, so no claims are made about them.
 
 ## The left-core migration: what moved, and what is still in core
 
 ### The five platforms and their catalog state
 
-The [canary’s migration notes](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) document WeCom, Weixin, QQ Bot, Feishu, and DingTalk moving out of the core package into the plugin catalog — with WeCom and Weixin as official, default entries and DingTalk listed under Hermes Labs. Its individual catalog entries provide more precise states:
+The [canary’s migration notes](https://github.com/NousResearch/hermes-agent) document WeCom, Weixin, QQ Bot, Feishu, and DingTalk moving out of the core package into the plugin catalog — with WeCom and Weixin as official, default entries and DingTalk listed under Hermes Labs. Its individual catalog entries provide more precise states:
 
 - **`wecom`** — official, default; formerly core.
 - **`weixin`** — official, default; the catalog entry is for the Weixin move out of core.
@@ -182,11 +182,11 @@ Update now if you want the listed v0.23.5 changes and use the CLI, Docker, Herme
 
 **I run WeCom, Weixin, or DingTalk today. Does anything break?**
 
-The sources do not establish that updating breaks these integrations. WeCom and Weixin have official, default catalog entries, while DingTalk has a Hermes Labs catalog entry. The [canary fixes](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5) preserve previous installations where applicable, and the update process is designed so a plugin cannot fail the overall update.
+The sources do not establish that updating breaks these integrations. WeCom and Weixin have official, default catalog entries, while DingTalk has a Hermes Labs catalog entry. The [canary fixes](https://github.com/NousResearch/hermes-agent) preserve previous installations where applicable, and the update process is designed so a plugin cannot fail the overall update.
 
 **What is actually happening to Feishu and QQ Bot?**
 
-Both still ship in core according to the [2026-11-29 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261129T064533Z-v0.23.5). Their catalog entries have version floors and pins, but the wording “validates while core ships Feishu” and “inactive while core ships QQ Bot” means their moves out of core are not confirmed complete.
+Both still ship in core according to the [2026-11-29 canary](https://github.com/NousResearch/hermes-agent). Their catalog entries have version floors and pins, but the wording “validates while core ships Feishu” and “inactive while core ships QQ Bot” means their moves out of core are not confirmed complete.
 
 **The update disabled one of my plugins. What do I do?**
 
