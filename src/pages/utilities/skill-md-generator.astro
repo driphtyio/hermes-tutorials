@@ -17,7 +17,7 @@ const jsonLd = {
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title="SKILL.md Generator — hermes-tutorials.dev" description="Turn a form into a valid Hermes Agent SKILL.md: frontmatter, tags, config keys and the recommended section order. Free, and everything runs client-side in your browser." />
+    <BaseHead title="SKILL.md Generator — hermes-tutorials.dev" description="Turn a form into a valid Hermes Agent SKILL.md: frontmatter, tags, config keys and the recommended section order. Free, and everything runs client-side in your browser." themeSwitch />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <style>
       .tool { max-width: var(--grid-width); margin: 0 auto; color: var(--text-primary); }
@@ -44,7 +44,7 @@ const jsonLd = {
       .btns { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }
       button { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 0.5rem 1rem; cursor: pointer; font: inherit; }
       button:hover { border-color: var(--accent); }
-      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
       button.primary:hover { background: var(--accent-dark); }
       textarea.out { min-height: 520px; resize: vertical; font-size: 0.8rem; line-height: 1.55; white-space: pre; overflow-x: auto; }
       .charwrap { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
@@ -68,10 +68,15 @@ const jsonLd = {
       .links a { color: var(--accent-light); }
       .links li { margin-bottom: 0.4rem; }
       .small { font-size: 0.85rem; }
+      /* .count is a static span, so its scoped rules reach it. The .checks li
+         icons are built in JS and carry no scope id, so their colors never
+         applied in either theme — they inherit readable body ink instead. */
+      html[data-theme="light"] .count.bad { color: #a8321f; }
+      html[data-theme="light"] .count.good { color: #166534; }
     </style>
   </head>
   <body>
-    <Header />
+    <Header themeToggle />
     <main>
       <div class="tool">
         <p class="note"><a href="/utilities/">← All utilities</a></p>

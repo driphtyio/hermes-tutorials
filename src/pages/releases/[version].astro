@@ -21,12 +21,16 @@ export function getStaticPaths() {
       : changelog.findIndex((e) => e.version === version);
     return {
       params: { version: version.replace(/\./g, '-') },
-      props: { entry: changelog[i], newer: changelog[i - 1] ?? null, older: changelog[i + 1] ?? null },
+      props: { entry: changelog[i], newer: changelog[i - 1] ?? null, older: changelog[i + 1] ?? null, pilot },
     };
   });
 }
 
-const { entry, newer, older } = Astro.props;
+const { entry, newer, older, pilot } = Astro.props;
+// Older/newer neighbours may not be pilot pages; fall back to their /changelog/#anchor entry.
+const releaseHref = (e) => pilot.includes(e.version)
+  ? `/releases/${e.version.replace(/\./g, '-')}/`
+  : `/changelog/#v${e.version.replace(/^v/i, '').replace(/\./g, '-')}`;
 const title = `Hermes Agent ${entry.version} Release Notes${entry.codename ? ` — ${entry.codename}` : ''}`;
 const lead = entry.summary.replace(/<[^>]+>/g, '').slice(0, 120).trim();
 const description = `${entry.version} released ${entry.date}. ${lead}`.slice(0, 158);
@@ -37,10 +41,10 @@ const recent = entry.date >= NOTES_CUTOFF;
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={`${title} (${entry.date})`} description={description} />
+    <BaseHead title={`${title} (${entry.date})`} description={description} themeSwitch />
   </head>
   <body>
-    <Header />
+    <Header themeToggle />
     <main class="wrap">
       <p class="crumb"><a href="/changelog/">← All releases</a></p>
       <h1>Hermes Agent {entry.version} Release Notes</h1>
@@ -67,8 +71,8 @@ const recent = entry.date >= NOTES_CUTOFF;
       </section>
 
       <nav class="pager">
-        {older && <a href={`/releases/${older.version.replace(/\./g, '-')}/`}>← {older.version} ({older.date})</a>}
-        {newer && <a class="next" href={newer.version === changelog[0].version ? '/changelog/' : `/releases/${newer.version.replace(/\./g, '-')}/`}>{newer.version} ({newer.date}) →</a>}
+        {older && <a href={releaseHref(older)}>← {older.version} ({older.date})</a>}
+        {newer && <a class="next" href={newer.version === changelog[0].version ? '/changelog/' : releaseHref(newer)}>{newer.version} ({newer.date}) →</a>}
       </nav>
     </main>
     <Footer />
@@ -87,7 +91,7 @@ const recent = entry.date >= NOTES_CUTOFF;
   .notes :global(h2) { font-size: 1.75rem; margin: 1.8rem 0 0.6rem; }
   .notes :global(ul) { padding-left: 1.2rem; }
   .notes :global(li) { margin: 0.35rem 0; }
-  .notes :global(code) { font-size: 0.88em; padding: 0.12em 0.35em; border-radius: 4px; background: rgba(255,255,255,0.06); }
+  .notes :global(code) { font-size: 0.88em; padding: 0.12em 0.35em; border-radius: 4px; background: var(--code-inline-bg); }
   .notes :global(a) { color: var(--accent-light); }
   .links { margin-top: 2.5rem; border-top: 1px solid var(--border-light); padding-top: 1.2rem; }
   .links h2 { font-size: 1.35rem; margin: 0 0 0.6rem; }

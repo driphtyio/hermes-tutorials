@@ -1,0 +1,193 @@
+What stops—and what doesn’t. `hermes pause` holds new work without killing work already running; verify the stop, then resume and check what happened to due jobs. The probe ran on Hermes Agent v1.0.2 (2026.9.24). As documented behavior, the global stop holds new cron fires from every door—built-in cron ticker, managed-cron webhook fires, and misfire catch-up—plus kanban dispatch and new gateway turns, including interactive CLI, TUI, and Desktop turns; each held surface shows "Hermes is paused" with the reason and "run `hermes resume`" ([official CLI reference](https://hermes-agent.nousresearch.com/docs/reference/cli-commands), [cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron)). Turns already running finish; in-flight work is never killed.
+
+Documented cron exceptions matter before you reach for the emergency stop: explicit manual runs (`hermes cron run`, the dashboard's Trigger button) are an operator override and still execute while paused. `hermes pause` suppresses future fires; when a cron run is already in flight, `hermes cron cancel` is the command that stops that live run, with its schedule untouched ([cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron), [probe `hermes cron --help`](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)).
+
+## Engage and confirm
+
+First, know the install and the CLI surface. The probe transcript recorded this version output ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ hermes --version
+Hermes Agent v1.0.2 (2026.9.24) · stable · local 750c82d8c6ea
+Install directory: /home/techgeek/.hermes/hermes-agent
+Install method: git
+Python: 3.14.9
+OpenAI SDK: 2.54.0
+Update available — run 'hermes update'
+exit=0
+
+$ hermes pause --help
+usage: hermes pause [-h] [--reason REASON]
+
+Engage the global emergency stop. Halts NEW work only — cron dispatch, kanban
+dispatch, and new gateway turns — until `hermes resume`. Interactive CLI, TUI
+and Desktop turns are gateway turns, so they are held too: each gets "Hermes
+is paused" with the reason. Turns already running finish; in-flight work is
+never killed.
+
+options:
+  -h, --help       show this help message and exit
+  --reason REASON  Optional reason stored in the sentinel and shown to users
+```
+
+Before any pause, there was no sentinel at `~/.hermes/ESTOP`; `ls` exited 2. The exact pause command created `/home/techgeek/.hermes/ESTOP` as JSON with `engaged_at` and `reason`, and exited 0 ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ ls ~/.hermes/ESTOP  (before any pause)
+ls: cannot access '/home/techgeek/.hermes/ESTOP': No such file or directory
+exit=2
+
+$ hermes pause --reason "probe: blog audit 2026-12-26"
+⏸️  Hermes paused — reason: probe: blog audit 2026-12-26
+    sentinel: /home/techgeek/.hermes/ESTOP
+    Cron dispatch, kanban dispatch, and new gateway turns (messaging and interactive
+    CLI, TUI and Desktop turns alike) are on hold. In-flight work keeps running.
+    Run `hermes resume` to lift the pause.
+exit=0
+
+$ cat ~/.hermes/ESTOP
+{
+  "engaged_at": "2026-12-26T16:02:45.394663+00:00",
+  "reason": "probe: blog audit 2026-12-26"
+}
+exit=0
+```
+
+The absolute `/home/techgeek/.hermes/ESTOP` path is probe-specific; the walkthrough commands use `~/.hermes/ESTOP`.
+
+Pausing again while engaged did not lift the stop. It rewrote the reason and reported "Still paused" ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ hermes pause --reason "second attempt while paused"
+⏸️  Still paused — reason: second attempt while paused
+    sentinel: /home/techgeek/.hermes/ESTOP
+    Cron dispatch, kanban dispatch, and new gateway turns (messaging and interactive
+    CLI, TUI and Desktop turns alike) are on hold. In-flight work keeps running.
+    Run `hermes resume` to lift the pause.
+exit=0
+```
+
+In that paused state, `hermes status` confirmed the global stop and carried the updated reason ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ hermes status  (paused indicator)
+
+┌─────────────────────────────────────────────────────────┐
+│                 ☤ Hermes Agent Status                  │
+└─────────────────────────────────────────────────────────┘
+
+⏸️  PAUSED (global emergency stop — reason: second attempt while paused; `hermes resume` to lift)
+
+  Model:        anthropic/claude-opus-5.5
+  Provider:     custom:vercel-ai-gateway
+  Providers:    openrouter, Token Harbor, Hugging Face, OpenCode Go, Nous Portal, OpenRouter, Z.AI / GLM, Mistral Vibe (Code mode, plan quota), NVIDIA NIM, ChatGPT or Codex Subscription, Vercel AI Gateway, codebuddy, zai, Xiaomi MiMo, Kilo AI Gateway, Vercel Token Pass, CrowLLM (metered gateway), orcarouter, OpenDesign (vela gateway), DeepRelay (plan-covered gateway), refuseless, Groq, Antseed (P2P local gateway), DeepSeek, Yeta AI (platform.yeta.ai), Mistral AI (La Plateforme), OpenKodo (Lite allowance), OpenKodo (curl shim, opt-in), anyrouter, vercel-ai-gateway
+  Gateway:      ✓ running
+  Platforms:    Telegram
+  Jobs:         173 active, 190 total
+
+  Run 'hermes status --full' for every section
+```
+
+Empty-sentinel fail-safe: an empty file created with `touch ~/.hermes/ESTOP` still counted as engaged. `hermes pause` reported "Still paused", and `hermes resume` lifted it ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ touch ~/.hermes/ESTOP   (empty/corrupt sentinel, fail-safe check)
+-rw-r--r-- 1 techgeek techgeek 0 Dec 26 08:03 /home/techgeek/.hermes/ESTOP
+
+$ hermes pause   (reports engaged state for the empty sentinel)
+⏸️  Still paused
+    sentinel: /home/techgeek/.hermes/ESTOP
+    Cron dispatch, kanban dispatch, and new gateway turns (messaging and interactive
+    CLI, TUI and Desktop turns alike) are on hold. In-flight work keeps running.
+    Run `hermes resume` to lift the pause.
+exit=0
+
+$ hermes resume
+▶️  Hermes resumed — dispatch picks up on the next tick.
+exit=0
+
+$ ls ~/.hermes/ESTOP  (final)
+ls: cannot access '/home/techgeek/.hermes/ESTOP': No such file or directory
+exit=2
+```
+
+## The failure mode: a held CLI turn, then recovery
+
+While paused, the documented one-shot probe command was refused with exit 2 and named the active reason. After `hermes resume`, the sentinel was gone, and the identical command returned `alive` with exit 0 ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ hermes -z "reply with exactly: alive"
+⏸️ Hermes is paused (second attempt while paused). New work is on hold; run `hermes resume` to pick things back up.
+exit=2
+
+$ hermes resume
+▶️  Hermes resumed — dispatch picks up on the next tick.
+exit=0
+
+$ ls ~/.hermes/ESTOP  (after resume)
+ls: cannot access '/home/techgeek/.hermes/ESTOP': No such file or directory
+exit=2
+
+$ hermes -z "reply with exactly: alive"
+alive
+exit=0
+```
+
+Resuming an unpaused install is not an error; `hermes resume` reported no sentinel and exited 0 ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ hermes resume  (when not paused)
+Hermes is not paused (no sentinel at /home/techgeek/.hermes/ESTOP).
+exit=0
+```
+
+That failure-and-recovery pair proves the CLI one-shot turn was held, not that cron or kanban behavior was tested. The CLI reference documents interactive CLI, TUI, and Desktop turns as gateway turns held by the same global stop ([official CLI reference](https://hermes-agent.nousresearch.com/docs/reference/cli-commands)).
+
+## Check scheduled work after resume
+
+For cron, the documented global behavior is door-by-door. While `hermes pause` is engaged, the built-in ticker skips its dispatch; the managed-cron hosted scheduler's fire webhook answers `503` with `Retry-After: 60` so the scheduler redelivers the fire after you resume; and the misfire catch-up sweep stays idle instead of force-firing held work. Runs already in flight are never killed, and due work catches up on the first tick or sweep after `hermes resume` ([cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron)).
+
+Do not turn that into a blanket guarantee that every missed occurrence ran. Confirm the expected job outcome after resume; the exact per-job result depends on the job-specific rules in the next section.
+
+The same cron docs carve out manual operator overrides: `hermes cron run` and the dashboard's Trigger button still execute while paused. If a run is already executing, `hermes pause` only suppresses future fires; `hermes cron cancel` stops that live run, and the probe's `hermes cron --help` describes `cancel` as stopping a job's live run with its schedule untouched ([cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron), [D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)).
+
+## Global stop versus per-job pause
+
+`hermes cron --help` shows a separate per-job pause/resume/run/cancel surface; this is distinct from global `hermes pause` and `hermes resume` ([D1 probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md)):
+
+```text
+$ hermes cron --help (per-job pause surface, for contrast)
+                   {list,create,add,edit,pause,resume,run,cancel,remove,rm,delete,status,runs,history,incidents,notepad,doctor,tick} ...
+  {list,create,add,edit,pause,resume,run,cancel,remove,rm,delete,status,runs,history,incidents,notepad,doctor,tick}
+    list                List scheduled jobs
+    pause               Pause a scheduled job
+    resume              Resume a paused job
+    run                 Run a job on the next scheduler tick
+    cancel              Stop a job's live run (its schedule is untouched)
+    status              Check if cron scheduler is running
+    runs (history)      Show durable execution attempts
+    incidents           List or acknowledge durable cron failure incidents
+                        across runs)
+    tick                Run due jobs once and exit
+```
+
+Cron internals describe the per-job behavior around a pause: paused, disabled, and terminal jobs never fire, and per-job pause/resume clears any pending slot. For a recurring occurrence that came due while a job was individually paused, `resume_job` keeps a past stored `next_run_at` as the due instant instead of re-anchoring from now, so the first tick after resume applies the late/catch-up rules: one late or catch-up run, or a logged skip. One-shots and future instants recompute from now on resume ([cron internals](https://hermes-agent.nousresearch.com/docs/developer-guide/cron-internals)).
+
+Those `resume_job` rules are per-job cron internals; do not apply them to the global `hermes resume` command.
+
+Operator check after resume: distinguish a job that is still individually `paused` (suspended, will not fire until resumed) from an occurrence the scheduler logged as skipped. A still-paused job and a skipped occurrence are different outcomes ([cron internals](https://hermes-agent.nousresearch.com/docs/developer-guide/cron-internals)).
+
+## How this was built
+
+We ran the CLI and sentinel checks on December 26, 2026, using Hermes Agent v1.0.2 (2026.9.24, git install, Python 3.14.9). The broader dispatch and scheduling behavior comes from the official CLI reference, cron docs, and cron internals. We did not test managed-cron webhook redelivery, misfire catch-up, kanban worker spawning, or dashboard Trigger.
+
+Claim mapping:
+
+- D1 — [first-party probe transcript](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-pause-probe-1798301017.md): observed version output, `hermes pause --help`, baseline missing sentinel and `ls` exit 2, exact pause command and sentinel path, `engaged_at` and `reason` JSON fields, repeated pause, `hermes status` PAUSED banner, empty-sentinel fail-safe, refused one-shot exit 2, `hermes resume`, sentinel removal, successful one-shot exit 0, resume-when-not-paused, and `hermes cron --help`.
+- D2 — [official CLI reference](https://hermes-agent.nousresearch.com/docs/reference/cli-commands): global emergency stop scope, held cron/kanban/gateway turns, interactive CLI/TUI/Desktop turns as gateway turns, "Hermes is paused" with reason and "run `hermes resume`", and in-flight work finishing.
+- D3 — [cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron): built-in ticker skip, managed-cron webhook `503` with `Retry-After: 60` and redelivery after resume, idle misfire sweep, catch-up on first tick or sweep, manual overrides (`hermes cron run`, dashboard Trigger), and `hermes cron cancel` for a live run.
+- D4 — [cron internals](https://hermes-agent.nousresearch.com/docs/developer-guide/cron-internals): paused/disabled/terminal jobs never firing, pending slot clearing, recurring past `next_run_at`, one late/catch-up run or logged skip, one-shots recomputing from now, and job states including `paused` and `running`.
+
+Bottom line: treat `hermes pause` as a new-work hold, not an in-flight kill switch ([official CLI reference](https://hermes-agent.nousresearch.com/docs/reference/cli-commands)); verify the sentinel and status, resume, then check what happened to due jobs.
+
+HERO_IMAGE_PROMPT: A calm terminal dashboard showing a glowing pause icon over queued cron, kanban, and gateway arrows, with a sentinel JSON file and a resume switch beside it.

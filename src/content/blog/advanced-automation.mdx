@@ -2,9 +2,9 @@
 title: "Advanced Automation — The Six Primitives and Where Each One Lives"
 description: "A map of Hermes automation: cron, loops, webhooks, MCP, hooks and the kanban dispatcher — one correct example each, plus the guardrails that actually exist."
 pubDate: 2026-07-17
-updatedDate: "2026-12-18"
+updatedDate: "2026-12-25"
 tags: [automation, cron, mcp, hermes-agent, quickstart]
-lastVerified: "2026-12-18"
+lastVerified: "2026-12-25"
 ---
 
 Hermes has six automation surfaces, and they fail in different ways, so the first decision is which one the job needs. This page is the map: what each surface is for, the one call that proves you have it working, and a link to the post that goes deep.
@@ -107,7 +107,7 @@ Unattended runs need limits, and these are the real ones:
 
 - **Approvals** — `approvals.mode: smart | manual | off` in `config.yaml`. `smart` asks an auxiliary model whether a command is dangerous; `manual` asks you; `off` never asks.
 - **A global stop** — `hermes pause` halts new cron fires, kanban dispatch and gateway turns until `hermes resume`. Nothing else stops every surface at once.
-- **Budget warnings** — `agent.budget_warning_ratio` (off by default) warns when a conversation approaches its context budget.
+- **Budget warnings** — `agent.budget_warning_ratio` (off by default) appends one checkpoint notice once a turn has spent that share of a **finite** `agent.max_turns` budget; with the default unlimited cap it never fires. It tracks the turn budget, not context size.
 - **Rollback** — checkpoints are taken before destructive file operations, and `/rollback` restores one. `hermes checkpoints` inspects and prunes the store.
 
 Nothing in the current documentation describes a watchdog process that detects repeated identical tool calls and halts the agent; the four guardrails above are the documented ones. If you need that behaviour, it is a hook or a wrapper you write. (Searched the docs corpus on 2026-12-11, not the source tree.)

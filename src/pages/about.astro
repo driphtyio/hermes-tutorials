@@ -7,7 +7,7 @@ import Header from '../components/Header.astro';
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title="About - Hermes Agent Tutorials" description="Who publishes Hermes Agent Tutorials, how the guides are produced, and how we are affiliated (or not) with Nous Research." />
+		<BaseHead title="About - Hermes Agent Tutorials" description="Who publishes Hermes Agent Tutorials, how the guides are produced, and how we are affiliated (or not) with Nous Research." themeSwitch />
 		<style>
 			.page-heading { margin-bottom: 2em; }
 			.page-heading h1 { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.3em; }
@@ -16,7 +16,7 @@ import Header from '../components/Header.astro';
 			.content p { color: var(--text-secondary); }
 			.content ul { color: var(--text-secondary); line-height: 1.8; padding-left: 1.5em; }
 			.content li { margin-bottom: 0.3em; }
-			.content li strong { color: #fff; }
+			.content li strong { color: var(--text-strong); }
 			.content a { color: var(--accent-light); text-decoration: none; border-bottom: 1px solid rgba(108, 92, 231, 0.3); }
 			.content a:hover { border-bottom-color: var(--accent); }
 			.summary { border: 1px solid var(--border-light); background: var(--bg-secondary); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 1em 1.25em; }
@@ -24,7 +24,7 @@ import Header from '../components/Header.astro';
 		</style>
 	</head>
 	<body>
-		<Header />
+		<Header themeToggle />
 		<main>
 			<div class="page-heading">
 				<h1>About</h1>

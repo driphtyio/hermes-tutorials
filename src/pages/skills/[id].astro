@@ -26,6 +26,7 @@ const relatedSkills = skills
 		<BaseHead
 			title={`${skill.name} — Skill Library — ${SITE_TITLE}`}
 			description={skill.description.slice(0, 160)}
+		themeSwitch
 		/>
 		<style>
 			/* Reading measure: this template had no width constraint and measured 149
@@ -75,7 +76,7 @@ const relatedSkills = skills
 			.requires-list li {
 				padding: 0.25em 0.6em; border-radius: var(--radius-sm);
 				font-size: 0.82em; font-family: var(--font-mono);
-				background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
+				background: var(--bg-tertiary); border: 1px solid var(--border);
 			}
 			.requires-list .cat-label { font-weight: 600; margin-right: 0.3em; color: var(--text-primary); }
 
@@ -103,10 +104,22 @@ const relatedSkills = skills
 
 			.back-link { display: inline-flex; align-items: center; gap: 0.4em; margin-bottom: 1.5em; color: var(--text-muted); text-decoration: none; font-size: 0.9em; }
 			.back-link:hover { color: var(--accent-light); }
+			/* ── Light mode ────────────────────────────────────────────────
+			   The shell paints from global tokens; the badge/status hues below
+			   were tuned for the dark canvas and drop well under 4.5:1 on white
+			   (e.g. #4fc3f7 = 2.1:1), so they darken here.
+			   Measured on #ffffff: 5.9:1 / 7.1:1 / 4.9:1 / 4.8:1. */
+			html[data-theme="light"] .badge-requires { color: #0369a1; border-color: rgba(3, 105, 161, 0.3); background: rgba(3, 105, 161, 0.08); }
+			html[data-theme="light"] .badge-featured { color: #92400e; border-color: rgba(146, 64, 14, 0.3); background: rgba(146, 64, 14, 0.08); }
+			html[data-theme="light"] .badge-version { color: #15803d; border-color: rgba(21, 128, 61, 0.3); background: rgba(21, 128, 61, 0.08); }
+			html[data-theme="light"] .badge-rating { color: #b45309; border-color: rgba(180, 83, 9, 0.3); background: rgba(180, 83, 9, 0.08); }
+			html[data-theme="light"] .info-card.pitfalls h3 { color: #b91c1c; }
+			html[data-theme="light"] .info-card.howto { border-left-color: #0284c7; }
+			html[data-theme="light"] .related-card .rating-small { color: #b45309; }
 		</style>
 	</head>
 	<body>
-		<Header />
+		<Header themeToggle />
 		<main>
 			<a href="/skills/" class="back-link">← Back to Skill Library</a>
 

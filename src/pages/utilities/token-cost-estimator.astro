@@ -18,7 +18,7 @@ const jsonLd = {
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title="Token Cost Estimator — hermes-tutorials.dev" description="Paste a system prompt or message log to estimate tokens and compare cost across LLM providers. Free, and everything runs client-side in your browser." />
+    <BaseHead title="Token Cost Estimator — hermes-tutorials.dev" description="Paste a system prompt or message log to estimate tokens and compare cost across LLM providers. Free, and everything runs client-side in your browser." themeSwitch />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <style>
       .tool { max-width: var(--grid-width); margin: 0 auto; color: var(--text-primary); }
@@ -52,7 +52,7 @@ const jsonLd = {
     </style>
   </head>
   <body>
-    <Header />
+    <Header themeToggle />
     <main>
       <div class="tool">
         <p class="note"><a href="/utilities/">← All utilities</a></p>

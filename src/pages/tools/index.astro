@@ -1,9 +1,24 @@
 ---
+/**
+ * /tools — what the agent can actually do, and what each toolset needs first.
+ *
+ * Reference.astro contract:
+ *   props  metaTitle / metaDescription  <title> + meta description overrides
+ *   slot   paths                        compact contextual guide links
+ *   slot   (default)                    `.card[data-card]` grid
+ *
+ * Cards keep the hooks the layout filters on (data-category / data-name /
+ * data-desc). Capabilities and pitfalls sit in a native <details> so the grid
+ * stays scannable without extra toggle JS.
+ */
 import Reference from '../../layouts/Reference.astro';
+import { getCollection } from 'astro:content';
 import { counts } from '../../data/counts';
 import { tools, toolCategories } from '../../data/tools';
 
-const categories = toolCategories.filter((c) => tools.some((t) => t.category === c.id));
+const categories = toolCategories
+  .filter((c) => tools.some((t) => t.category === c.id))
+  .map((c) => ({ ...c, count: tools.filter((t) => t.category === c.id).length }));
 
 const labelFor = (id: string) => {
   const meta = toolCategories.find((c) => c.id === id);
@@ -13,18 +28,36 @@ const labelFor = (id: string) => {
 const defaultOn = tools.filter((t) => t.defaultEnabled).length;
 
 const stats = [
-  { label: 'Total Tools', value: tools.length },
-  { label: 'Categories', value: categories.length },
-  { label: 'Default On', value: defaultOn },
-  { label: 'Top Rated ★4+', value: tools.filter((t) => t.rating >= 4).length },
+  { label: 'tools', value: tools.length },
+  { label: 'categories', value: categories.length },
+  { label: 'on by default', value: defaultOn },
+  { label: 'rated ★4+', value: tools.filter((t) => t.rating >= 4).length },
 ];
 
 const description = `Every Hermes Agent tool across ${categories.length} categories — ${defaultOn} enabled by default, ${tools.length - defaultOn} opt-in. Ratings, requirements, capabilities, and pitfalls.`;
+
+// Optional <title>/meta description for the shared Reference shell; it falls back
+// to title/description when these are absent, so every other page keeps working.
+const metaTitle = 'Hermes Agent Tools Reference: Every Toolset in One Place';
+const metaDescription = `${tools.length} Hermes Agent tools across ${categories.length} categories — what each does, whether it ships on by default, what it needs to run, and its known pitfalls.`;
+
+// Guide links only render if the target post is actually in the content
+// collection, so a renamed or unpublished tutorial can never ship a dead link.
+const published = new Set((await getCollection('blog')).map((post) => post.id));
+const route = (id: string) => (published.has(id) ? `/blog/${id}/` : null);
+
+const guides = [
+  { href: route('hermes-tool-registry-deep-dive'), label: 'How tools load and run' },
+  { href: route('hermes-tool-execution-pipeline'), label: 'From tool call to result' },
+  { href: route('hermes-agent-tool-search-mcp-context'), label: 'Keep tool schemas out of every turn' },
+].filter((g): g is { href: string; label: string } => g.href !== null);
 ---
 
 <Reference
   title="Tools Reference"
   description={description}
+  metaTitle={metaTitle}
+  metaDescription={metaDescription}
   categories={categories}
   stats={stats}
   count={tools.length}
@@ -32,13 +65,17 @@ const description = `Every Hermes Agent tool across ${categories.length} categor
   sectionTitle={`${counts.tools} tools by category`}
   note="Counts user-facing toolsets only. Agent-internal tools — delegate_task, cronjob, skill_manage, memory — are documented in their own guides and are not listed here."
 >
+  <Fragment slot="paths">
+    {guides.map((g) => <a href={g.href}>{g.label} →</a>)}
+  </Fragment>
+
   {tools.map((t) => (
     <article
       class="card"
       data-card
       data-category={t.category}
       data-name={t.name.toLowerCase()}
-      data-desc={t.description.toLowerCase()}
+
     >
       <div class="category-label">{labelFor(t.category)}</div>
       <div class="card-head">
@@ -48,17 +85,43 @@ const description = `Every Hermes Agent tool across ${categories.length} categor
           : <span class="badge badge-off">Opt-in</span>
         }
       </div>
-      {t.rating > 0 && <div class="rating">{'★'.repeat(t.rating)}{'☆'.repeat(5 - t.rating)}</div>}
-      <p>{t.description}</p>
-      {t.capabilities.length > 0 && (
-        <div class="chip-row">
-          {t.capabilities.map((c) => <span class="chip">{c}</span>)}
-        </div>
+      {t.rating > 0 && (
+        <span class="rating" role="img" aria-label={`Rated ${t.rating} out of 5`}>
+          <span aria-hidden="true">{'★'.repeat(t.rating)}{'☆'.repeat(5 - t.rating)}</span>
+        </span>
       )}
+      <p>{t.description}</p>
       {t.requiresEnv.length > 0 && (
         <div class="details-line"><strong>Requires:</strong> {t.requiresEnv.join(', ')}</div>
       )}
-      {t.pitfalls && <div class="pitfall">{t.pitfalls}</div>}
+      {(t.capabilities.length > 0 || t.pitfalls) && (
+        <details class="card-more">
+          <summary>
+            {t.capabilities.length > 0 ? 'Capabilities' : 'Pitfall'}{t.capabilities.length > 0 && t.pitfalls ? ' & pitfall' : ''}
+          </summary>
+          <div class="card-more-body">
+            {t.capabilities.length > 0 && (
+              <ul class="spec-list">
+                {t.capabilities.map((c) => <li>{c}</li>)}
+              </ul>
+            )}
+            {t.pitfalls && <p class="pitfall">{t.pitfalls}</p>}
+          </div>
+        </details>
+      )}
     </article>
   ))}
 </Reference>
+
+<style>
+  /* Compact native disclosure inside cards. Card body colour/type comes from
+     global.css and Reference's :global rules; these only add what is new here. */
+  .card-more { margin-top: auto; padding-top: 0.15rem; }
+  .card-more > summary { display: list-item; min-height: 44px; padding-block: 0.65rem; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; }
+  .card-more > summary:hover,
+  .card-more[open] > summary { color: var(--accent-light); }
+  .card-more[open] > summary { margin-bottom: 0.35rem; }
+  .card-more-body { font-size: 0.78rem; line-height: 1.55; color: var(--text-secondary); }
+  .spec-list { margin: 0 0 0.5rem; padding-left: 1rem; }
+  .spec-list li { margin-bottom: 0.15rem; }
+</style>

@@ -17,7 +17,7 @@ const jsonLd = {
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title="Cron Expression Builder — hermes-tutorials.dev" description="Build a cron expression visually, read it back as plain English, and preview the next 5 run times. Free, and everything runs client-side in your browser." />
+    <BaseHead title="Cron Expression Builder — hermes-tutorials.dev" description="Build a cron expression visually, read it back as plain English, and preview the next 5 run times. Free, and everything runs client-side in your browser." themeSwitch />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <style>
       .tool { max-width: var(--grid-width); margin: 0 auto; color: var(--text-primary); }
@@ -50,10 +50,12 @@ const jsonLd = {
       .hide { display: none; }
       .chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
       .chips button { font-family: var(--font-mono); font-size: 0.8rem; padding: 0.35rem 0.7rem; }
+      /* #e5484d is 3.9:1 on the light #f6f6f8 panel — past AA only in dark. */
+      html[data-theme="light"] .err { color: #a8321f; }
     </style>
   </head>
   <body>
-    <Header />
+    <Header themeToggle />
     <main>
       <div class="tool">
         <p class="note"><a href="/utilities/">← All utilities</a></p>

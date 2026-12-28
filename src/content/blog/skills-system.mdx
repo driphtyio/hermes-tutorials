@@ -18,7 +18,7 @@ keywords: [hermes skills, AI agent skills, self-improving AI, procedural memory,
 
 ## What Is a Skill?
 
-A skill is a markdown document with YAML frontmatter. It lives in `~/.hermes/skills/` and gets loaded into the agent's system prompt when activated.
+A skill is a markdown document with YAML frontmatter. It lives in `~/.hermes/skills/` and gets loaded into the agent's system prompt when activated. The [skills reference](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills) documents every frontmatter field and the order skills load in.
 
 ```yaml
 ---
@@ -32,7 +32,7 @@ platforms: [linux, macos, windows]
 Instructions, code examples, pitfalls, and verification steps.
 ```
 
-Think of it as a README for a specific task — written by the agent, for the agent. Unlike [memory](/blog/cli-mastery/#configuration), which stores facts, skills store **procedures**.
+Think of it as a README for a specific task — written by the agent, for the agent. Unlike [memory](/blog/memory-profiles/), which stores facts, skills store **procedures**.
 
 ## How Skills Work
 
@@ -176,7 +176,7 @@ hermes skills publish ~/my-skill.md         # Publish your own
 hermes skills tap add github.com/user/repo  # Add a custom repo source
 ```
 
-Available hub skills include: systematic debugging, test-driven development, code review, DSPy, vLLM, GitHub PR workflow, and many more.
+Available hub skills include: systematic debugging, test-driven development, code review, DSPy, vLLM, GitHub PR workflow, and many more. The hub source lives in [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent).
 
 ## FAQ
 

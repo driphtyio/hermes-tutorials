@@ -56,7 +56,7 @@ hermes mcp add github
 hermes mcp test github
 ```
 
-The test command verifies the server responds. Two common failures: an auth error means your token expired or lacks scopes, and a `command not found` for `npx` means Node.js isn't installed — check with `node -v` and `npx -v`. See our [MCP servers guide](/mcp-servers-guide) for a deeper walkthrough of the config format.
+The test command verifies the server responds. Two common failures: an auth error means your token expired or lacks scopes, and a `command not found` for `npx` means Node.js isn't installed — check with `node -v` and `npx -v`. See our [MCP servers guide](/blog/mcp-servers-guide/) for a deeper walkthrough of the config format.
 
 ### Step 4 — Smoke Test in Read-Only Mode
 
@@ -87,7 +87,7 @@ Pair Hermes with cron for recurring tasks:
 hermes cron create "every 1d at 09:00" "Audit open PRs, summarize CI health, and post to #eng" --workdir /path/to/repo
 ```
 
-The `--workdir` flag loads your repo's `AGENTS.md` conventions so the agent follows project rules automatically. Per the [Hermes cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron), workdir jobs run sequentially, and you can set a delivery target (Telegram, Discord, Slack, email, or a local file). For more scheduling patterns, see our [advanced cron patterns](/cron-job-patterns-2026).
+The `--workdir` flag loads your repo's `AGENTS.md` conventions so the agent follows project rules automatically. Per the [Hermes cron docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron), workdir jobs run sequentially, and you can set a delivery target (Telegram, Discord, Slack, email, or a local file). For more scheduling patterns, see our [advanced cron patterns](/blog/cron-job-patterns-2026/).
 
 ## How Do You Automate GitHub Pull Request Reviews with Hermes Agent?
 
@@ -99,7 +99,7 @@ A typical review session looks like this:
 Review PR #58. Run the project's test command from the repo root, check the diff against the style guide in AGENTS.md, and post inline comments for any violations.
 ```
 
-Hermes uses the `--workdir` conventions to know what "passing" means for your project — which test command to run, what linting rules apply, and what the definition of done is. The agent will read the diff, cross-reference the conventions, and draft comments. You approve the first few manually before letting it post directly. This pairs well with [parallel subagent delegation](/hermes-parallel-subagent-delegation) if you have multiple PRs to review at once.
+Hermes uses the `--workdir` conventions to know what "passing" means for your project — which test command to run, what linting rules apply, and what the definition of done is. The agent will read the diff, cross-reference the conventions, and draft comments. You approve the first few manually before letting it post directly. This pairs well with [parallel subagent delegation](/blog/hermes-parallel-subagent-delegation/) if you have multiple PRs to review at once.
 
 ## Common Mistakes to Avoid
 
@@ -119,7 +119,7 @@ Hermes Agent needs a fine-grained PAT with **Contents, Issues, and Pull Requests
 
 ### Can I run Hermes GitHub automation inside Docker?
 
-Yes — run Hermes in a container and mount your repo as a volume, then pass `GITHUB_TOKEN` as an environment variable. The [Hermes Agent docs](https://hermes-agent.nousresearch.com/docs) cover the container setup, and our [Docker guide](/hermes-agent-docker-guide) shows the full configuration for headless runs.
+Yes — run Hermes in a container and mount your repo as a volume, then pass `GITHUB_TOKEN` as an environment variable. The [Hermes Agent docs](https://hermes-agent.nousresearch.com/docs) cover the container setup, and our [Docker guide](/blog/hermes-agent-docker-guide/) shows the full configuration for headless runs.
 
 ### How do I debug a failing MCP connection?
 
@@ -127,7 +127,7 @@ Run `hermes mcp test github` and read the output — it will show whether the fa
 
 ## Where to Go Next
 
-Now that your GitHub automation is running, explore the [Hermes skills guide](/skills/) to teach the agent your team's review checklists, or read about [webhook triggers](/hermes-webhooks-guide) to react to PR events in real time. For more scheduling patterns, our [advanced cron patterns](/cron-job-patterns-2026) cover the cron side in depth.
+Now that your GitHub automation is running, explore the [Hermes skills guide](/skills/) to teach the agent your team's review checklists, or read about [webhook triggers](/blog/hermes-webhooks-guide/) to react to PR events in real time. For more scheduling patterns, our [advanced cron patterns](/blog/cron-job-patterns-2026/) cover the cron side in depth.
 
 {/* crosslinks */}
 

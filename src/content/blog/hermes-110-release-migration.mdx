@@ -1,0 +1,172 @@
+---
+title: "Hermes Agent v1.1.0 (Marquee) and v1.1.1 migration guide: what a v1.0.x install must change (2026)"
+description: "v1.1.0 Marquee changed defaults and breaking changes for a v1.0.x install, the config keys that keep old behavior, and why Hermes Mobile users need v1.1.1."
+pubDate: "2026-12-27"
+lastVerified: "2026-12-27"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-110-release-migration-1798388175.webp"
+tags: ["release-notes", "hermes-agent", "migration", "update", "v1.1.0"]
+draft: false
+---
+
+Before updating from v1.0.x, review Marquee’s changed defaults and breaking changes. If you use the released Hermes Mobile apps, update the gateway to v1.1.1 for the sign-in fix.
+
+## Choose your target release
+
+If you use released Hermes Mobile apps, target **v1.1.1 for the gateway**, not v1.1.0. With a v1.1.0 gateway, Android sign-in failed, while iOS could get stuck after its first access token expired. The v1.1.1 fix returns the login ID in a response header that the released apps can read; Desktop v1.1.0 still gets the copy it expects. Installed mobile apps work again without an app update. [D3: Hermes Agent v1.1.1 release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.1)
+
+There is one documented gateway-to-gateway edge case: a connection signed in before the update through a proxy that replaces its `User-Agent` can lose its stored login ID at its next refresh. If that happens, sign the connection in again. Its own access keeps working, but Desktop may ask you to sign in again or a sign-out may not reach the remote gateway. [D3](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.1)
+
+## Decide which defaults to keep
+
+The v1.0.2 probe is a local baseline, not evidence of v1.1.0 behavior. Marquee’s release notes document the new defaults; configuration-reference details are linked where available. For the v1.0.x key-by-key walkthrough, see the [configuration deep dive](/blog/configuration-deep-dive/). In particular, [D6](https://hermes-agent.nousresearch.com/docs/user-guide/configuration) does **not** list `lsp.enabled` or `cron.proactive`.
+
+| Setting or behavior | v1.0.2 probe (D1) | Marquee behavior (D2; D6 where documented) | Reader action |
+|---|---|---|---|
+| Scheduled-job suggestions | `cron.proactive` was not set. | Hermes suggests scheduled jobs; `cron.proactive: false` stops this. | If you do not want suggestions, set `cron.proactive: false`. “Not set” in the probe does not mean `false`. |
+| Suggested next prompts | `display.prompt_suggestions` was not set. | Suggestions are on and make one extra model request per suggestion. The configuration reference describes one extra request per turn. | Set `display.prompt_suggestions: false` to stop them if you do not want the extra request. |
+| Goal turn limit | `goals.max_turns` printed `20`. | The documented default is `250`; this limits continuation turns and can limit spend. | To retain the probed value, set `goals.max_turns: 20`. |
+| Language servers | `lsp.enabled` printed `false`. | Language servers are off by default. A saved `lsp.enabled: true` is reset once. | If you want them enabled, run `hermes config set lsp.enabled true` after updating. |
+| Plugin auto-update | The probe reported plugin auto-update off. | Plugins update themselves unless you already chose. | Review whether the existing choice matches your update policy. |
+| Voice-note transcription | `stt.provider` printed `local`. | Voice notes no longer use a paid API just because a key exists. | Set `stt.provider` explicitly for the transcriber you intend to use. |
+
+The changed defaults and preservation settings above are documented in the [v1.1.0 Marquee release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0); the `goals.max_turns` and prompt-suggestion details are also in the [configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration).
+
+Other behavior to account for: agent commands run at lower CPU priority on Linux and macOS; remote agents may ask to use your computer; and Google Workspace is an optional skill on new installs. [D2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0)
+
+## Fix breaking changes before they affect your workflow
+
+**Skills.** Hermes no longer sources skills from skills.sh or ClawHub (background: [the Hermes skills system](/blog/skills-system/)). Skills already installed from those sources can keep working, but they no longer receive updates from those registries. Replace script references such as `skills-sh/...` and `clawhub/...` with the skill’s GitHub `owner/repo/skill` identifier. The skills docs give `vercel-labs/agent-skills/<skill>` as an example. [D2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0) · [D5: skills documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+
+Revoked skills are different: they stop loading, but their files remain until removed. Use `hermes skills uninstall NAME`. `--force` does not override revocation. If a revoked skill ran, treat the computer as compromised: from a clean device, change passwords and replace API keys. [D2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0) · [D5](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+
+**Secrets and access.** Terminal commands no longer see Hermes, plugin, or MCP-header secrets. `terminal.env_passthrough` forwards environment-variable **names** to sandboxed execution; it cannot restore secrets that Hermes strips from terminal and subprocess environments. Some variables are always stripped, even when listed. The probe showed `terminal.env_passthrough` as `[]`. [D2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0) · [D6](https://hermes-agent.nousresearch.com/docs/user-guide/configuration)
+
+Clients of `hermes proxy` must send the token printed when the proxy starts. `hermes dashboard` opens through a one-use link. If a proxy rewrites the host, `dashboard.public_url` is the legacy setting for `hermes dashboard`; it is not the gateway Webapp setting. The gateway Webapp reads `webapp.public_url`. [D2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0) · [D6](https://hermes-agent.nousresearch.com/docs/user-guide/configuration)
+
+**Deployment and providers.** Docker no longer mounts your home folder or uses a Hermes home as the workspace. Cloud transfer now adds agents; use `--replace` for the old behavior. If your main models use retired xAI models, migrate them intentionally with `hermes migrate xai --apply`. [D2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0)
+
+## Run the update and check the result
+
+### Observed on the v1.0.2 probe
+
+The following commands and output are from the local v1.0.2 probe, not a test of v1.1.0 or v1.1.1. [D1: first-party v1.0.2 probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-v110-probe-1798387475.md)
+
+```text
+$ hermes --version
+Hermes Agent v1.0.2 (2026.9.24) · stable · local 750c82d8c6ea
+Install directory: /home/techgeek/.hermes/hermes-agent
+Install method: git
+Python: 3.14.9
+OpenAI SDK: 2.54.0
+Update available — run 'hermes update'
+exit=0
+
+$ hermes config check
+
+📋 Configuration Status
+
+  Config version: 57 ✓
+
+  Required:
+
+  Optional:
+    ○ NOUS_BASE_URL
+    ○ HERMES_ANON_API_SECRET
+    ✓ OPENROUTER_API_KEY
+    ○ GOOGLE_API_KEY
+    ○ GEMINI_API_KEY
+    ○ GEMINI_BASE_URL
+    ○ VERTEX_CREDENTIALS_PATH
+    ○ XAI_API_KEY
+    ○ XAI_BASE_URL
+    ✓ NVIDIA_API_KEY
+    ○ NVIDIA_BASE_URL
+    ○ LM_API_KEY
+    ○ LM_BASE_URL
+    ✓ GLM_API_KEY
+    ○ ZAI_API_KEY
+    ○ Z_AI_API_KEY
+    ○ GLM_BASE_URL
+```
+
+Relevant observed config checks:
+
+```text
+$ hermes config get goals.max_turns
+20
+exit=0
+
+$ hermes config get lsp.enabled
+false
+exit=0
+
+$ hermes config get cron.proactive
+Config key not set: cron.proactive
+exit=1
+
+$ hermes config get display.prompt_suggestions
+Config key not set: display.prompt_suggestions
+exit=1
+
+$ hermes config get stt.provider
+local
+exit=0
+
+$ hermes config get terminal.env_passthrough
+[]
+exit=0
+
+$ hermes plugins auto-update
+Plugin auto-update: off (checked every 24h by the gateway; updates load in new
+sessions)
+exit=0
+```
+
+The failure is meaningful: `hermes config get cron.proactive` returned `Config key not set: cron.proactive` and exited 1. An unset key is not `false`, and this v1.0.2 result does not establish Marquee’s default.
+
+### Reader-run checks and update
+
+If you use retired xAI main models, first inspect the migration help:
+
+```text
+hermes migrate xai --help
+```
+
+The observed v1.0.2 help says migration is dry-run by default and `--apply` rewrites the config in place (command surface: [Hermes commands quick reference](/blog/commands-reference/)). Review the proposed migration before choosing to apply it. Run `hermes migrate xai --apply` only when you intend that in-place rewrite. [D1](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-v110-probe-1798387475.md) · [D2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0)
+
+For a supported source checkout, `hermes update` is the reader-run update command. Before running it, review `updates.pre_update_backup` and the contents of each agent’s `state-snapshots/` directory. The updater’s documented phases include a pre-update snapshot, code update, syntax validation before and after the move with auto-rollback, dependency preparation, config migration prompts for new options, and gateway restart. [D4: updating documentation](https://hermes-agent.nousresearch.com/docs/getting-started/updating)
+
+On Linux and macOS, gateways running from the install are paused just before checkout changes and started again on the new code once dependencies are prepared. `--no-gateway-restart` stops nothing; it is not a way to avoid the pause. `hermes update --force` skips waiting for in-flight work. [D4](https://hermes-agent.nousresearch.com/docs/getting-started/updating)
+
+After the update, run these reader checks and inspect the results; no post-update output is asserted here:
+
+```text
+hermes --version
+hermes config check
+hermes config get goals.max_turns
+hermes config get lsp.enabled
+hermes config get cron.proactive
+hermes config get display.prompt_suggestions
+hermes config get stt.provider
+hermes config get terminal.env_passthrough
+hermes plugins auto-update
+```
+
+For Mobile users, check sign-in and token refresh against the v1.1.1 gateway. If the documented gateway-to-gateway relay edge case occurs, sign that connection in again. [D3](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.1)
+
+## How this was built
+
+“We ran a first-party CLI probe on a Hermes Agent v1.0.2 Git install on December 27, 2026. We did not run `hermes update` or test v1.1.0 or v1.1.1 on that machine. The migration guidance comes from the release notes and the updating, skills, and configuration docs.”
+
+Claim-to-source map:
+
+- **D1 — local probe:** [v1.0.2 CLI probe](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-v110-probe-1798387475.md)
+- **D2 — Marquee defaults and migration changes:** [v1.1.0 release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0)
+- **D3 — Mobile sign-in fix and relay edge case:** [v1.1.1 release notes](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.1)
+- **D4 — updater mechanics:** [updating documentation](https://hermes-agent.nousresearch.com/docs/getting-started/updating)
+- **D5 — skills sources and revocation:** [skills documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+- **D6 — configuration semantics:** [configuration reference](https://hermes-agent.nousresearch.com/docs/user-guide/configuration)
+
+## The Bottom Line
+
+For a v1.0.x operator, choose v1.1.1 for a gateway serving released Hermes Mobile apps. Before updating, decide which Marquee defaults to preserve, replace retired skill-source references, and review any affected secrets, proxy, dashboard, Docker, cloud-transfer, or xAI workflow. The v1.0.2 probe is a baseline only; verify your own configuration and Mobile sign-in after updating.

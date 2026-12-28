@@ -24,6 +24,7 @@ const sortedTags = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]);
 		<BaseHead
 			title={`Tags — ${SITE_TITLE}`}
 			description={`Browse ${sortedTags.length} topic tags across ${posts.length} Hermes Agent tutorials.`}
+		themeSwitch
 		/>
 		<style>
 			.tag-grid {
@@ -68,7 +69,7 @@ const sortedTags = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]);
 		</style>
 	</head>
 	<body>
-		<Header />
+		<Header themeToggle />
 		<main>
 			<div class="page-header">
 				<h1>Tags</h1>

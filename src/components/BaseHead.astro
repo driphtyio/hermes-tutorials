@@ -18,11 +18,22 @@ interface Props {
 	// Set on thin index pages (tag listings) so crawlers and ad reviewers see a smaller
 	// indexable surface: 228 tag pages were 36% of indexed URLs at 0.40% CTR.
 	noindex?: boolean;
+	/**
+	 * Sitewide light/dark theme. On by default: writes <html data-theme>
+	 * before first paint (no flash) and lets the light palette in global.css
+	 * apply to every page. Pass `false` only for a page that must stay dark
+	 * regardless of the reader's choice.
+	 */
+	themeSwitch?: boolean;
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
-const { title, description, image, type = 'website', pubDate, updatedDate, tags = [], keywords = [], noindex = false } = Astro.props;
+const { title, description, image, type = 'website', pubDate, updatedDate, tags = [], keywords = [], noindex = false, themeSwitch = true } = Astro.props;
+
+// Theme is sitewide: stored choice wins, otherwise the OS preference, and the
+// dark palette stays the no-JS default. Pages opt out explicitly, not in.
+const useThemeSwitch = themeSwitch;
 
 // Default social image fallback
 const ogImage = image
@@ -33,6 +44,38 @@ const ogImage = image
 <!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- Both palettes are authored; the inline script below pins the active one. -->
+<meta name="color-scheme" content="dark light" />
+{useThemeSwitch && (
+	<script is:inline>
+		// Resolve the theme BEFORE first paint so there is no dark→light flash.
+		// Stored explicit choice wins; otherwise follow the OS preference; if
+		// storage or matchMedia is unavailable/blocked we stay on dark.
+		(function () {
+			var root = document.documentElement;
+			var theme = 'dark';
+			var stored = null;
+			try {
+				stored = window.localStorage.getItem('ht-theme');
+			} catch (e) {
+				stored = null;
+			}
+			if (stored === 'light' || stored === 'dark') {
+				theme = stored;
+			} else {
+				try {
+					if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+						theme = 'light';
+					}
+				} catch (e) {
+					theme = 'dark';
+				}
+			}
+			root.setAttribute('data-theme', theme);
+			root.style.colorScheme = theme;
+		})();
+	</script>
+)}
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
 <link rel="icon" href="/favicon.ico?v=2" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />

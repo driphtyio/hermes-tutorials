@@ -2,9 +2,9 @@
 title: "Multi-Agent Setup — Subagents, Worktrees and Parallel Work"
 description: "How delegation actually works in Hermes: the real delegate_task signature, isolation and lifetime, v1.0 limits, and git worktrees for parallel checkouts."
 pubDate: 2026-07-17
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-25"
 tags: [multi-agent, subagents, hermes-agent, quickstart]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-25"
 ---
 
 "Multi-agent" covers three different mechanisms in Hermes, and mixing them up is why most setups disappoint:
@@ -19,9 +19,11 @@ Only the first is parallelism inside a turn. The other two are isolation, and is
 
 > **Correction, 2026-12-11:** earlier versions of this page documented a `delegate_task` TypeScript signature with `profileId`, `expectedOutput` and `contextShare`, a `profiles.json` file, a "Subagent Telemetry Dashboard", and `terminate_subagent` / `restart_branch` commands. None of those exist. The API below is the documented one.
 
+> **Correction, 2026-12-25:** this page used to say a child receives nothing but `goal` and `context`. Since v1.x the parent's resolved workspace is the exception: every child's system prompt carries that workspace's project context files, so a subagent working in your repo already knows its conventions. The page also now names the `checks` record that reports what each child actually ran.
+
 ## Subagents: `delegate_task`
 
-A child is a full agent with its own terminal session and a **fresh conversation**. It receives only what you pass in `goal` and `context` — not your history, not your files, not your skills by default. Only its final summary comes back.
+A child is a full agent with its own terminal session and a **fresh conversation**. It receives only what you pass in `goal` and `context` — not your history, not your skills, and no file contents beyond one documented exception: when the parent has a resolved workspace directory, every child's system prompt embeds that workspace's **project context files** (`.hermes.md` > AGENTS.md chain > `CLAUDE.md` > `.cursorrules`, each capped at `context_file_max_chars`, 20,000 when unset; `SOUL.md` excluded), so a child working in your repo follows its conventions without being told. Only its final summary comes back.
 
 ```python
 delegate_task(
@@ -62,7 +64,7 @@ delegate_task(tasks=[{
 
 ## Lifetime and isolation
 
-- **Context:** a fresh conversation per child. Everything the child knows, you passed it. Anything it learns is lost unless it returns that in its summary or writes to a file.
+- **Context:** a fresh conversation per child. Apart from the workspace's project context files, everything the child knows, you passed it. Anything it learns is lost unless it returns that in its summary or writes to a file.
 - **Terminal:** a separate terminal session. Two children can run `npm test` in the same repo at the same time and interfere — that is what worktrees are for.
 - **Waiting:** top-level calls return a handle immediately wherever the session can receive a later message, then post the result back. One-shot runs, cron jobs, Kanban workers, stateless API requests and inline gateway chats **wait inside the call**. An orchestrator subagent waits for its own workers so it can synthesise before returning.
 - **Child processes:** background processes belong to the child. Closing a child terminates what it started, including work from earlier turns, unless it used `persist_on_release=true`. Returning a PID does not transfer ownership — start long-lived servers in the parent.
@@ -122,7 +124,7 @@ Creating three agents does not give you three concurrent workers — each is a s
 ## Verification habits
 
 - Give every child a **checkable success test** — a command, a URL, a schema. "Looks good" is not a result.
-- Treat child summaries as **self-reports**. If a child says it deployed something, verify the side effect yourself; the parent inherits the claim, not the evidence.
+- Treat child summaries as **self-reports**. If a child says it deployed something, verify the side effect yourself; the parent inherits the claim, not the evidence. Its result also carries a `checks` record built from its own tool results — up to six foreground test/lint/build commands with exit code, verdict line, `passed` and `current` — which is the documented way to skip re-running a suite: rely on a check that is both passed and current, and re-run it yourself when it is missing, stale or unverified.
 - Budget for tokens: N children at full context each. A fan-out of 10 on a large repo is a real cost, not a free parallel loop.
 - Log each batch's goals and results to disk. A crashed parent loses nothing that was written down.
 

@@ -1,9 +1,24 @@
 ---
+/**
+ * /skills — pick a skill, load it, read its guide.
+ *
+ * Reference.astro contract:
+ *   props  metaTitle / metaDescription  <title> + meta description overrides
+ *   slot   paths                        compact contextual guide links
+ *   slot   (default)                    `.card[data-card]` grid
+ *
+ * Cards keep data-category / data-name / data-desc / data-rating (the layout
+ * sorts on the last one) and link each name to /skills/<id>/. The Guide / How To
+ * / Pitfalls body is a native <details>, so it is keyboard-accessible with no JS.
+ */
 import Reference from '../../layouts/Reference.astro';
+import { getCollection } from 'astro:content';
 import { counts } from '../../data/counts';
 import { skills, skillCategories } from '../../data/skills';
 
-const categories = skillCategories.filter((c) => skills.some((s) => s.category === c.id));
+const categories = skillCategories
+  .filter((c) => skills.some((s) => s.category === c.id))
+  .map((c) => ({ ...c, count: skills.filter((s) => s.category === c.id).length }));
 
 const labelFor = (id: string) => {
   const meta = skillCategories.find((c) => c.id === id);
@@ -11,18 +26,36 @@ const labelFor = (id: string) => {
 };
 
 const stats = [
-  { label: 'Total Skills', value: skills.length },
-  { label: 'Categories', value: categories.length },
-  { label: 'Top Rated ★5', value: skills.filter((s) => s.rating >= 5).length },
-  { label: '★4+ Skills', value: skills.filter((s) => s.rating >= 4).length },
+  { label: 'skills', value: skills.length },
+  { label: 'categories', value: categories.length },
+  { label: 'rated ★5', value: skills.filter((s) => s.rating >= 5).length },
+  { label: 'rated ★4+', value: skills.filter((s) => s.rating >= 4).length },
 ];
 
 const description = `Browse, search, and load reusable skills for Hermes Agent. ${skills.length} skills across ${categories.length} categories — each with a guide, how-to, and pitfalls.`;
+
+// Optional <title>/meta description for the shared Reference shell; it falls back
+// to title/description when these are absent, so every other page keeps working.
+const metaTitle = 'Hermes Agent Skill Library: Browse, Load, and Write Skills';
+const metaDescription = `${skills.length} reusable Hermes Agent skills across ${categories.length} categories — what each does, how to load it with skill_view, requirements, and pitfalls.`;
+
+// Guide links only render if the target post is actually in the content
+// collection, so a renamed or unpublished tutorial can never ship a dead link.
+const published = new Set((await getCollection('blog')).map((post) => post.id));
+const route = (id: string) => (published.has(id) ? `/blog/${id}/` : null);
+
+const guides = [
+  { href: route('skills-system'), label: 'How the skills system works' },
+  { href: route('hermes-agent-skill-development-build-test-and-distribute-your-own-skills'), label: 'Write, test, and share your own' },
+  { href: route('build-self-improving-skills'), label: 'Make skills improve over time' },
+].filter((g): g is { href: string; label: string } => g.href !== null);
 ---
 
 <Reference
   title="Skill Library"
   description={description}
+  metaTitle={metaTitle}
+  metaDescription={metaDescription}
   categories={categories}
   stats={stats}
   count={skills.length}
@@ -30,20 +63,28 @@ const description = `Browse, search, and load reusable skills for Hermes Agent. 
   sectionTitle={`${counts.skills} skills by category`}
   sortable
 >
+  <Fragment slot="paths">
+    {guides.map((g) => <a href={g.href}>{g.label} →</a>)}
+  </Fragment>
+
   {skills.map((s) => (
     <article
       class="card"
       data-card
       data-category={s.category}
       data-name={s.name.toLowerCase()}
-      data-desc={s.description.toLowerCase()}
+
       data-rating={s.rating}
     >
       <div class="category-label">{labelFor(s.category)}</div>
       <div class="card-head">
         <h3><a class="skill-name" href={`/skills/${s.id}/`}>{s.name}</a></h3>
+        {s.rating > 0 && (
+          <span class="rating" role="img" aria-label={`Rated ${s.rating} out of 5`}>
+            <span aria-hidden="true">{'★'.repeat(s.rating)}{'☆'.repeat(5 - s.rating)}</span>
+          </span>
+        )}
       </div>
-      {s.rating > 0 && <div class="rating">{'★'.repeat(s.rating)}{'☆'.repeat(5 - s.rating)}</div>}
       <p>{s.description}</p>
       {(s.isFeatured || s.version || s.requires) && (
         <div class="badge-group">
@@ -55,16 +96,9 @@ const description = `Browse, search, and load reusable skills for Hermes Agent. 
         </div>
       )}
       <div class="load-hint">skill_view("{s.id}")</div>
-      <button
-        class="toggle-btn"
-        type="button"
-        data-toggle
-        data-target={`details-${s.id}`}
-        data-show-label="▼ Show Details"
-        data-hide-label="▲ Hide Details"
-      >▼ Show Details</button>
-      <div class="collapsible" id={`details-${s.id}`}>
-        <div class="collapsible-inner">
+      <details class="card-more">
+        <summary>Guide · how to · pitfalls</summary>
+        <div class="card-more-body">
           <div class="section-title">📖 Guide</div>
           <div class="guide-text">{s.guide}</div>
           <div class="section-title">🔧 How To</div>
@@ -75,7 +109,18 @@ const description = `Browse, search, and load reusable skills for Hermes Agent. 
             <div class="details-line"><strong>Config:</strong> {s.requires.config.join(', ')}</div>
           )}
         </div>
-      </div>
+      </details>
     </article>
   ))}
 </Reference>
+
+<style>
+  /* Compact native disclosure inside cards. Card body colour/type comes from
+     global.css and Reference's :global rules; these only add what is new here. */
+  .card-more { margin-top: auto; padding-top: 0.15rem; }
+  .card-more > summary { display: list-item; min-height: 44px; padding-block: 0.65rem; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; }
+  .card-more > summary:hover,
+  .card-more[open] > summary { color: var(--accent-light); }
+  .card-more[open] > summary { margin-bottom: 0.35rem; }
+  .card-more-body { font-size: 0.78rem; line-height: 1.55; }
+</style>
