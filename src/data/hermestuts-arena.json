@@ -3,7 +3,7 @@
     "name": "Hermes Tutorials Arena",
     "version": "1.0.0",
     "description": "Model-vs-model battles for Hermes Tutorials content and design.",
-    "total_matches": 112
+    "total_matches": 113
   },
   "model_pool": [
     {
@@ -24295,6 +24295,93 @@
           "note": "spread 1.00; body H1; 3 NEEDS_RESEARCH markers"
         }
       ]
+    },
+    {
+      "match_id": "arena-hermes-approvals-test",
+      "date": "2026-12-29",
+      "topic": "Audit a Hermes Agent approval allowlist with hermes approvals test: verdicts, exit codes, and the command_allowlist rule-key blind spot (v1.0.2)",
+      "slug": "hermes-approvals-test",
+      "winner": "mimo-v2.6-flash",
+      "ship_override": false,
+      "winner_selection": "canonical per-file judge mean on final bytes",
+      "judge_model": "qwen3.7-flash",
+      "plan_model": "gpt-6.2-sol",
+      "orchestrator": null,
+      "final_judge_mean": 9.433,
+      "notes": "8/8 lanes produced drafts. 3 drafts were eligible (placeholder-free); mimo-v2.6-flash led with batch 9.43/0.35. Other gate-passing drafts (deepseek 9.52, glm 9.33, hy4 9.08, gpt-6-luna 8.93) carried a NEEDS_RESEARCH placeholder mention and were ineligible; minimax also failed spread. Final bytes judged 9.43/0.50 (mean 9.43, spread 0.50), QA PASS (glm-5.3), verifier 6/6 confirmed (claude family, tokenharbor). Post adds a first-party observed verdict table for `hermes approvals test` on v1.0.2 and the runtime-probed rule-key blind spot (preview says ask-approval while the runtime gate treats an allowlisted pattern key as permanently approved).",
+      "word_count": 3516,
+      "external_sources": 6,
+      "results": [
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "canonical_mean": 9.43,
+          "canonical_spread": 0.5,
+          "batch_mean": 9.43,
+          "batch_spread": 0.35,
+          "gate": "PASS",
+          "words": 3516,
+          "score": 9.43,
+          "qa_verdict": "PASS",
+          "note": "winner; final-bytes canonical judge 9.43/0.50, QA PASS (glm-5.3), verifier 6/6 confirmed"
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "batch_mean": 9.15,
+          "batch_spread": 0.6,
+          "batch_gate": "PASS",
+          "note": "eligible; lower mean than winner"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "batch_mean": 8.97,
+          "batch_spread": 0.6,
+          "batch_gate": "PASS",
+          "note": "eligible; body H1; lower mean than winner"
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "batch_mean": 9.52,
+          "batch_spread": 0.1,
+          "batch_gate": "PASS",
+          "note": "placeholder (NEEDS_RESEARCH) mention; ineligible"
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opendesign",
+          "batch_mean": 9.33,
+          "batch_spread": 0.45,
+          "batch_gate": "FAIL",
+          "note": "spread 0.62 noisy; placeholder (NEEDS_RESEARCH) mention; body H1; ineligible"
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "batch_mean": 9.33,
+          "batch_spread": 0.5,
+          "batch_gate": "PASS",
+          "note": "placeholder (NEEDS_RESEARCH) mention; ineligible"
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "batch_mean": 9.08,
+          "batch_spread": 0.55,
+          "batch_gate": "PASS",
+          "note": "placeholder (NEEDS_RESEARCH) mention; ineligible"
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "openai-codex",
+          "batch_mean": 8.93,
+          "batch_spread": 0.65,
+          "batch_gate": "PASS",
+          "note": "placeholder (NEEDS_RESEARCH) mention; ineligible"
+        }
+      ]
     }
   ],
   "leaderboard": [
@@ -24640,8 +24727,8 @@
       "rank": 31
     }
   ],
-  "last_updated": "2026-12-27",
-  "total_matches": 112,
+  "last_updated": "2026-12-29",
+  "total_matches": 113,
   "retired_models": [
     {
       "model": "mimo-v2.5",

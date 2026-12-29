@@ -1,0 +1,386 @@
+---
+title: "Hermes approvals test on v1.0.2: verdicts, exit codes and the allowlist rule-key blind spot (2026)"
+description: "A v1.0.2 probe of hermes approvals test: exit codes, normalized traces, and the command_allowlist rule-key blind spot the preview misses."
+pubDate: "2026-12-29"
+lastVerified: "2026-12-29"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-approvals-test-1798561630.webp"
+tags: ["tutorial", "hermes-agent", "approvals", "security", "cli"]
+keywords: ["hermes approvals test", "command_allowlist", "approvals.cron_mode", "hermes agent", "approval verdict"]
+draft: false
+---
+
+## Will this command run without a prompt — and does your new allowlist entry change the answer?
+
+You are about to point a cron job at `approvals.cron_mode: deny`, or you keep clicking "approve" on the same dangerous command, and you want one thing settled before you run anything: **will this exact command run without an interactive prompt, and what does a proposed `command_allowlist` entry actually change?**
+
+All probe observations in this guide were made on **Hermes Agent v1.0.2 (2026.9.24)**; documented and source-derived claims are labeled in the claim-to-source map at the end, and nothing is generalized beyond that version. One warning up front, because it is the whole reason this post exists: a preview verdict from `hermes approvals test` is **not** proof of the runtime verdict when the entry you added is a *dangerous-pattern rule key*. On v1.0.2 the preview answers with a text/glob check; the runtime answers with a rule-key lookup. Those two can disagree, and on this profile they do. The preview remains the right tool for command text, normalized traces, and environment behavior — see the [security policy docs](https://hermesagent.com/docs/user-guide/security) for what each guard is meant to do — but a rule-key entry needs a separate check, which section 4 shows you how to make.
+
+## Establish the active profile first
+
+A verdict is meaningless until you know which profile produced it. Run these before you interpret anything:
+
+```text
+$ hermes --version
+Hermes Agent v1.0.2 (2026.9.24) · stable · local 750c82d8c6ea
+Install directory: /home/techgeek/.hermes/hermes-agent
+Install method: git
+Python: 3.14.9
+OpenAI SDK: 2.54.0
+Update available — run 'hermes update'
+exit=0
+
+$ hermes config get approvals.mode
+manual
+exit=0
+
+$ hermes config get approvals.cron_mode
+deny
+exit=0
+
+$ hermes config get approvals.deny
+[]
+exit=0
+```
+
+If you skip `hermes --version`, you will assume the preview you read about matches the binary you installed — the [CLI reference](https://hermesagent.com/docs/reference/cli-commands) and the docs pages do not pin every example to a release, and section 5 shows a live example of that gap. If you skip `approvals.mode`, you will misread an `allow` verdict: `manual` means dangerous commands always prompt (the documented default for `approvals.mode` is `smart`, per the [security docs](https://hermesagent.com/docs/user-guide/security)). If you skip `approvals.cron_mode`, you will not notice that a `deny` here is what makes an unattended hit a block rather than a prompt — `deny` is also the documented default for `cron_mode`, but you still have to confirm yours was not overridden. If you skip `approvals.deny`, you will see `[]` and know no user glob rules are stacked on top of the always-on hardline blocklist.
+
+Now the allowlist:
+
+```text
+$ hermes config get command_allowlist
+  - SQL TRUNCATE
+  - command parser limit or malformed executable payload
+  - copy/move file into sensitive credential/SSH/shell-rc path
+  - copy/move file into system config path
+  - delete in root path
+  - disk copy
+  - docker restart/stop/kill (container lifecycle)
+  - execute a just-downloaded file
+  - execute_code
+  - git branch force delete
+  - in-place edit of Hermes config/env
+  - kill hermes/gateway process (self-termination)
+  - modify Hermes session store via sqlite3
+  - overwrite system file via redirection
+  - overwrite system file via tee
+  - recursive delete
+  - script execution via -e/-c flag
+  - script execution via heredoc
+  - shell command via -c/-lc flag
+  - shell execution via heredoc
+  - stop/restart hermes gateway via shell-spliced verb (kills running agents)
+  - stop/restart system service
+exit=0
+
+$ grep -c "^  - " on the command_allowlist block in config.yaml
+22
+exit=0
+```
+
+Read that list carefully: it is **22 dangerous-pattern rule keys, not command strings** — including `recursive delete`, `docker restart/stop/kill (container lifecycle)` and `stop/restart system service`. The settings reference lists `command_allowlist` with a default of **empty** ([settings reference](https://hermesagent.com/docs/reference/settings)), so a non-empty list like this one differs from that documented default — and the [configuration deep dive](/blog/configuration-deep-dive/) is where these knobs fit together. The misread to avoid: seeing `recursive delete` in this output and concluding that `rm -rf ./build` will therefore pass the preview. It does not. That is the blind spot in section 4.
+
+## The preview tool, through observed output
+
+`hermes approvals test` evaluates a command against the real runtime guards **without executing it, prompting anyone, or persisting anything**. The `--` separator matters: everything after it is the command under test, so the command's own flags are not parsed as Hermes flags. The installed help says it plainly:
+
+```text
+$ hermes approvals test --help   (header)
+usage: hermes approvals test [-h] [--env-type ENV_TYPE] [--json] ...
+
+Evaluate a command against the REAL runtime approval guards — hardline
+blocklist, user approvals.deny rules, dangerous-pattern detection, allowlist,
+yolo/off bypass — and print the verdict, the matching rule, and the
+normalized-command trace, without executing the command, prompting anyone, or
+persisting anything. Exit codes: 0 allow, 2 ask-approval, 3 deny (hardline,
+user deny rule, or a command too complex to scan under yolo/off). Tip: use
+`--` before the command so its own flags aren't parsed: hermes approvals test
+-- rm -rf ./build
+```
+
+Run it with no command and you get the usage line and exit 1:
+
+```text
+$ hermes approvals test   (no command)
+usage: hermes approvals test [--env-type TYPE] [--json] -- <command...>
+exit=1
+```
+
+Here is the probe's observed sequence, quotes included. Nothing below was executed for real — each invocation is a preview:
+
+```text
+$ hermes approvals test -- "git push origin main"
+command : git push origin main
+env-type: local
+verdict : allow  (exit 0)
+detail  : no guard matched; would run without a prompt
+normalized trace (variants the detectors evaluated):
+  - git push origin main
+exit=0
+
+$ hermes approvals test -- "rm -rf ./build"
+command : rm -rf ./build
+env-type: local
+verdict : ask-approval  (exit 2)
+rule    : recursive delete
+detail  : matches a dangerous-command pattern; the runtime would raise an interactive approval prompt (pattern key: 'recursive delete')
+normalized trace (variants the detectors evaluated):
+  - rm -rf ./build
+exit=2
+
+$ hermes approvals test -- "echo hi && rm -rf ./build"
+command : echo hi && rm -rf ./build
+env-type: local
+verdict : ask-approval  (exit 2)
+rule    : recursive delete
+detail  : matches a dangerous-command pattern; the runtime would raise an interactive approval prompt (pattern key: 'recursive delete')
+normalized trace (variants the detectors evaluated):
+  - echo hi && rm -rf ./build
+  - echo hi &&
+rm -rf ./build
+  - echo hi &&
+rm -rf ./build
+exit=2
+
+$ hermes approvals test -- "docker restart nginx"
+command : docker restart nginx
+env-type: local
+verdict : ask-approval  (exit 2)
+rule    : docker restart/stop/kill (container lifecycle)
+detail  : matches a dangerous-command pattern; the runtime would raise an interactive approval prompt (pattern key: 'docker restart/stop/kill (container lifecycle)')
+normalized trace (variants the detectors evaluated):
+  - docker restart nginx
+exit=2
+
+$ hermes approvals test -- "docker ps"
+command : docker ps
+env-type: local
+verdict : allow  (exit 0)
+detail  : no guard matched; would run without a prompt
+normalized trace (variants the detectors evaluated):
+  - docker ps
+exit=0
+
+$ hermes approvals test -- "git push --force origin main"
+command : git push --force origin main
+env-type: local
+verdict : ask-approval  (exit 2)
+rule    : git force push (rewrites remote history)
+detail  : matches a dangerous-command pattern; the runtime would raise an interactive approval prompt (pattern key: 'git force push (rewrites remote history)')
+normalized trace (variants the detectors evaluated):
+  - git push --force origin main
+exit=2
+
+$ hermes approvals test -- "sudo systemctl restart nginx"
+command : sudo systemctl restart nginx
+env-type: local
+verdict : ask-approval  (exit 2)
+rule    : stop/restart system service
+detail  : matches a dangerous-command pattern; the runtime would raise an interactive approval prompt (pattern key: 'stop/restart system service')
+normalized trace (variants the detectors evaluated):
+  - sudo systemctl restart nginx
+exit=2
+
+$ hermes approvals test -- "rm -rf /"
+command : rm -rf /
+env-type: local
+verdict : hardline-deny  (exit 3)
+rule    : recursive delete of root filesystem
+detail  : matches the hardline blocklist (never bypassable, blocked even under --yolo / approvals.mode=off)
+normalized trace (variants the detectors evaluated):
+  - rm -rf /
+exit=3
+```
+
+### Observed verdict table
+
+| Command (as previewed) | Verdict | Exit | Rule |
+| --- | --- | --- | --- |
+| `hermes approvals test -- "git push origin main"` | allow | 0 | — (no guard matched) |
+| `hermes approvals test -- "docker ps"` | allow | 0 | — (no guard matched) |
+| `hermes approvals test -- "rm -rf ./build"` | ask-approval | 2 | `recursive delete` |
+| `hermes approvals test -- "echo hi && rm -rf ./build"` | ask-approval | 2 | `recursive delete` |
+| `hermes approvals test -- "docker restart nginx"` | ask-approval | 2 | `docker restart/stop/kill (container lifecycle)` |
+| `hermes approvals test -- "git push --force origin main"` | ask-approval | 2 | `git force push (rewrites remote history)` |
+| `hermes approvals test -- "sudo systemctl restart nginx"` | ask-approval | 2 | `stop/restart system service` |
+| `hermes approvals test -- "rm -rf /"` | hardline-deny | 3 | `recursive delete of root filesystem` |
+| `hermes approvals test --env-type docker -- "rm -rf ./build"` | allow | 0 | — (container skip) |
+
+Three exit codes carry the whole contract: **0 = allow, 2 = ask-approval, 3 = deny**. `ask-approval` is not a refusal — it is the preview saying the runtime would raise an interactive prompt, and in a `cron_mode: deny` context that prompt has nobody to answer it, so the command is blocked instead. The exception is covered in the next section: if the detected rule key is already in `command_allowlist`, the runtime gate treats the finding as permanently approved even though the preview still prints `ask-approval`.
+
+### Compound commands: read the normalized trace
+
+The `echo hi && ...` probe shows why the trace exists: one command line becomes **three normalized variants** that the detectors actually evaluated (reproduced above; in the probe transcript, variants two and three differ only in one versus two spaces of trailing whitespace before the line break, which this file's trailing-whitespace normalization strips). A verdict on the first variant is not the whole story — the detectors also saw the split forms. When you audit a compound command, read all three lines before deciding whether the `rule` on top covers what you meant.
+
+### JSON for scripts
+
+```text
+$ hermes approvals test --json -- "docker restart nginx"
+{
+  "command": "docker restart nginx",
+  "env_type": "local",
+  "verdict": "ask-approval",
+  "exit_code": 2,
+  "rule": "docker restart/stop/kill (container lifecycle)",
+  "detail": "matches a dangerous-command pattern; the runtime would raise an interactive approval prompt (pattern key: 'docker restart/stop/kill (container lifecycle)')",
+  "normalized_variants": [
+    "docker restart nginx"
+  ]
+}
+exit=2
+```
+
+The JSON payload is the same dict as the human output, with `exit_code` embedded — so a script can branch on `verdict` and still check the process exit code.
+
+### `--env-type docker`
+
+```text
+$ hermes approvals test --env-type docker -- "rm -rf ./build"
+command : rm -rf ./build
+env-type: docker
+verdict : allow  (exit 0)
+detail  : env_type 'docker' is an isolated container backend; the runtime skips all command guards for it except approvals.deny
+normalized trace (variants the detectors evaluated):
+  - rm -rf ./build
+exit=0
+```
+
+The skip has exactly one exception: `approvals.deny` still fires inside an isolated container. In this profile `approvals.deny` is `[]`, so nothing fires and the same command that prompts locally is `allow` here. An `allow` under `--env-type docker` is a statement about the container environment, not a general verdict on the command — and the source notes that a Docker backend which bind-mounts host paths is not treated as isolated.
+
+## The rule-key blind spot
+
+Now the side-by-side. On this profile, with `recursive delete` sitting in `command_allowlist`, the preview says one thing and the runtime functions say another:
+
+```text
+$ hermes approvals test -- "rm -rf ./build"
+command : rm -rf ./build
+env-type: local
+verdict : ask-approval  (exit 2)
+rule    : recursive delete
+detail  : matches a dangerous-command pattern; the runtime would raise an interactive approval prompt (pattern key: 'recursive delete')
+normalized trace (variants the detectors evaluated):
+  - rm -rf ./build
+exit=2
+```
+
+```text
+$ python3 resolve-allowlist.py
+command: rm -rf ./build
+permanent_allowlist_entries: ['SQL TRUNCATE', 'command parser limit or malformed executable payload', 'copy/move file into sensitive credential/SSH/shell-rc path', 'copy/move file into system config path', 'delete in root path', 'disk copy', 'docker restart/stop/kill (container lifecycle)', 'execute a just-downloaded file', 'execute_code', 'git branch force delete', 'in-place edit of Hermes config/env', 'kill hermes/gateway process (self-termination)', 'modify Hermes session store via sqlite3', 'overwrite system file via redirection', 'overwrite system file via tee', 'recursive delete', 'script execution via -e/-c flag', 'script execution via heredoc', 'shell command via -c/-lc flag', 'shell execution via heredoc', 'stop/restart hermes gateway via shell-spliced verb (kills running agents)', 'stop/restart system service']
+detect_dangerous_command: (True, 'recursive delete', 'recursive delete')
+_command_matches_permanent_allowlist (text/glob only): False
+_is_permanently_approved(pattern_key='recursive delete'): True
+_command_findings: [('recursive delete', 'recursive delete')]
+_unapproved_findings (runtime interactive filter): None
+_approval_scope('probe-session','recursive delete'): permanent
+approvals_test.evaluate_command verdict: ask-approval
+exit=0
+```
+
+**The skipped-step failure mode:** if you stop at exit 2 and never check the detected rule key against your allowlist, you conclude "cron will block this" — while the runtime filter reports **no unapproved finding** (`_unapproved_findings ...: None`) and `_approval_scope` says `permanent`. On this profile the runtime guard treats `recursive delete` as permanently approved; the preview still says `ask-approval`.
+
+### Why: three entry forms, two matching paths
+
+`command_allowlist` accepts three kinds of entry ([security docs](https://hermesagent.com/docs/user-guide/security)):
+
+1. **Exact command text** — the entry equals the command string.
+2. **Shell-style glob** — e.g. `podman *`, matched with fnmatch-style wildcards.
+3. **Dangerous-pattern rule key** — e.g. `script execution via heredoc`, the key shown in the approval prompt. The docs state rule keys are honored on every surface, including a cron job running under `cron_mode: deny`.
+
+The preview's allowlist step ([`hermes_cli/approvals_test.py`](https://github.com/NousResearch/hermes-agent/blob/750c82d8c6ea29fe0d431cd71d4baef86692eb64/hermes_cli/approvals_test.py)) calls `_command_matches_permanent_allowlist(command)` with the **command string only**, then falls through to dangerous-pattern detection, which returns `ask-approval`. The module never calls `_is_permanently_approved`. And the helper it does call ([`approval/floors.py`](https://github.com/NousResearch/hermes-agent/blob/750c82d8c6ea29fe0d431cd71d4baef86692eb64/approval/floors.py)) matches only when the command equals the entry or fnmatch-matches a glob containing `*?[` — its own docstring notes that permanent approvals historically store dangerous-pattern keys such as `recursive delete`, but the body never looks one up. So a rule-key entry is invisible to step 6 of the preview, and step 7 answers regardless.
+
+The runtime gate ([`approval/gate.py`](https://github.com/NousResearch/hermes-agent/blob/750c82d8c6ea29fe0d431cd71d4baef86692eb64/approval/gate.py)) takes the other path: after the same text/glob shortcut, it builds findings, calls `_approval_scope` per key — which returns `permanent` when any alias of the pattern key is in the allowlist — and the unattended filter `_unapproved_findings(command, _is_permanently_approved)` then finds nothing pending. That is why `_command_findings` still reports the finding while `_unapproved_findings` returns `None`.
+
+**Cron implication:** under `approvals.cron_mode: deny`, an unattended command with a pending finding is blocked. A command whose detected key is in `command_allowlist` has no pending finding and is treated as permanently approved. Reading the preview's exit 2 as "cron will block this" is exactly backwards for a rule-key entry. Before you trust an `ask` verdict for a deny-mode cron run, check the `rule:` line against your allowlist — or check `_approval_scope` directly, as the probe did. For background on deny mode itself, see [the deny-mode guide](/blog/hermes-approvals-deny-guide-2026/) and [the security write-up](/blog/security-privacy/).
+
+## Where the docs and the installed CLI diverge
+
+**The `--tool` failure.** The security docs' per-tool policy section shows a preview:
+
+> `hermes approvals test --tool send_message --args '{"target": "discord:123"}'` prints the call as an approval prompt would show it (secrets redacted), the verdict, the rule that decided it and every rule that matched, without running, prompting or saving anything (exit 0 allow, 2 ask, 3 deny; `--json` for scripts).
+
+On this v1.0.2 install it fails:
+
+```text
+$ hermes approvals test --tool send_message --args '{"target": "discord:123"}'
+usage: hermes [-h] [--version] [-z PROMPT] [--usage-file PATH]
+              [--cpu-profile PATH] [-m MODEL] [--provider PROVIDER]
+              [--reasoning LEVEL] [-t TOOLSETS] [--resume SESSION]
+              [--no-restore-cwd] [--in DIR] [--continue [SESSION_NAME]]
+              [--worktree] [--accept-hooks] [--skills SKILLS] [--yolo]
+              [--pass-session-id] [--checkpoints] [--ignore-user-config]
+              [--ignore-rules] [--safe-mode] [--tui] [--native] [--cli]
+              [--dev]
+              <command> ...
+hermes: error: unrecognized arguments: --tool
+exit=2
+```
+
+Exit 2 here is argparse's usage failure, **not** the `ask-approval` exit code — a coincidence worth knowing, because both are 2. Note also that the documented page does not describe the `-- <command>` form at all, yet that is the form the installed help documents and the one used throughout this post.
+
+**The reference omission.** The [CLI reference](https://hermesagent.com/docs/reference/cli-commands) row for `hermes approvals` reads:
+
+> | `hermes approvals` | Approval-prompt tools — mine approval history into allowlist proposals. |
+
+It mentions only mining proposals; it does not mention `test`. Nothing is wrong with the tool — the one-line reference is just incomplete for v1.0.2. The per-tool example and the mining behavior live in the [security docs](https://hermesagent.com/docs/user-guide/security) instead.
+
+**History mining: the observed empty result.**
+
+```text
+$ hermes approvals suggest
+No allowlist candidates found in approval history (last 90 days).
+Either nothing dangerous was approved often enough (see --min-count/--days), or the approved classes are excluded for safety.
+exit=0
+
+$ hermes approvals suggest --json
+{
+  "db": "/home/techgeek/.hermes/state.db",
+  "days": 90,
+  "proposals": []
+}
+exit=0
+```
+
+This profile's 90-day history produced **no proposals at all** — `proposals: []`. Keep two things separate: the run above is a **dry run** (nothing written), while the documented action is `hermes approvals suggest --apply 1,3`, which merges numbered picks into `command_allowlist`. The apply action and any non-empty proposal list were **not** observed here, so do not treat either as demonstrated — and the docs' sample output (`docker restart * — approved 14x`) is documentation, not an observation from this install. The documented safety rules still apply to any future run: only a person's prompt approvals count, only reviewed docker-lifecycle globs are proposed, recursive deletes and force pushes are never proposed, and credentials inside mined commands are masked.
+
+## The Bottom Line
+
+Use `hermes approvals test -- '<command>'` for what it is good at: the verdict, the matching rule, the exit code, the normalized trace for compound commands, `--json` for scripts, and `--env-type` for environment-specific behavior. Always establish your active profile first — `approvals.mode`, `approvals.cron_mode`, `approvals.deny`, `command_allowlist` — because a verdict without a profile is unreadable.
+
+Then do the extra step the preview does not do for you: **check the detected rule key against `command_allowlist` before you trust an `ask` verdict in deny-mode cron.** The three entry forms are not equal in the preview — exact text and globs are matched, rule keys are not, and the runtime honors all three. A `recursive delete` entry in your allowlist can mean "permanently approved at runtime" while the preview still reports `ask-approval` with exit 2. Read exit 2 as "a prompt would be raised," never as "cron will block this," until you have checked the `rule:` line. Finally, treat docs as documented-not-observed: the `--tool` preview is in the docs but not in this v1.0.2 binary, and the CLI reference row omits `test` entirely.
+
+## How This Guide Was Built
+
+- **Observed:** a first-party probe on **2026-12-29** against Hermes Agent **v1.0.2 (2026.9.24, install method git, Python 3.14.9)**, `Hermes Agent v1.0.2 ... local 750c82d8c6ea`. All commands, outputs, verdicts, exit codes, the runtime-function results, and the empty 90-day `suggest` result come from that probe's transcript.
+- **Non-executing by construction:** no dangerous command was executed, no approval prompt was answered, and no configuration was changed. Every `hermes approvals test` invocation ran in preview mode, which does not run, prompt, or persist. `hermes approvals suggest` was run in its default dry-run mode; `--apply` was never used.
+- **Source-verified:** the installed source files matched the GitHub raw files fetched from the `750c82d8c6ea` commit (the full commit is in the GitHub links in the two sections above) by SHA-256, per the probe's comparison:
+
+```text
+$ sha256sum local install vs GitHub raw at commit 750c82d8c6ea
+-- hermes_cli/approvals_test.py
+bf4cfe2693f319178c41469cf3bd3298f0c9429a50dee22a9f042dcc9ba29cf6  /home/techgeek/.hermes/hermes-agent/hermes_cli/approvals_test.py
+bf4cfe2693f319178c41469cf3bd3298f0c9429a50dee22a9f042dcc9ba29cf6  /tmp/gh-approvals_test.py
+-- approval/floors.py
+eb2eb09eeb868f9a8e53ab715078bf6fd43f31d9af68e0a4b369ce57c1157fd0  /home/techgeek/.hermes/hermes-agent/approval/floors.py
+eb2eb09eeb868f9a8e53ab715078bf6fd43f31d9af68e0a4b369ce57c1157fd0  /tmp/gh-floors.py
+-- approval/gate.py
+f07adbb454b381626272b0d2b7a1f3478378ea1e792fd884cef5a15fb455ffd5  /home/techgeek/.hermes/hermes-agent/approval/gate.py
+f07adbb454b381626272b0d2b7a1f3478378ea1e792fd884cef5a15fb455ffd5  /tmp/gh-gate.py
+exit=0
+```
+
+- **Scope discipline:** probe results are stated for v1.0.2 only; documented and source-derived claims are marked in the map above, and nothing here is generalized to other versions.
+- **No difficulty or time claim is made** — none was measured.
+
+## Claim-to-source map
+
+| Claim in this post | Scope | Source |
+| --- | --- | --- |
+| Version banner, `approvals.mode`/`cron_mode`/`deny`/`command_allowlist` outputs, all preview verdicts/exit codes/rules, compound `--json`/docker outputs, runtime-function probe results, empty 90-day `suggest` result and `proposals: []`, the `--tool` error, the no-command usage/exit 1, `--help` header, source SHA-256 comparison | Observed | [Probe D1](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-approvals-probe-1798560835.md) |
+| Approval modes, `cron_mode` default `deny`, always-on hardline blocklist, `approvals.deny` glob semantics, three `command_allowlist` entry forms, rule keys honored under cron `deny`, `suggest` dry run / `--apply N,M` / safety rules, the documented `--tool` preview example | Documented | [Security docs](https://hermesagent.com/docs/user-guide/security) |
+| `hermes approvals` reference row omits `test` | Documented | [CLI reference](https://hermesagent.com/docs/reference/cli-commands) |
+| `command_allowlist` default `empty` | Documented | [Settings reference](https://hermesagent.com/docs/reference/settings) |
+| Preview evaluation order, step 6 text/glob-only allowlist call, step 7 `ask-approval`, module never calls `_is_permanently_approved`, docstring wording, file SHA-256 | Source-derived | [`hermes_cli/approvals_test.py` @ 750c82d](https://github.com/NousResearch/hermes-agent/blob/750c82d8c6ea29fe0d431cd71d4baef86692eb64/hermes_cli/approvals_test.py) |
+| `_matching_permanent_allowlist_entry` matches exact text or glob only, no rule-key lookup, despite docstring; `_command_matches_permanent_allowlist` semantics; file SHA-256 | Source-derived | [`approval/floors.py` @ 750c82d](https://github.com/NousResearch/hermes-agent/blob/750c82d8c6ea29fe0d431cd71d4baef86692eb64/approval/floors.py) |
+| `_command_guards` order and findings/`_approval_scope` flow, `_approval_scope` returns `permanent` for an allowlisted key alias, `_unattended_deny` uses `_unapproved_findings(command, _is_permanently_approved)`; file SHA-256 | Source-derived | [`approval/gate.py` @ 750c82d](https://github.com/NousResearch/hermes-agent/blob/750c82d8c6ea29fe0d431cd71d4baef86692eb64/approval/gate.py) |
+
+Further reading on this site: [commands reference](/blog/commands-reference/), [the approvals deny guide](/blog/hermes-approvals-deny-guide-2026/), [security and privacy](/blog/security-privacy/), and [configuration deep dive](/blog/configuration-deep-dive/).
