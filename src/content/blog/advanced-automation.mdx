@@ -2,12 +2,14 @@
 title: "Advanced Automation — The Six Primitives and Where Each One Lives"
 description: "A map of Hermes automation: cron, loops, webhooks, MCP, hooks and the kanban dispatcher — one correct example each, plus the guardrails that actually exist."
 pubDate: 2026-07-17
-updatedDate: "2026-12-25"
+updatedDate: "2026-12-30"
 tags: [automation, cron, mcp, hermes-agent, quickstart]
-lastVerified: "2026-12-25"
+lastVerified: "2026-12-30"
 ---
 
 Hermes has six automation surfaces, and they fail in different ways, so the first decision is which one the job needs. This page is the map: what each surface is for, the one call that proves you have it working, and a link to the post that goes deep.
+
+> **Correction, 2026-12-30:** this page previously said an MCP config edit applies only "when the gateway next starts" unless you run `/reload mcp`. A running gateway watches `config.yaml` on its own and connects a newly added server (or drops a removed one) within about a minute; `/reload mcp` is the in-session reload.
 
 > **Correction, 2026-12-18:** this page previously called the cron tool `cronjob(...)`. The current name is `cronjob_manage(...)`; `cronjob` still resolves as an alias, but new code should use the current name.
 
@@ -85,7 +87,7 @@ mcp_servers:
       GITHUB_PERSONAL_ACCESS_TOKEN: "…"
 ```
 
-For remote or OAuth servers, `hermes mcp add NAME --url https://…/mcp --auth oauth`. Disabling a server keeps it in config so you can re-enable it. A newly added server loads into a running session with `/reload mcp`; otherwise the change applies when the gateway next starts.
+For remote or OAuth servers, `hermes mcp add NAME --url https://…/mcp --auth oauth`. Disabling a server (`enabled: false`) keeps it in config so you can re-enable it. Inside a running session, `/reload mcp` reloads the servers from config and refreshes the tool list — it asks first, because rebuilding the tool list invalidates the provider's prompt cache. A running messaging gateway watches `config.yaml` on its own: within about a minute a newly added entry is connected and a removed or disabled one is dropped, with no restart or `/reload mcp` needed.
 
 ## Shell hooks
 

@@ -2,10 +2,12 @@
 title: "Memory and Profiles — Persistent Context in Hermes Agent"
 description: "How Hermes Agent remembers: MEMORY.md and USER.md limits, session search, optional memory providers, and separate memory per agent."
 pubDate: "2026-07-17"
-updatedDate: "2026-12-11"
+updatedDate: "2026-12-30"
 tags: ["memory", "profiles", "hermes-agent", "quickstart"]
-lastVerified: "2026-12-11"
+lastVerified: "2026-12-30"
 ---
+
+> **Correction, 2026-12-30:** an earlier version of this page said a session never sees memory changed after it started and advised against hand-editing `MEMORY.md` or `USER.md` mid-session. An open chat hears about changes made elsewhere — saved from another chat, or edited by hand — on its next message; only an agent's own `memory`-tool writes wait for the next session's snapshot.
 
 ## Overview
 
@@ -28,9 +30,11 @@ Two files make up the agent's memory, both under `~/.hermes/memories/`:
 | `MEMORY.md` | The agent's personal notes — environment facts, project conventions, tool quirks, things it learned | 2,200 chars (~800 tokens) |
 | `USER.md` | Your profile — name, role, preferences, communication style, expectations | 1,375 chars (~500 tokens) |
 
-Both are rendered into the system prompt at session start as a **frozen snapshot**. That detail matters: the agent sees memory as it existed when the session began, not live. A write during a session takes effect in the next one.
+Both are rendered into the system prompt at session start as a **frozen snapshot**. That detail matters: the prompt block the agent reads is memory as it existed when the session began, not live. A write the agent makes with the `memory` tool during a session is saved to disk immediately but reaches that prompt block at the next session (or compaction).
 
-The agent manages both files through one `memory` tool, which can `add`, `patch`, and `remove` entries. You do not edit them by hand in normal use.
+Memory that changes somewhere else while a chat is open is different: saved from another chat, edited by hand in `MEMORY.md` or `USER.md`, or approved with `/memory approve`. The next message you send in that chat carries a short note for the model naming only the entries that were added, removed or changed — and nothing is added when nothing changed or when that chat's own agent made the write with the `memory` tool.
+
+The agent manages both files through one `memory` tool, which can `add`, `patch`, and `remove` entries. Hand-editing the files is supported too — an open chat picks the change up on its next message.
 
 ### What happens when memory is full
 
@@ -118,7 +122,7 @@ Memories live in `~/.hermes/memories/`; `SOUL.md` lives at `~/.hermes/SOUL.md` a
 
 - **Keep memory for the invariants.** Anything that only matters for one task is noise in a prompt that loads on every turn.
 - **Write procedures as skills.** A skill costs nothing until it matches; a memory entry costs every session.
-- **Do not hand-edit memory mid-session.** You would be editing a file the agent already froze at session start.
+- **Hand edits reach an open chat, but one message late.** Editing `MEMORY.md` or `USER.md` mid-session is fine — the next message in an open chat carries a note listing what changed. The frozen system-prompt block catches up at the next session or compaction.
 - **Let it consolidate.** When the agent reports memory is full, giving it room to merge entries beats adding a third near-duplicate.
 - **One agent per home.** Two processes on one home corrupt each other's memory in a way that is hard to notice and impossible to attribute later.
 - **Run `hermes memory status`** before debugging "why doesn't it remember" — an inactive provider or a full file explains most cases.
