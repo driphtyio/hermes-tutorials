@@ -26,7 +26,7 @@ v0.23.6 is a rollup tag, and the release says so plainly: "This tag rolls up the
 | Measurement commit | `a428f5344f77` | `a6d60eda2aa6` | not established by these sources |
 | Channel | stable | stable (GitHub release, Microsoft Store, Docker, Hermes Cloud) | canary |
 
-The [December 4 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261204T064749Z-v0.23.6) (`canary.20261204T064749Z-v0.23.6`) publishes no PR/commit/file metrics in these sources, and everything in it is canary-only until it lands in a stable tag. [v0.23.5](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5) appears here only as the comparison baseline — its feature window was already covered on this blog.
+The [December 4 canary](https://github.com/NousResearch/hermes-agent/releases) (`canary.20261204T064749Z-v0.23.6`) publishes no PR/commit/file metrics in these sources, and everything in it is canary-only until it lands in a stable tag. [v0.23.5](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.5) appears here only as the comparison baseline — its feature window was already covered on this blog.
 
 ## The Two Changes You Must Act On
 
@@ -74,7 +74,7 @@ From the [MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/featur
 
 ## The Canary's MCP Flip: What Changes and Why It Matters
 
-Everything in this section is from the [December 4 canary](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261204T064749Z-v0.23.6) — none of it is in a stable release yet, and which stable version it lands in is not established by these sources.
+Everything in this section is from the [December 4 canary](https://github.com/NousResearch/hermes-agent/releases) — none of it is in a stable release yet, and which stable version it lands in is not established by these sources.
 
 The headline: auto protocol flips to **SDK v2 server/discover-first** with 2026-07-28 404 handling. The policy around it is extracted into a fail-closed `policy.py`, deprecated timing knobs now warn, and the CLI reload path moved to diff reconcile. Alongside the protocol work, the `hermes mcp` CLI is simplified to "6 verbs + `get`/`logout`/`--json`", `--connect-timeout` is removed, and `reload.mcp` switched to diff reconcile.
 
@@ -157,7 +157,7 @@ Contributors on the canary: @alt-glitch (27 commits), @BearHuddleston (13), @c2h
 
 ## How This Guide Was Built
 
-This post was written entirely from the official [GitHub release notes for v0.23.6](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6), the [December 4 canary release notes](https://github.com/NousResearch/hermes-agent/releases/tag/canary.20261204T064749Z-v0.23.6), and the official Hermes Agent documentation: [MCP](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), [memory](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory), [messaging](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/), [cron](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron), [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode), the [developer guide on stable releases](https://hermes-agent.nousresearch.com/docs/developer-guide/stable-releases), and the [docs index](https://hermes-agent.nousresearch.com/docs). We performed no hands-on testing, ran no benchmarks, and performed no upgrades for this article. Every claim above traces to those sources, and anything they leave open is flagged as not established.
+This post was written entirely from the official [GitHub release notes for v0.23.6](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6), the [December 4 canary release notes](https://github.com/NousResearch/hermes-agent/releases), and the official Hermes Agent documentation: [MCP](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), [memory](https://hermes-agent.nousresearch.com/docs/user-guide/features/memory), [messaging](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/), [cron](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron), [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode), the [developer guide on stable releases](https://hermes-agent.nousresearch.com/docs/developer-guide/stable-releases), and the [docs index](https://hermes-agent.nousresearch.com/docs). We performed no hands-on testing, ran no benchmarks, and performed no upgrades for this article. Every claim above traces to those sources, and anything they leave open is flagged as not established.
 
 ## FAQ
 

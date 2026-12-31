@@ -143,7 +143,7 @@ cases:
       - { kind: forbid.tool, name: delete_order }
 ```
 
-Note what that sketch does and does not prove: `tool.called` and `forbid.tool` are membership assertions, so they catch a dropped or forbidden call but not a reorder that preserves every name's count. Order needs either an order-aware assertion in your runner or [Chronicle](https://arxiv.org/html/2609.20625v1)-style occurrence addressing — compare `check_refund_policy[1]` before `issue_refund[1]` as separate crossings.
+Note what that sketch does and does not prove: `tool.called` and `forbid.tool` are membership assertions, so they catch a dropped or forbidden call but not a reorder that preserves every name's count. Order needs either an order-aware assertion in your runner or [Chronicle-style](https://arxiv.org/html/2609.20625v1) occurrence addressing — compare `check_refund_policy[1]` before `issue_refund[1]` as separate crossings.
 
 ## Reference-output gate vs judge-scored eval vs tracing-only
 
