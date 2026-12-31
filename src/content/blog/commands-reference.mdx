@@ -2,13 +2,15 @@
 title: "Hermes Commands Quick Reference"
 description: "Complete Hermes CLI reference — every command, subcommand, flag, and slash command organized by category with examples. Searchable, bookmarkable."
 pubDate: "2026-05-15"
-updatedDate: "2026-12-28"
+updatedDate: "2026-12-31"
 tags: ["cli", "reference", "commands", "cheatsheet"]
 keywords: [hermes commands list, hermes CLI reference, hermes cheat sheet, hermes chat commands, hermes gateway commands, hermes session commands, hermes config commands, hermes slash commands]
-lastVerified: "2026-12-28"
+lastVerified: "2026-12-31"
 ---
 
 > **TLDR:** The official CLI reference has a top-level entry for every subsystem (`hermes login` has been removed in favour of `hermes auth`) — this reference covers the ones you will actually type, grouped by what you are trying to do, plus the in-session slash commands.
+
+> **Correction, 2026-12-31:** the reference now says `hermes slack` turns the *most-used* commands into native slashes with the rest going through `/hermes <command>` (not every command as a slash); `/agents` shows background processes and background delegations too, with `--all` for every chat; `/yolo` takes `[on|off]`; and `hermes insights` / `/insights` report token and activity analytics, without the cost breakdown the older entry implied.
 
 > **Correction, 2026-12-21:** two entries here were wrong. `hermes security` was described as "security configuration helpers"; the CLI reference documents it as an on-demand supply-chain audit against OSV.dev with a single `audit` subcommand. And `hermes login` was described as merely deprecated — the reference states it has been removed, so the old credential commands no longer resolve.
 
@@ -198,7 +200,7 @@ hermes worktree                # Audit and reclaim git worktrees and merged bran
 hermes update                  # Update Hermes to latest
 hermes uninstall               # Uninstall Hermes
 hermes --version               # Show version
-hermes insights                # Usage analytics
+hermes insights                # Token and activity analytics
 ```
 
 ## Desktop, Webapp and Backend
@@ -300,7 +302,7 @@ hermes acp                      # Run Hermes as an ACP server for editors
 hermes send "text"             # One-shot message to a configured platform (Telegram, Slack, …)
 hermes pause                   # Global emergency stop: no cron, kanban or gateway turns start
 hermes resume                  # Undo hermes pause
-hermes slack                   # Generate the Slack app manifest with every command as a slash
+hermes slack                   # Generate the Slack app manifest: most-used commands as native slashes, the rest via /hermes <command>
 hermes whatsapp                # Configure and pair the WhatsApp bridge
 hermes whatsapp-cloud          # Meta WhatsApp Business Cloud API adapter
 hermes clipboard image         # Write this machine's clipboard image to a file (--json for scripts)
@@ -343,7 +345,7 @@ Type these during an interactive chat session:
 | `/title name` | Name the session |
 | `/compress` | Summarize earlier turns to save tokens |
 | `/model name` | Switch model mid-session |
-| `/yolo` | Toggle approval bypass |
+| `/yolo [on/off]` | Toggle approval bypass |
 | `/voice on/off/tts` | Toggle voice mode |
 | `/skills` | Browse and install skills |
 | `/tools` | Manage tools |
@@ -357,7 +359,7 @@ Type these during an interactive chat session:
 | `/bg <prompt>` | Run a prompt in a separate background session |
 | `/queue prompt` | Queue for next turn |
 | `/rollback [N]` | Restore filesystem from checkpoint |
-| `/agents` | Show active subagents |
+| `/agents [--all]` | Show active agents, background processes and background delegations; `--all` lists every chat (gateway admin) |
 | `/goal text` | Set a standing goal |
 | `/status` | Session info |
 | `/usage` | Token usage |
@@ -378,7 +380,7 @@ Type these during an interactive chat session:
 | `/skin` | Show or change the display theme |
 | `/toolsets` | List available toolsets |
 | `/version` | Version, build, and environment info |
-| `/insights` | Usage and cost analytics, last 30 days |
+| `/insights` | Usage insights and analytics, last 30 days |
 | `/update` | Update Hermes to the latest version |
 | `/login` | Sign in with a Nous account (off-turn; consent link in session) |
 | `/paste` | Attach a clipboard image |
