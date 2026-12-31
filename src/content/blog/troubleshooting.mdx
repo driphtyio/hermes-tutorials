@@ -2,12 +2,14 @@
 title: "Troubleshooting Hermes Agent: Symptom, Check, Fix"
 description: "Find the error you are looking at, run the check that identifies it, and apply the fix the docs support — without deleting your sessions."
 pubDate: 2026-07-08
-updatedDate: "2026-12-25"
+updatedDate: "2026-12-31"
 tags: [troubleshooting, hermes-agent, operations]
-lastVerified: "2026-12-25"
+lastVerified: "2026-12-31"
 ---
 
 Most troubleshooting pages list topics. This one lists **symptoms**: the text you are staring at, the one command that tells you what is wrong, and the fix that does not cost you your sessions.
+
+> **Correction, 2026-12-31:** this page previously said `mcp_servers:` changes take effect on the next gateway restart. A running gateway watches `config.yaml` and connects or drops the server within about a minute; `/reload mcp` is the in-session reload.
 
 > **Correction, 2026-12-11:** an earlier version of this page told readers to reduce a `history_limit` setting (no such key exists), to "delete sessions" for corruption, and — under "Level 2: Full Reinstallation" — to run `rm -rf ~/.hermes`. That directory holds sessions, memories, skills, cron jobs and credentials. The recovery path below backs up first and never deletes the home directory as a routine step.
 
@@ -78,7 +80,7 @@ hermes mcp test <server>
 /reload mcp            # inside a session, after editing config.yaml
 ```
 
-A server that fails to start silently contributes zero tools. `mcp_servers:` changes take effect on the next gateway restart; inside a running session, `/reload mcp` re-reads the configuration.
+A server that fails to start silently contributes zero tools. A running messaging gateway watches `config.yaml` on its own: within about a minute of an `mcp_servers:` entry being added, removed or set `enabled: false`, that server is connected or dropped — no restart and no `/reload mcp` needed. Inside a CLI or TUI session the tool set is frozen, so use `/reload mcp` there to re-read the configuration; it asks first because rebuilding the tool list invalidates the prompt cache.
 
 ## The agent stops mid-run
 

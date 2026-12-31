@@ -2,14 +2,16 @@
 title: Gateway Setup
 description: "Configure Hermes messaging channels the way the CLI works: the setup wizard, .env credentials, the full channel matrix, and what needs a restart."
 pubDate: 2026-07-17
-updatedDate: "2026-12-22"
+updatedDate: "2026-12-31"
 tags: [gateway, messaging, hermes-agent, quickstart]
-lastVerified: "2026-12-22"
+lastVerified: "2026-12-31"
 ---
 
 The gateway is a single background process that connects Hermes to messaging platforms. It holds one session per chat, dispatches each inbound message to the agent, and ticks the cron scheduler every 60 seconds. One process serves every configured channel.
 
 This page covers configuration as the current CLI actually does it — the setup wizard, where credentials land, which flag actually enables a channel, what needs a restart, and the full list of platforms with what each one supports.
+
+> **Correction, 2026-12-31:** this page previously filed SMS and IRC as core/bundled adapters and listed SimpleX and Raft with no label. The current platform matrix marks all four as **Labs plugins**.
 
 > **Correction, 2026-12-11:** earlier versions of this page told you there was a `hermes gateway add` command for registering a platform. **That verb does not exist.** The gateway has no per-platform `add`; credentials are written by `hermes gateway setup`, and channels are turned on in `config.yaml`.
 
@@ -19,9 +21,9 @@ This page covers configuration as the current CLI actually does it — the setup
 
 | Kind | Examples | How it activates |
 |---|---|---|
-| **Core adapter** | Telegram, Discord, Slack, WhatsApp, Signal, Matrix, Email, SMS, Teams, LINE | `platforms.<name>.enabled` in `config.yaml` + credentials |
-| **Bundled platform plugin** | Feishu/Lark, Weixin, QQ, Home Assistant, IRC, Photon (iMessage) | Auto-loaded with the install; enable via `platforms.<name>.enabled` |
-| **Labs plugin** | DingTalk, WeCom, WeCom Callback, Yuanbao | Ships as a Labs plugin — expect rougher edges than the channel list implies |
+| **Core adapter** | Telegram, Discord, Slack, WhatsApp, Signal, Matrix, Email, Teams, LINE | `platforms.<name>.enabled` in `config.yaml` + credentials |
+| **Bundled platform plugin** | Feishu/Lark, Weixin, QQ, Home Assistant, Photon (iMessage) | Auto-loaded with the install; enable via `platforms.<name>.enabled` |
+| **Labs plugin** | DingTalk, WeCom, WeCom Callback, Yuanbao, SMS, IRC, SimpleX, Raft | Ships as a Labs plugin — expect rougher edges than the channel list implies |
 
 The plugin label is about **where the adapter lives**, not something you must install separately: bundled platform plugins are auto-loaded so every shipped channel is available, and the channel switches on through config.
 
@@ -86,7 +88,7 @@ Voice = TTS replies and/or voice-message transcription. Threads and reactions ar
 | WhatsApp | — | ✅ | ✅ | — | — |
 | WhatsApp Cloud API | ✅ | ✅ | ✅ | — | — |
 | Signal | — | ✅ | ✅ | — | — |
-| SMS | — | — | — | — | — |
+| SMS *(Labs)* | — | — | — | — | — |
 | Email | — | ✅ | ✅ | ✅ | — |
 | Home Assistant *(plugin)* | — | — | — | — | — |
 | Mattermost | ✅ | ✅ | ✅ | ✅ | — |
@@ -102,11 +104,11 @@ Voice = TTS replies and/or voice-message transcription. Threads and reactions ar
 | Microsoft Teams | — | ✅ | — | ✅ | — |
 | LINE | — | ✅ | ✅ | — | — |
 | Buzz | — | ✅ | — | ✅ | — |
-| SimpleX | ✅ | ✅ | ✅ | — | — |
+| SimpleX *(Labs)* | ✅ | ✅ | ✅ | — | — |
 
 If you need threads, voice and files together, the short list is Telegram, Discord, Slack, Mattermost, Matrix, and Feishu/Lark.
 
-Not in the table above: **ntfy** (push notifications, no media), **IRC**, **Raft**, and **A2A** (agent-to-agent, no media), plus **WeCom Callback** — thin or notification-only channels that appear in the official matrix without media capabilities.
+Not in the table above: **ntfy** (push notifications, no media), **IRC** and **Raft** (both Labs plugins), and **A2A** (agent-to-agent, no media), plus **WeCom Callback** (a Labs plugin) — thin or notification-only channels that appear in the official matrix without media capabilities.
 
 ## Credentials by platform
 
