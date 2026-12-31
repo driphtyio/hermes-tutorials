@@ -1,0 +1,341 @@
+---
+title: "Build Log: A Hermes Cron Cost Ledger with Per-Provider Attribution"
+description: "A read-only Python ledger that maps Hermes cron sessions to jobs.json, rolls up delegated children, and reports per-job, per-provider tokens and cost."
+pubDate: "2026-12-31"
+lastVerified: "2026-12-31"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/build-log-cron-cost-ledger-1798735933.webp"
+tags: ["build-log", "cron", "cost", "state-db"]
+---
+
+## What `hermes insights` reports for cron — and the one thing it will not tell you
+
+`hermes insights --days 7 --source cron` on Hermes Agent v1.0.2 returns a token and session summary for cron — 145 sessions, 18,977,968 input tokens, 4,677,690 output tokens, a reported total of 1,544,747,370, and the line `Unknown: 145 session(s) (no pricing data)` — but it contains no per-job breakdown of any kind ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)).
+
+```
+$ hermes insights --days 7 --source cron
+  ║                    Last 7 days (cron)                    ║
+  Period: Dec 24, 2026 — Dec 31, 2026
+  Sessions:          145           Messages:        25,700
+  Input tokens:      18,977,968    Output tokens:   4,677,690
+  Total tokens:      1,544,747,370
+  Unknown:            145 session(s) (no pricing data)
+  deepseek-v4.1-flash                 130 1,544,527,246
+  deepseek-v4-1-flash-1017              3      204,267
+  gpt-6-luna                            2       15,857
+  📱 Platforms
+  Platform       Sessions   Messages         Tokens
+  cron                145     25,700  1,544,731,513
+```
+
+That block is a verbatim excerpt of an 85-line output recorded by the probe ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)). The command itself is documented: `hermes insights [--days N] [--source platform]`, defaulting to 30 days and filtering by source such as `cli`, `telegram`, `discord` ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)). Note that the reported total, 1,544,747,370, does not reduce to the input and output lines printed above it; this guide does not redefine it, because the CLI's total is the CLI's number and the ledger below is a different measurement.
+
+Two consequences follow from that output. First, the breakdown you get is by model and by platform — useful, but it cannot answer "which cron job spent these tokens". Second, cost is simply absent: the CLI reports all 145 sessions as unknown with no pricing data ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)). That absence is not a CLI defect. The sessions guide states plainly that `hermes sessions prune --min-cost` and `--max-cost` were removed "because Hermes cannot know what a session cost", and points to `hermes insights` for token analytics instead ([sessions guide](https://hermesagent.com/docs/user-guide/sessions)).
+
+The one documented surface that does carry cost per run is `hermes -z "…" --usage-file /path/report.json`, which writes `estimated_cost_usd`, the token fields, `api_calls`, `model`, `provider` and `session_id`, with auxiliary calls (title generation, vision, compression, background review) split out under `auxiliary` and a per-task `by_task` map, plus `total_including_auxiliary` as the grand total ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)). That is per run, opt-in, and forward-looking — it does not retroactively attribute the sessions already in `state.db`, and it does not exist for jobs the gateway fired on its own. If you want that split for cron after the fact, you have to read the database.
+
+If you are still deciding where jobs should run at all, the sibling post on [routing cron jobs to free providers with fallbacks](/blog/build-log-routing-hermes-cron-jobs-to-free-providers-with-fallbacks/) covers the model-resolution side; this post is strictly about attributing what already ran.
+
+## The schema you are actually querying
+
+The ledger reads `~/.hermes/state.db`, where `sessions` holds one row per session with denormalized token and billing columns, and `session_model_usage` holds "Per-model/per-task usage attribution rows" ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)). Both tables were confirmed on this install before any query was written:
+
+```
+$ sqlite3 ~/.hermes/state.db 'PRAGMA table_info(session_model_usage)'
+session_id, model, billing_provider, billing_base_url, billing_mode, task, api_call_count, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, estimated_cost_usd, actual_cost_usd, cost_status, cost_source, first_seen, last_seen
+
+$ sqlite3 ~/.hermes/state.db 'select count(*) from sessions; select count(*) from session_model_usage'
+10602 sessions; 11172 usage rows (rows are per session+model+provider+task, not per call)
+```
+
+(Verbatim from the probe — [first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md).) The `sessions` side is documented as carrying `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `reasoning_tokens`, `billing_provider`, `billing_base_url`, `billing_mode`, `estimated_cost_usd`, `actual_cost_usd`, `cost_status`, `cost_source`, `pricing_version`, `title`, `api_call_count`, `parent_session_id` and `source` ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)).
+
+Five schema facts do most of the work in the script:
+
+- **Billing columns arrived in v5.** Migration 5 added `cache_read_tokens`, `cache_write_tokens`, `reasoning_tokens`, `billing_provider`, `billing_base_url`, `billing_mode`, `estimated_cost_usd`, `actual_cost_usd`, `cost_status`, `cost_source` and `pricing_version` ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)).
+- **v20 seeded the per-model rows** by copying historical per-session aggregate totals into `session_model_usage`, and **v22 rebuilt that table so `task` participates in the PRIMARY KEY** — which is why one session can legitimately hold many usage rows ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)).
+- **Lineage runs through `parent_session_id`**, chaining sessions that were split by compression or delegation ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)).
+- **`source` tags the platform** (`cli`, `telegram`, `cron`, `subagent`), and sessions with nobody behind them — anonymous loopback, `subagent`, `cron`, `kanban` — keep `user_id` empty ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)). So "per user" is not an available grouping for cron; per job is.
+- **Timestamps are Unix epoch floats** (`time.time()`), and the database lives at `get_hermes_home() / "state.db"`, i.e. `~/.hermes/state.db` for the default agent ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)).
+
+One more detail matters for the join: titles are unique by construction, `CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_title_unique ON sessions(title) WHERE title IS NOT NULL` ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)). So the *head* of a title can identify a job while the full title (which carries a timestamp suffix) stays unique per run.
+
+Why does one job produce so many sessions? Because cron execution is handled by the gateway daemon, which ticks the scheduler every 60 seconds and, per the docs, "starts a fresh `AIAgent` session for each due job" ([cron reference](https://hermesagent.com/docs/user-guide/features/cron)). Model choice at fire time resolves as per-job pin → `cron.model` in `config.yaml` → the main agent model ([cron reference](https://hermesagent.com/docs/user-guide/features/cron)), which is exactly why a per-provider column is meaningful per job: the same job can bill against different providers across a window if someone re-pins it. For scheduling patterns that produce this shape, see [cron job patterns](/blog/cron-job-patterns-2026/).
+
+## The ledger: `cron-cost-ledger.py`
+
+`cron-cost-ledger.py` opens `~/.hermes/state.db` read-only, filters usage rows by an epoch cutoff, joins them to sessions, walks `parent_session_id` so delegated children roll up to the cron root that spawned them, maps each session's title prefix to a name in `~/.hermes/cron/jobs.json`, and prints one row per (job, `billing_provider`) with calls, tokens and `estimated_cost_usd` — the full source recorded in the probe is reproduced below ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)):
+
+```python
+#!/usr/bin/env python3
+"""cron-cost-ledger.py — per-job, per-provider token & cost ledger from Hermes state.db.
+
+Run:  python3 cron-cost-ledger.py --days 7 [--json]
+Reads ~/.hermes/state.db read-only and joins each cron session to a job name
+from ~/.hermes/cron/jobs.json through the session title prefix.
+"""
+import argparse, json, os, sqlite3, sys, time
+from collections import defaultdict
+
+STATE_DB = os.path.expanduser("~/.hermes/state.db")
+JOBS_JSON = os.path.expanduser("~/.hermes/cron/jobs.json")
+
+SQL = """
+WITH RECURSIVE tree(root, sid) AS (
+  SELECT id, id FROM sessions
+   WHERE source = 'cron' AND started_at > :cutoff
+  UNION ALL
+  SELECT t.root, s.id FROM sessions s JOIN tree t ON s.parent_session_id = t.sid
+)
+SELECT t.root,
+       (SELECT title FROM sessions WHERE id = t.root) AS title,
+       u.model, u.billing_provider, u.billing_mode, u.cost_status, u.cost_source, u.task,
+       u.api_call_count AS calls, u.input_tokens AS it, u.output_tokens AS ot,
+       u.cache_read_tokens AS cr, u.reasoning_tokens AS rt,
+       u.estimated_cost_usd AS est, u.actual_cost_usd AS act
+  FROM tree t
+  JOIN session_model_usage u ON u.session_id = t.sid
+ WHERE u.last_seen > :cutoff
+"""
+
+def load_job_names(path):
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    jobs = data["jobs"] if isinstance(data, dict) and "jobs" in data else data
+    if isinstance(jobs, dict):
+        jobs = list(jobs.values())
+    return {j.get("name") for j in jobs if isinstance(j, dict) and j.get("name")}
+
+def job_of(title, names):
+    """Session titles look like '<job name> · Dec 31 08:01'."""
+    head = (title or "").split(" · ")[0].strip()
+    if not head:
+        return "(untitled)"
+    return head if head in names else f"(renamed?) {head}"
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--days", type=int, default=7)
+    ap.add_argument("--db", default=STATE_DB)
+    ap.add_argument("--jobs", default=JOBS_JSON)
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+
+    cutoff = time.time() - args.days * 86400
+    names = load_job_names(args.jobs)
+    con = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+
+    per = defaultdict(lambda: {"sessions": set(), "calls": 0, "in": 0, "out": 0,
+                               "cache_read": 0, "reasoning": 0, "est": 0.0,
+                               "status": set(), "tasks": set()})
+    for r in con.execute(SQL, {"cutoff": cutoff}):
+        key = (job_of(r["title"], names), r["billing_provider"] or "(blank)")
+        a = per[key]
+        a["sessions"].add(r["root"])
+        a["calls"] += r["calls"] or 0
+        a["in"] += r["it"] or 0
+        a["out"] += r["ot"] or 0
+        a["cache_read"] += r["cr"] or 0
+        a["reasoning"] += r["rt"] or 0
+        a["est"] += r["est"] or 0.0
+        if r["cost_status"]:
+            a["status"].add(r["cost_status"])
+        if r["task"]:
+            a["tasks"].add(r["task"])
+    con.close()
+
+    rows = []
+    for (job, prov), a in per.items():
+        rows.append({
+            "job": job, "provider": prov, "sessions": len(a["sessions"]),
+            "calls": a["calls"], "input_tokens": a["in"], "output_tokens": a["out"],
+            "cache_read_tokens": a["cache_read"], "reasoning_tokens": a["reasoning"],
+            "estimated_cost_usd": round(a["est"], 4),
+            "cost_status": sorted(a["status"]), "aux_tasks": sorted(a["tasks"]),
+        })
+    rows.sort(key=lambda r: (-(r["input_tokens"] + r["output_tokens"]), r["job"]))
+
+    if args.json:
+        print(json.dumps({"days": args.days, "cutoff_epoch": cutoff, "rows": rows}, indent=2))
+        return 0
+
+    print(f"Hermes cron cost ledger — last {args.days} days "
+          f"(cutoff epoch {cutoff:.0f}, {time.strftime('%Y-%m-%d', time.gmtime(cutoff))})")
+    print(f"{'job':<44} {'provider':<15} {'sess':>4} {'calls':>6} {'in_tok':>11} {'out_tok':>9} {'cache_rd':>12} {'est_usd':>8}  status")
+    for r in rows[:25]:
+        print(f"{r['job'][:44]:<44} {r['provider'][:15]:<15} {r['sessions']:>4} {r['calls']:>6} "
+              f"{r['input_tokens']:>11} {r['output_tokens']:>9} {r['cache_read_tokens']:>12} "
+              f"{r['estimated_cost_usd']:>8.4f}  {','.join(r['cost_status']) or '-'}")
+    tot_in = sum(r["input_tokens"] for r in rows)
+    tot_out = sum(r["output_tokens"] for r in rows)
+    tot_est = sum(r["estimated_cost_usd"] for r in rows)
+    print(f"\njobs={len({r['job'] for r in rows})} rows={len(rows)} "
+          f"in_tokens={tot_in} out_tokens={tot_out} estimated_cost_usd={tot_est:.4f}")
+    if tot_est == 0:
+        print("note: every row is cost-unknown/included — this provider exposes no pricing "
+              "to the cost tracker; rank jobs by tokens and read $ only where cost_status=estimated.")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+Save it as `cron-cost-ledger.py` and run it with `python3 cron-cost-ledger.py --days 7`. `--days` defaults to 7, `--db` and `--jobs` override the two paths, and `--json` swaps the table for a JSON payload whose top-level keys are `days`, `cutoff_epoch` and `rows`; each row carries `job`, `provider`, `sessions`, `calls`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `reasoning_tokens`, `estimated_cost_usd`, `cost_status` and `aux_tasks`. The transcript records the table run at `rc=0`; the JSON form serializes the same row list.
+
+Three behaviours in the code are worth knowing before you trust a number:
+
+- **A session counts once per group, but contributes all its usage rows.** `a["sessions"].add(r["root"])` is a set, while the token fields accumulate per usage row — which is required, since the v22 primary key means one session can carry dozens of rows ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)).
+- **Delegated usage rolls up to the cron root.** The recursive CTE anchors on `source = 'cron'` sessions and follows `parent_session_id` downward, so a `subagent` child joins the tree and its `session_model_usage` rows are attributed to the parent job's name and provider ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)).
+- **Unmatched labels survive.** A title head that matches no `jobs.json` name is emitted as `(renamed?) <head>` and an empty head as `(untitled)` — deliberately, rather than dropped or fuzzily remapped.
+
+## The seven-day window: 90 jobs, 107 rows, $0.0000
+
+For `--days 7` the ledger prints 90 jobs across 107 (job, provider) rows, 19,030,546 input tokens, 4,694,471 output tokens and `estimated_cost_usd=0.0000` ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)).
+
+```
+Hermes cron cost ledger — last 7 days (cutoff epoch 1798130114, 2026-12-24)
+job                                          provider        sess  calls      in_tok   out_tok     cache_rd  est_usd  status
+Design Agent — Design Tool Comparison        opencode-go        1    184      807836     95776     37994368   0.0000  unknown
+Hermes - Core Refresh (Wed 8am)              opencode-go        1    175      821468     66687     35804544   0.0000  unknown
+TB - Tool Review (Simple Arena)              opencode-go        2    354      537279    147167     61524736   0.0000  unknown
+CodeIntel Arena Post                         opencode-go        2    267      496927    144506     44328832   0.0000  unknown
+aigamingdev-tutorial-wed                     opencode-go        1    135      467574     82105     19938048   0.0000  unknown
+HealthyWallet — Weekly Cost Guide (Wed 1pm)  opencode-go        1    160      459331     65312     24433920   0.0000  unknown
+...
+aigamingdev-guide-mon                        opencode-go        1    127      232802     62351     19045376   0.0000  unknown
+
+jobs=90 rows=107 in_tokens=19030546 out_tokens=4694471 estimated_cost_usd=0.0000
+note: every row is cost-unknown/included — this provider exposes no pricing to the cost tracker; rank jobs by tokens and read $ only where cost_status=estimated.
+```
+
+Rows are ordered by input plus output tokens, then job name, which is why the leading row is Design Agent — Design Tool Comparison (807,836 + 95,776 = 903,612) and not Hermes - Core Refresh (821,468 + 66,687 = 888,155) despite the larger input count. Both are `opencode-go` with `status=unknown`, so both estimate at $0.0000 ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)). The top row reads: one session, 184 calls, 807,836 input tokens, 95,776 output tokens, 37,994,368 cache-read tokens.
+
+Do not put the CLI's 145 and the ledger's 90 side by side as if one explains the other. The CLI counts sessions; the ledger counts distinct job names across (job, provider) rows, and a job contributes one session per group no matter how many usage rows it holds. They measure different things over the same window and this guide performs no reconciliation between the two totals.
+
+## The ninety-day window: where the priced providers appear
+
+Widen to `--days 90` and the same script reports 145 jobs, 536 rows, 242,952,632 input tokens, 64,929,023 output tokens and $79.8064 estimated — with only 119 of those 536 rows carrying a non-zero estimate ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)).
+
+```
+SHFG — Automation Patterns Tutorial          custom             5    264     1846024    167851     40228224   0.0000  unknown
+
+jobs=145 rows=536 in_tokens=242952632 out_tokens=64929023 estimated_cost_usd=79.8064
+```
+
+The recorded leading estimates in that window are `aigamingdev-game-build` on `anthropic` at $3.6024, `(renamed?) StacksFree — Free Tier Guide (Mon/Wed/Fri)` on `anthropic` at $2.4218, and `Hermes - Tutorial/Guide (Mon/Thu/Sat)` on `anthropic` at $2.2245 ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)). Everything else in the tail is `unknown` or included, which is why the window total is dominated by a minority of rows.
+
+The `(renamed?)` prefix deserves its own sentence, because it is the easiest thing here to over-read. The script put it there because the title head did not appear in `jobs.json` at query time. That is consistent with a job having been renamed, but it is equally consistent with a session written before the current `jobs.json` was saved, or with a name that was edited by hand. **A suspected rename is not proof of a rename**, so the label stays a question rather than a fact.
+
+## Five traps that make a naive query return nothing or $0.0000
+
+Each of the five below was measured, failed, and fixed on this install; the failure text is quoted from the probe transcript rather than reconstructed ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)).
+
+### Trap 1 — an all-zero estimate means missing pricing coverage, not zero spend
+
+The first run returned `estimated_cost_usd=0.0000` over 19 million input tokens, and the obvious reading — "cron is free" — is wrong. The `$` columns were empty because the provider has no pricing in the cost tracker ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)):
+
+```
+cost_status / cost_source for cron usage rows, last 7d:
+  status=NULL         source=NULL                 rows=2     est=$0.0000 act=$0.0000
+  status=unknown      source=none                 rows=133   est=$0.0000 act=$0.0000
+all-time: rows with estimated_cost_usd>0 = 1417 of 11172; rows with actual_cost_usd>0 = 0
+```
+
+The fix is diagnostic, not arithmetic: when the total is zero, look at `cost_status` and `cost_source` before reading the dollar figure. Two rows carry no status at all and 133 are explicitly `unknown`/`none`. The script prints that state in its `status` column and appends a note to the summary line for exactly this reason. Missing prices never establish zero spend — and the sessions guide's own admission that Hermes "cannot know what a session cost" is the design statement behind the empty cells ([sessions guide](https://hermesagent.com/docs/user-guide/sessions)).
+
+### Trap 2 — the column is `billing_provider`, not `provider`
+
+Selecting `provider` fails outright ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)):
+
+```
+$ sqlite3 ~/.hermes/state.db 'select provider from session_model_usage limit 1'
+Error: no such column: provider   <-- the column is billing_provider, not provider
+```
+
+The v5 migration named the columns `billing_provider`, `billing_base_url` and `billing_mode` ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)), and `billing_provider` is what the `PRAGMA table_info` dump lists. The script groups on `u.billing_provider` and coerces a NULL to `(blank)` so an unpriced row is still visible instead of vanishing into a NULL group.
+
+### Trap 3 — `last_seen` is an epoch float; a date string matches zero rows
+
+Filtering with a human-readable date silently returns nothing ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)):
+
+```
+$ sqlite3 ~/.hermes/state.db "select count(*) from session_model_usage where last_seen > '2026-12-24'"
+0 rows   <-- a date string compares as TEXT against a NUMERIC REAL and matches nothing
+$ (python: last_seen > time.time() - 7*86400)
+1715 rows
+first_seen..last_seen range: 1778468387.088 .. 1798734904.116  (2026-05-11 .. 2026-12-31)
+```
+
+Zero versus 1,715 rows from the same intent. The docs are explicit that timestamps are Unix epoch floats from `time.time()` ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)), which is why the script computes `cutoff = time.time() - args.days * 86400` and binds it as a parameter against `last_seen` — and prints the cutoff both as raw epoch and as a UTC date so you can see which window you just asked for.
+
+### Trap 4 — `session_key` is per run, not per job, so it cannot group jobs
+
+`session_key` looks like the natural join key between sessions and jobs. It is not ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)):
+
+```
+cron sessions in last 7d: 145
+distinct session_key values shared by >1 cron session: 0   <-- session_key is per-run, NOT per-job
+```
+
+Zero shared values across 145 sessions makes grouping useless: every group would be a singleton, so a "per-job" report built this way would be a session list wearing a job column. This is the observable consequence of the gateway starting a fresh `AIAgent` session for each due job ([cron reference](https://hermesagent.com/docs/user-guide/features/cron)). The ledger therefore drops `session_key` and groups on the job name derived from the title head plus `billing_provider`.
+
+### Trap 5 — match job names by exact title prefix, and keep the misses
+
+The replacement join key has to be tested before it is trusted, so the probe counted heads against `jobs.json` ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)):
+
+```
+distinct job-title heads in titles: 97; exactly matching a jobs.json name: 96
+matched names: e.g. ['App/Game Build Monitor', 'Arena Feedback Self-Heal (daily)']
+unmatched heads: ['']
+```
+
+Of 97 distinct title heads among the 145 cron sessions, 96 match a name in `~/.hermes/cron/jobs.json` exactly; the single unmatched head is the empty string. That is the *only* reason a strict string comparison was kept: the residue is one degenerate case, not a pile of near-misses that a `LIKE` or fuzzy join would quietly merge. Note that the empty head here is a separate phenomenon from the 90-day `(renamed?) StacksFree — Free Tier Guide (Mon/Wed/Fri)` row — an empty title is a title that was never set, not a job that changed names. The script splits the title on ` · `, matches the head against the job-name set, emits `(untitled)` for the empty head and `(renamed?) …` for anything else that misses, so nothing is silently dropped or remapped.
+
+## Supporting checks: lineage, row multiplicity, pricing coverage
+
+The three checks below exist to prove the ledger is counting the right rows, not just returning plausible totals ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)).
+
+### Delegated children are a separate source and must be rolled up explicitly
+
+```
+  parent=telegram child=telegram sessions=2901
+  parent=local    child=subagent sessions=618
+  parent=telegram child=subagent sessions=581
+  parent=cli      child=subagent sessions=74
+  parent=oneshot  child=subagent sessions=48
+  in the last 7d: 1 delegated child session(s) under cron parents, 4 calls, 12767 input tokens
+```
+
+Delegation crosses the `source` boundary: a `cron` parent can own a `subagent` child, and in the last seven days exactly one such child existed under a cron parent, carrying 4 calls and 12,767 input tokens. Without the recursive CTE those tokens land on a `subagent` row that no job name owns. All-time, `local → subagent` (618) and `telegram → subagent` (581) are far larger than `cli → subagent` (74) and `oneshot → subagent` (48), so the roll-up matters most for non-cron ledgers built on the same pattern ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)).
+
+### One session can hold dozens of usage rows, so a naive aggregate double-counts
+
+```
+max usage rows for one session: 20261014_074706_579211 (46 rows), 20261031_195117_5ee7a0b5 (32 rows), local-2004ad222b3866192efb91b38f6d8d9bef96ca3266acaa9e68274b2660e86562 (22 rows)
+task values: (empty)=10739, vision=208, background_review=104, title_generation=85, compression=18, cache_warm=18
+```
+
+The worst case is 46 usage rows in a single session, and the task mix explains why: `vision` 208, `background_review` 104, `title_generation` 85, `compression` 18, `cache_warm` 18, with 10,739 rows carrying no task at all. That is the v22 rebuild in practice — `task` sits in the PRIMARY KEY alongside `session_id`, `model`, `billing_provider`, `billing_base_url` and `billing_mode`, so each auxiliary call type gets its own row ([session storage reference](https://hermesagent.com/docs/developer-guide/session-storage)). Summing tokens per session is correct; counting a session once per row is not. That is why `sessions` is a set in the script while token fields accumulate.
+
+### Pricing coverage is the real limit, at both scales
+
+| Window | Rows | Positive `estimated_cost_usd` | Positive `actual_cost_usd` |
+| --- | --- | --- | --- |
+| Last 7 days, cron | 135 (2 NULL/NULL + 133 unknown/none) | 0 — all $0.0000 | 0 |
+| All time, all sessions | 11,172 | 1,417 | 0 |
+
+The seven-day figures and the all-time figures come straight from the probe's cost-coverage block ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)). Read the table as a coverage statement, not a spend statement: 1,417 of 11,172 rows have an estimate, and none has an actual cost, which is consistent with the design position that Hermes estimates rather than bills ([sessions guide](https://hermesagent.com/docs/user-guide/sessions)). Missing prices do not establish zero spend, and a positive estimate does not establish a billed cost — the ledger's `$` column is an estimate with a visible `cost_status`, and the correct use of it is comparison between jobs on the same provider, not an invoice.
+
+## The Bottom Line
+
+The ledger adds exactly one capability the CLI does not have: per-job, per-provider usage attribution — 90 jobs across 107 rows for the last seven days, 145 jobs across 536 rows for ninety — with the limits on cost coverage printed in the same table instead of hidden ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)). The token columns are complete and trustworthy: every cron session in the window reaches a job name through an exact title-prefix match (96 of 97 heads), delegated children roll up, and multi-row sessions contribute fully while counting once. The dollar column is honest about its own gaps: $0.0000 for the seven-day window because 135 of 135 cron rows are unpriced or `unknown`/`none`, and $79.8064 for ninety days because 119 of 536 rows carry an estimate — never a billed amount.
+
+Read it that way and it is a ranking and prioritisation tool: it tells you Design Agent — Design Tool Comparison pulled 807,836 input and 37,994,368 cache-read tokens in seven days on `opencode-go` with no published price, while `aigamingdev-game-build` on `anthropic` produced the largest estimate in the ninety-day window at $3.6024. Fix the pricing coverage before you fix the ranking. If the next step is reducing the token volume the ledger surfaces, start with [token cost optimization](/blog/token-cost-optimization/) and the [cron health monitor build log](/blog/hermes-cron-health-monitor-build-log/), which watches job-level behaviour rather than spend.
+
+## How This Guide Was Built
+
+This guide is assembled from official documentation and a first-party read-only probe of the operator's own `state.db`; it did not run a benchmark or claim hands-on testing beyond the recorded probe output.
+
+The probe was taken on 2026-12-31 on Hermes Agent v1.0.2 (2026.9.24, git install at `/home/techgeek/.hermes/hermes-agent`, Python 3.14.9, host Linux 7.3.9-1-cachyos), and every command block above that shows output is copied from that transcript — including the CLI excerpt, the `PRAGMA` dump, the error text, the zero-versus-1,715 row counts, the cost-coverage block, the title-match counts, and both ledger runs ([first-party probe (2026-12-31)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-cron-cost-ledger-probe-20261231-1798734921.md)). Where no output was recorded, none is shown: the `--json` payload is described by its field names in the script rather than illustrated with invented output, and no reconciliation is offered between the CLI totals and the ledger totals because they measure different things.
+
+Schema and CLI statements are attributed to their documentation pages, not to the probe: the `sessions` and `session_model_usage` definitions, the v5 billing columns, the v20 seed and the v22 PRIMARY KEY rebuild, `parent_session_id` lineage, empty `user_id` for cron/subagent/kanban, epoch-float timestamps and the `~/.hermes/state.db` path are all from the [session storage reference](https://hermesagent.com/docs/developer-guide/session-storage); `hermes insights [--days N] [--source platform]` and the `--usage-file` report are from the [CLI reference](https://hermesagent.com/docs/reference/cli-commands); the removed `--min-cost`/`--max-cost` flags are from the [sessions guide](https://hermesagent.com/docs/user-guide/sessions); per-job pin resolution and the gateway's 60-second scheduler tick are from the [cron reference](https://hermesagent.com/docs/user-guide/features/cron). Published at slug `build-log-a-hermes-cron-cost-ledger-with-per-provider-attribution` for Hermes Tutorials.

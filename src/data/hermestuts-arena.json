@@ -24514,6 +24514,167 @@
       "notes": "Pipeline: research (firecrawl --save of 6 hermesagent.com pages + the v1.1.2 release tag) -> canonical dossier.json (8 items, incl. the first-party probe) -> planner gpt-6.2-sol/openai-codex (contract_ok, primary served) -> 8-lane roster, 8/8 drafts produced (LB reroutes recorded per lane; same-model provider rescues only) -> canonical qwen3.7-flash 3-pass judge (6 PASS / 2 FAIL: hy4-flash spread 1.00, deepseek-v4.1-flash hard fail on 2 unsupported claims) -> winner edited (hero, probe URL v2, docs-version wording) -> re-judge 9.33/0.12 -> independent QA glm-5.3/zai. First QA pass (2026-12-30, same bytes, older dossier) FAILED with unsupported=1 (approvals.approvers default) + unresolved=1 (single_query_mode default); fixed by adding the documented-defaults rows to dossier item 1 and re-judging/re-QAing; second pass PASS.",
       "word_count": 3717,
       "external_sources": 8
+    },
+    {
+      "match_id": "arena-cron-cost-ledger-20261231",
+      "date": "2026-12-31",
+      "topic": "Build log: a Hermes cron cost ledger with per-provider attribution \u2014 a read-only cron-cost-ledger.py over state.db (session_model_usage + sessions, title-prefix -> jobs.json join, recursive parent_session_id rollup) and the five measured traps: all-zero estimates (missing pricing coverage), `provider` vs `billing_provider`, epoch-float last_seen vs a date string, per-run session_key, and the title-prefix join",
+      "slug": "build-log-a-hermes-cron-cost-ledger-with-per-provider-attribution",
+      "type": "build-log",
+      "category": "cron",
+      "winner": "deepseek-v4.1-flash",
+      "ship_override": false,
+      "winner_selection": "rank-1 eligible draft shipped (deepseek-v4.1-flash, canonical judge mean 9.62 / spread 0.12 on the draft); the final file is that draft plus the heroImage frontmatter and the HERO_IMAGE_PROMPT tail removed; the final file re-judged 9.37 / spread 0.50 and passed independent QA (unsupported 0, unresolved 0) on those exact bytes",
+      "judge_model": "qwen3.7-flash (tokenharbor2) \u2014 3 passes per draft",
+      "qa_model": "glm-5.3 (zai)",
+      "verifier_model": "gpt-6.2-sol (openai-codex)",
+      "plan_model": "gpt-6.2-sol (planner lane: openai-codex \u2014 primary served)",
+      "orchestrator": "cron job 52bfa00a7253 (deepseek-v4.1-flash)",
+      "final_judge_mean": 9.367,
+      "final_judge_spread": 0.5,
+      "results": [
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "served_by": "vibe",
+          "family": "deepseek",
+          "score": 9.62,
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": true,
+          "rank": 1,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/vibe-deepseek-v4.1-flash.mdx",
+          "word_count": 3914,
+          "external_sources": 4
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "served_by": "opencode-go",
+          "family": "mimo",
+          "score": 9.6,
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 2,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/opencode-go-mimo-v2.6-flash.mdx",
+          "word_count": 3373,
+          "external_sources": 4
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "served_by": "vibe",
+          "family": "glm",
+          "score": 9.53,
+          "judge_spread": 0.5,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 3,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/vibe-glm-5.3-flash.mdx",
+          "word_count": 3161,
+          "external_sources": 4
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opendesign",
+          "served_by": "tokenharbor",
+          "family": "minimax",
+          "score": 9.48,
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 4,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/opendesign-minimax-m3.1-flash.mdx",
+          "word_count": 3700,
+          "external_sources": 4
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "served_by": "opencode-go",
+          "family": "muse",
+          "score": 9.47,
+          "judge_spread": 0.5,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 5,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/opencode-go-muse-ember-1.1.mdx",
+          "word_count": 4118,
+          "external_sources": 4
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "openai-codex",
+          "served_by": "openai-codex",
+          "family": "gpt",
+          "score": 9.38,
+          "judge_spread": 0.5,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 6,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/openai-codex-gpt-6-luna.mdx",
+          "word_count": 2036,
+          "external_sources": 4
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "served_by": "tokenharbor",
+          "family": "claude",
+          "score": 9.22,
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 7,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/tokenharbor-claude-haiku-5-5.mdx",
+          "word_count": 2755,
+          "external_sources": 4
+        },
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "served_by": "opencode-go",
+          "family": "tencent",
+          "score": 9.17,
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 8,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2026-12-31-hermes-cost-ledger/drafts/arena-cron-cost-ledger-20261231/opencode-go-hy4-flash.mdx",
+          "word_count": 3213,
+          "external_sources": 4
+        }
+      ],
+      "word_count": 3853,
+      "external_sources": 4,
+      "dossier_sha256": "b531d95616b18ea2fe46119c6e191094067c21d746d9a6b12b63271016bef850",
+      "post_sha256": "2a7d03142ee83a87fe9dd8fb5906ee559b3b76b428e2cfda986b24179ab2b3aa",
+      "queue_item_id": "her-0216",
+      "topic_source": "~/.hermes/blog-queues/hermes-tuts.json item her-0216 (build-log, queued; her-0215 was already published 2026-12-10 and her-0209 duplicates a published weekly-report build log)",
+      "novelty_check": {
+        "reviewed": true,
+        "method": "title-jaccard-v1",
+        "nearest": [
+          {
+            "title": "Build Log: Routing Hermes Cron Jobs with Fallback Chains (2026)",
+            "slug": "build-log-routing-hermes-cron-jobs-to-free-providers-with-fallbacks",
+            "similarity": 0.308
+          },
+          {
+            "title": "Build Log: Giving Hermes Cron Jobs an Attention Budget",
+            "slug": "build-log-giving-hermes-cron-jobs-an-attention-budget-admission-gate-for-notifications",
+            "similarity": 0.308
+          },
+          {
+            "title": "Build Log: A Hermes Cron Job on a Fixed Schedule, Delivered to Telegram",
+            "slug": "build-log-a-hermes-cron-pipeline-that-publishes-a-post-every-morning",
+            "similarity": 0.286
+          }
+        ],
+        "notes": "Ranked every hermestuts post title by token Jaccard against the target title; the three nearest are listed above. None builds a per-job/per-provider ledger from state.db: token-cost-optimization covers cost strategy, the cron build logs cover scheduling and routing, and none reads session_model_usage. New contribution: a working cron-cost-ledger.py that joins cron sessions (via the title prefix) to jobs.json, walks parent_session_id to catch delegated children, and reports tokens per job and provider with the measured cost coverage limits from a v1.0.2 probe."
+      },
+      "notes": "Pipeline: research (firecrawl --save of 4 hermesagent.com docs pages fetched 2026-12-31) + first-party read-only probe of this install's ~/.hermes/state.db (hosted on R2, cited as dossier item 5, which carries the ledger script source) -> canonical dossier.json (5 items, sha256 b531d956\u2026) -> planner gpt-6.2-sol/openai-codex (contract_ok, primary served) -> 8-lane roster, 8/8 drafts -> canonical qwen3.7-flash 3-pass judge (8/8 PASS; winner 9.62/0.12, runner-up mimo 9.60/0.12) -> hero image (Lumenfall, HTTP 200) + final bytes re-judged 9.37/0.50 -> independent QA glm-5.3/zai PASS (unsupported 0, unresolved 0) -> verifier gpt-6.2-sol 10/10 confirmed -> receipt + gate exit 0. Provider attribution: minimax-m3.1-flash served by tokenharbor (opendesign->tokenharbor reroute); every other lane served by its declared provider."
     }
   ],
   "leaderboard": [
@@ -24521,10 +24682,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "vibe",
       "family": "deepseek",
-      "matches": 80,
-      "wins": 19,
-      "losses": 61,
-      "avgScore": 8.022,
+      "matches": 82,
+      "wins": 20,
+      "losses": 62,
+      "avgScore": 8.055,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -24532,10 +24693,10 @@
       "model": "glm-5.3-flash",
       "provider": "vibe",
       "family": "glm",
-      "matches": 70,
+      "matches": 72,
       "wins": 12,
-      "losses": 58,
-      "avgScore": 7.877,
+      "losses": 60,
+      "avgScore": 7.918,
       "bestScore": 9.75,
       "rank": 2
     },
@@ -24543,10 +24704,10 @@
       "model": "gpt-6-luna",
       "provider": "tokenharbor",
       "family": "gpt",
-      "matches": 63,
+      "matches": 65,
       "wins": 9,
-      "losses": 54,
-      "avgScore": 7.805,
+      "losses": 56,
+      "avgScore": 7.845,
       "bestScore": 9.73,
       "rank": 3
     },
@@ -24554,10 +24715,10 @@
       "model": "claude-haiku-5-5",
       "provider": "tokenharbor",
       "family": "claude",
-      "matches": 49,
+      "matches": 51,
       "wins": 7,
-      "losses": 42,
-      "avgScore": 7.748,
+      "losses": 44,
+      "avgScore": 7.806,
       "bestScore": 9.37,
       "rank": 4
     },
@@ -24573,6 +24734,17 @@
       "rank": 5
     },
     {
+      "model": "mimo-v2.6-flash",
+      "provider": "opencode-go",
+      "family": "mimo",
+      "matches": 50,
+      "wins": 6,
+      "losses": 44,
+      "avgScore": 7.686,
+      "bestScore": 9.6,
+      "rank": 6
+    },
+    {
       "model": "mimo-v2.5",
       "provider": "xiaomi",
       "family": "mimo",
@@ -24581,29 +24753,29 @@
       "losses": 16,
       "avgScore": 8.42,
       "bestScore": 9.42,
-      "rank": 6
-    },
-    {
-      "model": "hy4-flash",
-      "provider": "opencode-go",
-      "family": "tencent",
-      "matches": 23,
-      "wins": 5,
-      "losses": 18,
-      "avgScore": 7.523,
-      "bestScore": 9.12,
       "rank": 7
     },
     {
       "model": "minimax-m3.1-flash",
       "provider": "cline-pass",
       "family": "minimax",
-      "matches": 45,
+      "matches": 47,
       "wins": 5,
-      "losses": 40,
-      "avgScore": 7.572,
-      "bestScore": 9.47,
+      "losses": 42,
+      "avgScore": 7.649,
+      "bestScore": 9.48,
       "rank": 8
+    },
+    {
+      "model": "hy4-flash",
+      "provider": "opencode-go",
+      "family": "tencent",
+      "matches": 25,
+      "wins": 5,
+      "losses": 20,
+      "avgScore": 7.634,
+      "bestScore": 9.17,
+      "rank": 9
     },
     {
       "model": "stealth/glyph-cluster:free",
@@ -24614,17 +24786,6 @@
       "losses": 27,
       "avgScore": 7.58,
       "bestScore": 9.1,
-      "rank": 9
-    },
-    {
-      "model": "mimo-v2.6-flash",
-      "provider": "opencode-go",
-      "family": "mimo",
-      "matches": 48,
-      "wins": 5,
-      "losses": 43,
-      "avgScore": 7.612,
-      "bestScore": 9.37,
       "rank": 10
     },
     {
@@ -24694,6 +24855,17 @@
       "rank": 16
     },
     {
+      "model": "muse-ember-1.1",
+      "provider": "opencode-go",
+      "family": "muse",
+      "matches": 5,
+      "wins": 0,
+      "losses": 5,
+      "avgScore": 8.57,
+      "bestScore": 9.47,
+      "rank": 17
+    },
+    {
       "model": "longcat-2.0",
       "provider": "opencode-go",
       "family": "longcat",
@@ -24702,7 +24874,7 @@
       "losses": 4,
       "avgScore": 8.3,
       "bestScore": 9.67,
-      "rank": 17
+      "rank": 18
     },
     {
       "model": "ling-3.0-flash-fin-free",
@@ -24713,7 +24885,7 @@
       "losses": 2,
       "avgScore": 8.07,
       "bestScore": 8.22,
-      "rank": 18
+      "rank": 19
     },
     {
       "model": "space-bunny-free",
@@ -24724,7 +24896,7 @@
       "losses": 6,
       "avgScore": 8.01,
       "bestScore": 9.13,
-      "rank": 19
+      "rank": 20
     },
     {
       "model": "",
@@ -24735,17 +24907,6 @@
       "losses": 1,
       "avgScore": 7.98,
       "bestScore": 7.98,
-      "rank": 20
-    },
-    {
-      "model": "muse-ember-1.1",
-      "provider": "opencode-go",
-      "family": "muse",
-      "matches": 3,
-      "wins": 0,
-      "losses": 3,
-      "avgScore": 8.06,
-      "bestScore": 8.65,
       "rank": 21
     },
     {
@@ -24859,8 +25020,8 @@
       "rank": 31
     }
   ],
-  "last_updated": "2026-12-29",
-  "total_matches": 113,
+  "last_updated": "2026-12-31",
+  "total_matches": 115,
   "retired_models": [
     {
       "model": "mimo-v2.5",
