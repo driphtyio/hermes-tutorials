@@ -1,0 +1,447 @@
+---
+title: "Hermes prompt-size: A Byte-Level Audit of the Prompt Budget Before You Type"
+description: "Offline byte audit of Hermes Agent's fixed prompt budget, toolset schemas, skills index, and the kanban disable lever."
+pubDate: "2027-01-01"
+lastVerified: "2027-01-01"
+heroImage: "https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermes-prompt-size-prompt-budget-audit-1798822969.webp"
+tags: ["tutorial", "hermes-agent", "prompt-budget", "toolsets", "context"]
+---
+
+## What `hermes prompt-size` Measures
+
+`hermes prompt-size` measures the fixed prompt budget for a fresh session — what the docs describe as sent on every API call before conversation content — and breaks it into documented system-prompt blocks and tool-schema JSON ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)).
+
+The [CLI reference](https://hermesagent.com/docs/reference/cli-commands) defines the blocks this way:
+
+- **System prompt total** — the full assembled prompt: identity, guidance, skills index, context files, memory, profile, and timestamp ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)).
+- **Skills index** — the `<available_skills>` block, which the docs say is often the largest single block when many skills are installed ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)).
+- **Memory** and **user profile** — your `MEMORY.md` / `USER.md` snapshots ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)).
+- **Prompt tiers** — stable / context / volatile, matching how Hermes layers the prompt for cache-friendliness; the recorded cli output labels stable as identity/guidance/skills, context as AGENTS.md/cwd files, and volatile as memory/profile/timestamp ([CLI reference](https://hermesagent.com/docs/reference/cli-commands), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+- **Tool schemas** — the JSON for all enabled tools, described by the docs as “the other half of the fixed per-call payload” ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)).
+
+The docs say the command runs entirely offline — no API call and no credentials configured ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)). The [FAQ](https://hermesagent.com/docs/reference/faq) says that if the baseline looks high before you have typed anything, that is the fixed prompt budget — the system prompt plus tool schemas sent on every call — and recommends `hermes prompt-size` offline to see the block breakdown, then trimming by disabling unused toolsets (`hermes tools`) and uninstalling or disabling skills you do not need (`hermes skills`) ([FAQ](https://hermesagent.com/docs/reference/faq)). The [CLI reference](https://hermesagent.com/docs/reference/cli-commands) gives the same two levers — disabling unused toolsets and uninstalling skills — and notes that context files (`AGENTS.md`, `.cursorrules`) in the current directory also count toward the total ([CLI reference](https://hermesagent.com/docs/reference/cli-commands)).
+
+## Run the Version-Matched Offline Sequence
+
+Run the version-matched offline sequence on Hermes Agent v1.0.2 (2026.9.24, git install, Python 3.14.9) because that is the install captured in the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md).
+
+The docs define `hermes prompt-size [--platform <name>] [--json]` as an offline command that reports the fixed prompt budget and breaks it down ([CLI reference](https://hermesagent.com/docs/reference/cli-commands), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). The probe does not record command-level failure modes when steps are skipped, so each skip consequence below is explicitly marked as not measured in the probe ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+Version check. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes --version`; the probe does not test what happens when `hermes --version` is skipped.
+
+```
+$ hermes --version
+Hermes Agent v1.0.2 (2026.9.24) · stable · local 750c82d8c6ea
+Install directory: /home/techgeek/.hermes/hermes-agent
+Install method: git
+Python: 3.14.9
+OpenAI SDK: 2.54.0
+Update available — run 'hermes update'
+[rc=0]
+```
+
+Human-readable CLI baseline. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes prompt-size`; the probe does not test what happens when `hermes prompt-size` is skipped.
+
+```
+$ hermes prompt-size
+Prompt-size breakdown (platform=cli, model=deepseek/deepseek-v4.1-flash-1214)
+
+  System prompt total :   35,559 B  (34.7 KB, 34,962 chars)
+
+  Major blocks:
+    skills index       :   13,630 B  (13.3 KB)
+    memory             :    4,216 B  (4.1 KB)
+    user profile       :    1,729 B  (1.7 KB)
+
+  Prompt tiers:
+    stable (identity/guidance/skills)   :   12,846 B  (12.5 KB)
+    context (AGENTS.md/cwd files)       :    1,167 B  (1.1 KB)
+    volatile (memory/profile/timestamp) :   21,542 B  (21.0 KB)
+
+  Tool schemas         :   63,780 B  (62.3 KB, 37 tools)
+
+  Toolsets by size (tool-schema JSON, largest first):
+    toolset                tools      schema
+    kanban                    14    25,974 B  (25.4 KB)
+    file                       4     4,893 B  (4.8 KB)
+    delegation                 1     4,687 B  (4.6 KB)
+    skills                     3     4,666 B  (4.6 KB)
+    (unknown)                  6     3,958 B  (3.9 KB)
+    connections                1     3,682 B  (3.6 KB)
+    browser-use                1     3,247 B  (3.2 KB)
+    code_execution             1     2,948 B  (2.9 KB)
+    terminal                   1     2,600 B  (2.5 KB)
+    memory                     1     2,585 B  (2.5 KB)
+    web                        2     1,875 B  (1.8 KB)
+    clarify                    1     1,746 B  (1.7 KB)
+    vision                     1       845 B  (0.8 KB)
+
+  Skills by size (SKILL.md on-disk = read cost; index cost = attributed always-on bytes, largest first):
+    skill                          SKILL.md  index cost
+    arena-prompt-hygiene          100,512 B        83 B
+    llm-provider-lifecycle        100,406 B        87 B
+    adjacent-repo-review          100,395 B        88 B
+    subagent-arena                100,377 B        75 B
+    verification-before-complet…  100,292 B        90 B
+    astro-page-redesign            98,793 B        84 B
+    arena-fleet-operations         96,506 B        88 B
+    design-audit                   89,484 B        73 B
+    phaser-game-blog-post          84,950 B        83 B
+    adsense-monitoring             83,981 B        79 B
+    blog-empire-design-system      77,967 B        89 B
+    delegated-agent-verification   74,155 B        95 B
+    brand-aware-image-gen          61,860 B        85 B
+    hermes-system                  61,654 B        73 B
+    alarm-gate-design              60,506 B        72 B
+    quantbrainai-post              60,383 B        77 B
+    content-pipeline               57,586 B        81 B
+    sweep-audit                    56,656 B        70 B
+    blog-deployment-hardening      53,777 B        86 B
+    parallel-fan-out               49,856 B        75 B
+    … and 143 more (use --json for the full list)
+[rc=0]
+```
+
+Machine-readable shape. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records the JSON shape and totals for `hermes prompt-size --json` rather than raw JSON, and does not print an exit code for that command; the probe does not test what happens when `hermes prompt-size --json` is skipped.
+
+```
+top-level keys: ['platform', 'model', 'system_prompt', 'skills_index', 'memory', 'user_profile', 'tools', 'sections', 'skills_breakdown', 'toolsets_breakdown']
+tools: count=37 json_bytes=63780
+skills_breakdown entries: 163
+sum(index_line_bytes)=13195  sum(skill_md_bytes)=3661337
+largest index lines: [('content-pipeline-cron-pattern', 97), ('quant-competitive-intelligence', 97), ('handoff-3d-space-dodge-benchmark', 96)]
+largest SKILL.md files: [('arena-prompt-hygiene', 100512), ('llm-provider-lifecycle', 100406), ('adjacent-repo-review', 100395)]
+sections: [['stable (identity/guidance/skills)', 12702, 12846], ['context (AGENTS.md/cwd files)', 1163, 1167], ['volatile (memory/profile/timestamp)', 21093, 21542]]
+
+```
+
+Telegram simulation. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes prompt-size --platform telegram`; the probe does not test what happens when `hermes prompt-size --platform telegram` is skipped.
+
+```
+$ hermes prompt-size --platform telegram
+Prompt-size breakdown (platform=telegram, model=deepseek/deepseek-v4.1-flash-1214)
+
+  System prompt total :   35,983 B  (35.1 KB, 35,390 chars)
+
+  Major blocks:
+    skills index       :   13,630 B  (13.3 KB)
+    memory             :    4,216 B  (4.1 KB)
+    user profile       :    1,729 B  (1.7 KB)
+
+  Prompt tiers:
+    stable (identity/guidance/skills)   :   13,265 B  (13.0 KB)
+    context (AGENTS.md/cwd files)       :    1,167 B  (1.1 KB)
+    volatile (memory/profile/timestamp) :   21,547 B  (21.0 KB)
+
+  Tool schemas         :   37,922 B  (37.0 KB, 23 tools)
+
+  Toolsets by size (tool-schema JSON, largest first):
+    toolset                tools      schema
+    file                       4     4,893 B  (4.8 KB)
+    delegation                 1     4,687 B  (4.6 KB)
+    skills                     3     4,666 B  (4.6 KB)
+    (unknown)                  6     4,102 B  (4.0 KB)
+    connections                1     3,682 B  (3.6 KB)
+    browser-use                1     3,247 B  (3.2 KB)
+    code_execution             1     2,948 B  (2.9 KB)
+    terminal                   1     2,600 B  (2.5 KB)
+... (54 lines total; first 26 shown verbatim)
+[rc=0]
+```
+
+Discord simulation. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes prompt-size --platform discord`; the probe does not test what happens when `hermes prompt-size --platform discord` is skipped.
+
+```
+$ hermes prompt-size --platform discord
+Prompt-size breakdown (platform=discord, model=deepseek/deepseek-v4.1-flash-1214)
+
+  System prompt total :   35,638 B  (34.8 KB, 35,043 chars)
+
+  Major blocks:
+    skills index       :   13,630 B  (13.3 KB)
+    memory             :    4,216 B  (4.1 KB)
+    user profile       :    1,729 B  (1.7 KB)
+
+  Prompt tiers:
+    stable (identity/guidance/skills)   :   12,921 B  (12.6 KB)
+    context (AGENTS.md/cwd files)       :    1,167 B  (1.1 KB)
+    volatile (memory/profile/timestamp) :   21,546 B  (21.0 KB)
+
+  Tool schemas         :   37,922 B  (37.0 KB, 23 tools)
+
+  Toolsets by size (tool-schema JSON, largest first):
+    toolset                tools      schema
+    file                       4     4,893 B  (4.8 KB)
+    delegation                 1     4,687 B  (4.6 KB)
+    skills                     3     4,666 B  (4.6 KB)
+    (unknown)                  6     4,102 B  (4.0 KB)
+    connections                1     3,682 B  (3.6 KB)
+    browser-use                1     3,247 B  (3.2 KB)
+    code_execution             1     2,948 B  (2.9 KB)
+    terminal                   1     2,600 B  (2.5 KB)
+... (54 lines total; first 26 shown verbatim)
+[rc=0]
+```
+
+Saved toolset state on cli. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes tools list`; the probe does not test what happens when `hermes tools list` is skipped.
+
+```
+$ hermes tools list
+Built-in toolsets (cli):
+  ✓ enabled  web  🔍 Web Search & Scraping
+  ✓ enabled  browser  🌐 Browser Automation
+  ✓ enabled  terminal  💻 Terminal & Processes
+  ✓ enabled  file  📁 File Operations
+  ✓ enabled  code_execution  ⚡ Code Execution
+  ✓ enabled  vision  👁️  Vision / Image Analysis
+  ✗ disabled  video  🎬 Video Analysis
+  ✗ disabled  image_gen  🎨 Image Generation
+  ✗ disabled  video_gen  🎬 Video Generation
+  ✗ disabled  x_search  🐦 X (Twitter) Search
+  ✗ disabled  tts  🔊 Text-to-Speech
+  ✗ disabled  stt  🎙️ Speech-to-Text
+  ✓ enabled  skills  📚 Skills
+  ✓ enabled  todo  📋 Task Planning
+  ✓ enabled  kanban  📌 Kanban
+  ✓ enabled  memory  💾 Memory
+  ✗ disabled  context_engine  🧩 Context Engine
+  ✓ enabled  session_search  🔎 Session Search
+  ✓ enabled  connections  🔌 Connections
+  ✓ enabled  clarify  ❓ Clarifying Questions
+  ✓ enabled  delegation  👥 Task Delegation
+  ✓ enabled  cronjob  ⏰ Cron Jobs
+  ✗ disabled  computer_use  🖱️  Computer Use (macOS/Windows/Linux)
+
+Plugin toolsets (cli):
+  ✓ enabled  a2a  🔌 A2A
+  ✓ enabled  mobile_device  🔌 Mobile Device
+
+MCP servers:
+  agentmemory  all tools enabled
+  blog_empire  all tools enabled
+  blog_fs  [include only: read_file, list_directory, search_files]
+  codebase-memory  all tools enabled
+  empire_kernel  all tools enabled
+  github  [include only: list_issues, get_issue, search_repositories, list_pull_requests, get_pull_request]
+  lean-ctx  all tools enabled
+  pr_review  all tools enabled
+  system-info  all tools enabled
+[rc=0]
+```
+
+Saved toolset state on telegram. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes tools list --platform telegram`; the probe does not test what happens when `hermes tools list --platform telegram` is skipped.
+
+```
+$ hermes tools list --platform telegram
+Built-in toolsets (telegram):
+  ✓ enabled  web  🔍 Web Search & Scraping
+  ✓ enabled  browser  🌐 Browser Automation
+  ✓ enabled  terminal  💻 Terminal & Processes
+  ✓ enabled  file  📁 File Operations
+  ✓ enabled  code_execution  ⚡ Code Execution
+  ✓ enabled  vision  👁️  Vision / Image Analysis
+  ✗ disabled  video  🎬 Video Analysis
+  ✓ enabled  image_gen  🎨 Image Generation
+  ✗ disabled  video_gen  🎬 Video Generation
+  ✗ disabled  x_search  🐦 X (Twitter) Search
+  ✓ enabled  tts  🔊 Text-to-Speech
+  ✗ disabled  stt  🎙️ Speech-to-Text
+  ✓ enabled  skills  📚 Skills
+  ✓ enabled  todo  📋 Task Planning
+  ✗ disabled  kanban  📌 Kanban
+  ✓ enabled  memory  💾 Memory
+  ✗ disabled  context_engine  🧩 Context Engine
+  ✓ enabled  session_search  🔎 Session Search
+  ✓ enabled  connections  🔌 Connections
+  ✓ enabled  clarify  ❓ Clarifying Questions
+  ✓ enabled  delegation  👥 Task Delegation
+  ✓ enabled  cronjob  ⏰ Cron Jobs
+  ✓ enabled  computer_use  🖱️  Computer Use (macOS/Windows/Linux)
+
+Plugin toolsets (telegram):
+  ✗ disabled  a2a  🔌 A2A
+  ✓ enabled  mobile_device  🔌 Mobile Device
+
+MCP servers:
+  agentmemory  all tools enabled
+  blog_empire  all tools enabled
+  blog_fs  [include only: read_file, list_directory, search_files]
+  codebase-memory  all tools enabled
+  empire_kernel  all tools enabled
+  github  [include only: list_issues, get_issue, search_repositories, list_pull_requests, get_pull_request]
+  lean-ctx  all tools enabled
+  pr_review  all tools enabled
+  system-info  all tools enabled
+[rc=0]
+```
+
+The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) derives the cli-vs-telegram saved toolset difference from those listings as follows; treat saved toolset states and prompt-size schema totals as separate observations, and do not infer schema presence from the toolset listing alone ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+```
+a2a: cli=enabled telegram=disabled
+computer_use: cli=disabled telegram=enabled
+image_gen: cli=disabled telegram=enabled
+kanban: cli=enabled telegram=disabled
+tts: cli=disabled telegram=enabled
+```
+
+For command syntax and related tool configuration, see the [commands reference](/blog/commands-reference/) and the [tool search, MCP, and context guide](/blog/hermes-agent-tool-search-mcp-context/).
+
+## Read the CLI Baseline and Toolset Table
+
+The measured cli baseline is 35,559 B for the system prompt and 63,780 B of tool schemas for 37 tools, with `kanban` largest at 14 tools and 25,974 B ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+In that cli baseline, the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) reports system prompt total 35,559 B (34.7 KB, 34,962 chars), skills index 13,630 B, memory 4,216 B, user profile 1,729 B, tiers stable 12,846 / context 1,167 / volatile 21,542 B, and tool schemas 63,780 B (62.3 KB, 37 tools).
+
+The [CLI reference](https://hermesagent.com/docs/reference/cli-commands) defines Tool schemas as the JSON for all enabled tools; the table below is the cli tool-schema JSON breakdown recorded by the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md).
+
+| Toolset | Tools | Tool-schema JSON |
+|---|---:|---:|
+| kanban | 14 | 25,974 B |
+| file | 4 | 4,893 B |
+| delegation | 1 | 4,687 B |
+| skills | 3 | 4,666 B |
+| (unknown) | 6 | 3,958 B |
+| connections | 1 | 3,682 B |
+| browser-use | 1 | 3,247 B |
+| code_execution | 1 | 2,948 B |
+| terminal | 1 | 2,600 B |
+| memory | 1 | 2,585 B |
+| web | 2 | 1,875 B |
+| clarify | 1 | 1,746 B |
+| vision | 1 | 845 B |
+
+The rows sum to 63,706 B against the 63,780 B block total; the probe records both figures and does not reconcile the difference ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). The [toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference) lists 15 `kanban_*` tools, while the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) counts 14 tools for `kanban` on cli; those sources do not reconcile that difference ([toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+## Compare CLI, Telegram, and Discord
+
+The platform comparison shows cli at 37 tools and 63,780 B of tool schemas, while telegram and discord each report 23 tools and 37,922 B with no `kanban` row ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+The docs say `--platform <name>` simulates a messaging platform’s prompt with a different platform hint, and the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) reports the measured platform prompt blocks and tool-schema totals below ([CLI reference](https://hermesagent.com/docs/reference/cli-commands), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+| Platform | System prompt total | Skills index | Memory | User profile | Tiers: stable / context / volatile | Tool schemas | `kanban` row |
+|---|---:|---:|---:|---:|---|---:|---|
+| cli | 35,559 B | 13,630 B | 4,216 B | 1,729 B | 12,846 / 1,167 / 21,542 B | 63,780 B, 37 tools | 14 tools, 25,974 B |
+| telegram | 35,983 B | 13,630 B | 4,216 B | 1,729 B | 13,265 / 1,167 / 21,547 B | 37,922 B, 23 tools | absent |
+| discord | 35,638 B | 13,630 B | 4,216 B | 1,729 B | 12,921 / 1,167 / 21,546 B | 37,922 B, 23 tools | absent |
+
+The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) shows `kanban` enabled on cli and disabled on telegram in `hermes tools list`, with the cli-vs-telegram toolset difference recorded as `a2a`, `computer_use`, `image_gen`, `kanban`, and `tts` ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). Those toolset listings show saved enable/disable states; the prompt-size captures show schema bytes, and the probe supports reading them side by side without inferring schema presence from the toolset listing alone ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+## Separate Skills Index Bytes from SKILL.md Read Cost
+
+The skills index is 13,630 B for 163 indexed skills in the measured cli prompt, while the underlying `SKILL.md` files total 3,661,337 B on disk and are only read when a skill loads ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+The [CLI reference](https://hermesagent.com/docs/reference/cli-commands) defines the skills index as the `<available_skills>` block, and the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records 163 indexed skills, skills index block 13,630 B, index lines summing to 13,195 B, and `SKILL.md` files on disk summing to 3,661,337 B ([CLI reference](https://hermesagent.com/docs/reference/cli-commands), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). The largest recorded `SKILL.md` is `arena-prompt-hygiene` at 100,512 B, with an 83 B index line; 83 B is that one skill’s index line, not a universal per-skill saving ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+The probe records both the 13,630 B skills index block and the 13,195 B sum of index lines, and does not explain the gap between them ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). The on-disk `SKILL.md` sizes are read costs, not always-sent prompt bytes; an index line costs tens of bytes while the file is only read when the skill loads ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+The probe’s derived skills summary is recorded as follows; no exit code is printed for this derived block, and the skip consequence is not measured in the probe ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+```
+indexed skills: 163
+skills index block: 13630 B
+sum of index_line_bytes: 13195
+sum of SKILL.md bytes on disk (only read when a skill loads): 3661337
+largest SKILL.md: arena-prompt-hygiene = 100512 B, its index line = 83 B
+```
+
+For skill lifecycle context, see the [skills system guide](/blog/skills-system/) and the [skill development guide](/blog/hermes-agent-skill-development-build-test-and-distribute-your-own-skills/).
+
+## Disable One Toolset in an Isolated HERMES_HOME
+
+Disabling `kanban --platform cli` in the isolated home moved tools from 34 to 20 and tool-schema JSON from 62,696 B to 36,599 B while the system prompt stayed at 11,649 B ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) describes the setup as a fresh directory containing only a copy of the operator’s `config.yaml`, with the operator’s own `config.yaml` never written; the probe does not print a setup command or exit code, and the skip consequence is not measured in the probe ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+Isolated BEFORE measurement. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes prompt-size --json` in that isolated home; the probe does not test what happens when `hermes prompt-size --json` in that isolated home is skipped.
+
+```
+$ HERMES_HOME=/home/techgeek/.hermes/cache/scratch/ps-home-20270101 hermes prompt-size --json
+system_prompt.bytes=11649  skills_index.bytes=0  memory.bytes=0  user_profile.bytes=0
+tools.count=34  tools.json_bytes=62696
+sections=[['stable (identity/guidance/skills)', 9546, 9610], ['context (AGENTS.md/cwd files)', 1163, 1167], ['volatile (memory/profile/timestamp)', 868, 868]]
+[rc=0]
+```
+
+Disable `kanban` in that isolated home. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records `✓ Disabled: kanban` and exit code `[rc=0]` for `hermes tools disable kanban --platform cli`; the probe does not test what happens when `hermes tools disable kanban --platform cli` is skipped.
+
+```
+$ HERMES_HOME=/home/techgeek/.hermes/cache/scratch/ps-home-20270101 hermes tools disable kanban --platform cli
+✓ Disabled: kanban
+[rc=0]
+```
+
+Isolated AFTER measurement. The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records exit code `[rc=0]` for `hermes prompt-size --json` in that isolated home; the probe does not test what happens when `hermes prompt-size --json` in that isolated home is skipped.
+
+```
+$ HERMES_HOME=/home/techgeek/.hermes/cache/scratch/ps-home-20270101 hermes prompt-size --json
+system_prompt.bytes=11649  skills_index.bytes=0  memory.bytes=0  user_profile.bytes=0
+tools.count=20  tools.json_bytes=36599
+sections=[['stable (identity/guidance/skills)', 9546, 9610], ['context (AGENTS.md/cwd files)', 1163, 1167], ['volatile (memory/profile/timestamp)', 868, 868]]
+[rc=0]
+```
+
+The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records the delta as `-14` tools, `-26,097` JSON bytes, and `0` system prompt bytes delta ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+```
+{
+ "tools_delta": -14,
+ "json_bytes_delta": -26097,
+ "system_prompt_bytes_delta": 0
+}
+```
+
+The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records this `config.yaml` diff: `kanban` was removed from the cli platform toolset list, and the names `spotify`, `homeassistant`, and `yuanbao` were pruned from platform lists ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+```
+--- config.before.yaml
++++ config.yaml
+@@ -1091,3 +1091,2 @@
+     - a2a
+-    - spotify
+ mcp_servers:
+@@ -1165,3 +1164,2 @@
+     - file
+-    - kanban
+     - memory
+@@ -1202,3 +1200,2 @@
+     - file
+-    - homeassistant
+     - image_gen
+@@ -1208,3 +1205,2 @@
+     - skills
+-    - spotify
+     - stt
+@@ -1218,3 +1214,2 @@
+     - x_search
+-    - yuanbao
+ telemetry:
+```
+
+The isolated home’s baseline of 34 tools and 62,696 B is separate from the live cli baseline of 37 tools and 63,780 B; the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) records both measurements and does not reconcile the difference ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). This isolated before/after is the one configuration change exercised in the probe; the probe does not exercise `agent.disabled_toolsets`, `--toolsets`, or uninstalling skills ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+## Choose the Right Configuration Scope
+
+Choose between per-platform `platform_toolsets`, the global `agent.disabled_toolsets` switch, and per-session `--toolsets` based on how broad the change should be, with `kanban` requiring explicit opt-in ([tools guide](https://hermesagent.com/docs/user-guide/features/tools), [configuration reference](https://hermesagent.com/docs/user-guide/configuration), [toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference)).
+
+The [tools guide](https://hermesagent.com/docs/user-guide/features/tools) says tools are organized into logical toolsets that can be enabled or disabled per platform, that `hermes tools` lists them and opens an interactive per-platform configuration UI, and that `hermes chat --toolsets "web,terminal"` picks toolsets for one session ([tools guide](https://hermesagent.com/docs/user-guide/features/tools)). The [toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference) says there is no `config.yaml` key for defining a named toolset bundle and that per-platform lists live under `platform_toolsets` ([toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference)).
+
+The [configuration reference](https://hermesagent.com/docs/user-guide/configuration) defines the global switch: listing toolset names under `agent.disabled_toolsets` suppresses them across the CLI and every gateway platform in one place, and it applies **after** per-platform tool config (`platform_toolsets` written by `hermes tools`), so a toolset listed there is always removed even if a platform’s saved config still lists it ([configuration reference](https://hermesagent.com/docs/user-guide/configuration)).
+
+The [toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference) says `all` or `*` expands to every registered toolset but does **not** enable `kanban`; a platform must list `kanban` explicitly, or the session must be a dispatcher-spawned worker with `HERMES_KANBAN_TASK` set ([toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference)). The same reference says capability-gated tools (`browser`, `computer_use`, `code_execution`, `cronjob`) appear only when their backend or credential prerequisite is configured ([toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference)).
+
+The docs’ own advice lists both disabling unused toolsets and uninstalling skills as levers, and the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) shows where the measured bytes sit: the tool-schema JSON block for 37 cli tools is 63,780 B, with `kanban` at 14 tools and 25,974 B, while 163 skills have a 13,630 B skills index block ([CLI reference](https://hermesagent.com/docs/reference/cli-commands), [FAQ](https://hermesagent.com/docs/reference/faq), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). For broader configuration context, see the [configuration deep dive](/blog/configuration-deep-dive/) and the [commands reference](/blog/commands-reference/).
+
+## The Bottom Line
+
+The bottom line is that disabling a toolset moved the measured number by tens of kilobytes, while a skill’s always-on index line moves it by tens of bytes ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+In the isolated home, disabling `kanban --platform cli` produced `-14` tools, `-26,097` JSON bytes, and `system_prompt_bytes_delta: 0`, leaving `system_prompt.bytes` unchanged at 11,649 B ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). By contrast, the largest recorded `SKILL.md` file is 100,512 B, but its index line is 83 B, and the file is only read when the skill loads; 83 B is not a universal per-skill saving ([first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)). These are byte counts of the documented prompt blocks and tool-schema JSON, not token counts, dollar costs, provider wire bytes, or performance claims ([CLI reference](https://hermesagent.com/docs/reference/cli-commands), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+## How This Guide Was Built
+
+This guide was built from official Hermes documentation and the [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) of Hermes Agent v1.0.2 (2026.9.24), keeping documented behavior separate from observed output ([CLI reference](https://hermesagent.com/docs/reference/cli-commands), [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md)).
+
+Official documentation supplied command and configuration semantics: [CLI reference](https://hermesagent.com/docs/reference/cli-commands), [FAQ](https://hermesagent.com/docs/reference/faq), [tools guide](https://hermesagent.com/docs/user-guide/features/tools), [toolsets reference](https://hermesagent.com/docs/reference/toolsets-reference), and [configuration reference](https://hermesagent.com/docs/user-guide/configuration). The [first-party probe (2027-01-01)](https://pub-0066f5275194430aa9f985cb23278abe.r2.dev/hermestuts-prompt-size-probe-20270101-1798821741.md) supplied the recorded commands, observed output, and exit codes.
+
+> This guide is assembled from official documentation and a first-party offline probe of `hermes prompt-size` on Hermes Agent v1.0.2; it did not run a benchmark or claim hands-on testing beyond the recorded probe output.

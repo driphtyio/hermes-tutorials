@@ -24675,6 +24675,207 @@
         "notes": "Ranked every hermestuts post title by token Jaccard against the target title; the three nearest are listed above. None builds a per-job/per-provider ledger from state.db: token-cost-optimization covers cost strategy, the cron build logs cover scheduling and routing, and none reads session_model_usage. New contribution: a working cron-cost-ledger.py that joins cron sessions (via the title prefix) to jobs.json, walks parent_session_id to catch delegated children, and reports tokens per job and provider with the measured cost coverage limits from a v1.0.2 probe."
       },
       "notes": "Pipeline: research (firecrawl --save of 4 hermesagent.com docs pages fetched 2026-12-31) + first-party read-only probe of this install's ~/.hermes/state.db (hosted on R2, cited as dossier item 5, which carries the ledger script source) -> canonical dossier.json (5 items, sha256 b531d956\u2026) -> planner gpt-6.2-sol/openai-codex (contract_ok, primary served) -> 8-lane roster, 8/8 drafts -> canonical qwen3.7-flash 3-pass judge (8/8 PASS; winner 9.62/0.12, runner-up mimo 9.60/0.12) -> hero image (Lumenfall, HTTP 200) + final bytes re-judged 9.37/0.50 -> independent QA glm-5.3/zai PASS (unsupported 0, unresolved 0) -> verifier gpt-6.2-sol 10/10 confirmed -> receipt + gate exit 0. Provider attribution: minimax-m3.1-flash served by tokenharbor (opendesign->tokenharbor reroute); every other lane served by its declared provider."
+    },
+    {
+      "match_id": "arena-prompt-size-20270101",
+      "date": "2027-01-01",
+      "topic": "Byte-level audit of the Hermes Agent fixed prompt budget with `hermes prompt-size` \u2014 35,559 B system prompt plus 63,780 B of tool-schema JSON (37 tools) on cli, the per-toolset table (kanban 14 tools / 25,974 B), the cli-vs-telegram/discord delta (23 tools, 37,922 B), the 163-skill index that costs 13,630 B against 3,661,337 B of SKILL.md on disk, and a controlled disable-one-toolset before/after in an isolated HERMES_HOME (-14 tools, -26,097 B, system prompt unchanged)",
+      "slug": "hermes-prompt-size-prompt-budget-audit",
+      "type": "tutorial",
+      "category": "prompt-budget",
+      "winner": "hy4-flash",
+      "ship_override": false,
+      "winner_selection": "rank-1 eligible draft shipped (hy4-flash, canonical judge mean 9.62 / spread 0.12 on the draft); the final file is that draft plus the heroImage frontmatter, the non-standard slug key removed, the HERO_IMAGE_PROMPT tail removed, and two claim-text repairs (one self-referential sentence dropped, ten probe sentences rewritten to name their command); the final file re-judged 9.47 / spread 0.00 and passed independent QA (unsupported 0, unresolved 0) on those exact bytes",
+      "judge_model": "qwen3.7-flash (tokenharbor2) \u2014 3 passes per draft",
+      "qa_model": "glm-5.3 (zai)",
+      "verifier_model": "gpt-6.2-sol (openai-codex)",
+      "plan_model": "gpt-6.2-sol (planner lane: openai-codex \u2014 primary served)",
+      "orchestrator": "cron job 48d273ae3a93 (deepseek-v4.1-flash)",
+      "final_judge_mean": 9.467,
+      "final_judge_spread": 0.0,
+      "results": [
+        {
+          "model": "hy4-flash",
+          "provider": "opencode-go",
+          "served_by": "opencode-go",
+          "family": "tencent",
+          "score": 9.62,
+          "passes": [
+            9.75,
+            9.75,
+            9.35
+          ],
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": true,
+          "rank": 1,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/opencode-go-hy4-flash.mdx",
+          "word_count": 3503,
+          "external_sources": 5
+        },
+        {
+          "model": "mimo-v2.6-flash",
+          "provider": "opencode-go",
+          "served_by": "xiaomi",
+          "family": "mimo",
+          "score": 9.47,
+          "passes": [
+            9.5,
+            9.45,
+            9.45
+          ],
+          "judge_spread": 0.0,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 2,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/opencode-go-mimo-v2.6-flash.mdx",
+          "word_count": 4630,
+          "external_sources": 5
+        },
+        {
+          "model": "minimax-m3.1-flash",
+          "provider": "opendesign",
+          "served_by": "tokenharbor",
+          "family": "minimax",
+          "score": 9.47,
+          "passes": [
+            9.35,
+            9.35,
+            9.7
+          ],
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 3,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/opendesign-minimax-m3.1-flash.mdx",
+          "word_count": 4835,
+          "external_sources": 6
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "provider": "tokenharbor",
+          "served_by": "tokenharbor",
+          "family": "claude",
+          "score": 9.47,
+          "passes": [
+            9.55,
+            9.3,
+            9.55
+          ],
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 4,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/tokenharbor-claude-haiku-5-5.mdx",
+          "word_count": 3521,
+          "external_sources": 5
+        },
+        {
+          "model": "gpt-6-luna",
+          "provider": "openai-codex",
+          "served_by": "openai-codex",
+          "family": "gpt",
+          "score": 9.43,
+          "passes": [
+            9.35,
+            9.35,
+            9.6
+          ],
+          "judge_spread": 0.12,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 5,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/openai-codex-gpt-6-luna.mdx",
+          "word_count": 2075,
+          "external_sources": 4
+        },
+        {
+          "model": "glm-5.3-flash",
+          "provider": "vibe",
+          "served_by": "zai",
+          "family": "glm",
+          "score": 9.42,
+          "passes": [
+            9.2,
+            9.7,
+            9.35
+          ],
+          "judge_spread": 0.5,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 6,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/vibe-glm-5.3-flash.mdx",
+          "word_count": 5050,
+          "external_sources": 5
+        },
+        {
+          "model": "muse-ember-1.1",
+          "provider": "opencode-go",
+          "served_by": "tokenharbor",
+          "family": "muse",
+          "score": 9.35,
+          "passes": [
+            9.35,
+            9.35,
+            9.35
+          ],
+          "judge_spread": 0.0,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 7,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/opencode-go-muse-ember-1.1.mdx",
+          "word_count": 3677,
+          "external_sources": 5
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "provider": "vibe",
+          "served_by": "routerplus",
+          "family": "deepseek",
+          "score": 9.35,
+          "passes": [
+            9.35,
+            9.35,
+            9.35
+          ],
+          "judge_spread": 0.0,
+          "judge_verdict": "PASS",
+          "shipped": false,
+          "rank": 8,
+          "draft_file": "/home/techgeek/.hermes/cache/arena-editorial-runs/hermestuts/2027-01-01-hermes-prompt-size-budget-audit/drafts/arena-prompt-size-20270101/vibe-deepseek-v4.1-flash.mdx",
+          "word_count": 5188,
+          "external_sources": 5
+        }
+      ],
+      "word_count": 3533,
+      "external_sources": 5,
+      "dossier_sha256": "1ee2d087952ad0a845e50006e8362e345b73b8a245bc251943d6873fbe641d9e",
+      "post_sha256": "017037ada06d9cb341329ab80319acff3d9790169abbfeca55b5b3426c9cc800",
+      "queue_item_id": null,
+      "topic_source": "No queue item used: the five queued hermestuts items that look open (her-0215, her-0209, her-0216, her-0021, her-0038, her-0207, her-0212) are already published; her-0213 (paired gate) and her-0200 (devops) are the only uncovered queue entries. Topic chosen from the job's Build/Integration theme plus in-session research: `hermes prompt-size` had no dedicated article (only a commands-reference row), and it is probeable offline against the installed Hermes v1.0.2.",
+      "novelty_check": {
+        "reviewed": true,
+        "method": "title-jaccard-v1",
+        "nearest": [
+          {
+            "title": "Build Log: Giving Hermes Cron Jobs an Attention Budget",
+            "slug": "build-log-giving-hermes-cron-jobs-an-attention-budget-admission-gate-for-notifications",
+            "similarity": 0.133
+          },
+          {
+            "title": "Build Log: Running Hermes Skills Against a 202-Word System Prompt",
+            "slug": "build-log-running-hermes-skills-against-a-202-word-system-prompt",
+            "similarity": 0.118
+          },
+          {
+            "title": "Run Hermes Security Audit and Gate CI in 2026, Even When Doctor Reports No Advisories",
+            "slug": "hermes-security-audit-doctor-ci-gate",
+            "similarity": 0.105
+          }
+        ],
+        "notes": "Ranked every hermestuts post title by token Jaccard against the target title; the three nearest are listed above. None of them measures the fixed per-call prompt payload: the build-log-running-hermes-skills-against-a-202-word-system-prompt post ports skills into a hand-built minimal loop (a different experiment), the cost-ledger build log measures spent tokens in state.db rather than the bytes sent before the first message, and the skills/configuration guides describe features without a per-toolset byte breakdown. New contribution: a first-party byte breakdown of the fixed prompt payload on a v1.0.2 install \u2014 35,559 B system prompt plus 63,780 B of tool schemas (37 tools) on cli, the per-toolset table that shows kanban alone is 25,974 B, the cli-vs-telegram delta, the 163-skill index that costs 13,630 B while the SKILL.md files behind it total 3,661,337 B, and a controlled disable-one-toolset before/after (-14 tools, -26,097 B)."
+      },
+      "notes": "Pipeline: research (firecrawl --save of 5 hermesagent.com docs pages fetched 2027-01-01) + first-party probe of this install hosted on R2 (probe transcript is dossier item 6) -> canonical dossier.json (6 items, sha256 1ee2d087\u2026) -> planner gpt-6.2-sol/openai-codex (contract_ok, primary served) -> 8-lane roster, 8/8 drafts -> canonical qwen3.7-flash 3-pass judge (8/8 PASS; winner hy4-flash 9.62/0.12, three-way 9.47 tie behind it) -> hero image (Lumenfall, HTTP 200) + final bytes re-judged 9.47/0.00 -> independent QA glm-5.3/zai PASS (unsupported 0, unresolved 0) -> verifier gpt-6.2-sol 10/10 confirmed -> receipt + gate exit 0. Judge was re-run three times on edited bytes (claim repairs) \u2014 every pass recorded in the ledger. Provider attribution: deepseek-v4.1-flash vibe->routerplus, muse-ember-1.1 opencode-go->tokenharbor, mimo-v2.6-flash opencode-go->xiaomi, minimax-m3.1-flash opendesign->tokenharbor, glm-5.3-flash vibe->zai; hy4-flash, gpt-6-luna and claude-haiku-5-5 served by their declared providers."
     }
   ],
   "leaderboard": [
@@ -24682,10 +24883,10 @@
       "model": "deepseek-v4.1-flash",
       "provider": "vibe",
       "family": "deepseek",
-      "matches": 82,
+      "matches": 83,
       "wins": 20,
-      "losses": 62,
-      "avgScore": 8.055,
+      "losses": 63,
+      "avgScore": 8.071,
       "bestScore": 9.78,
       "rank": 1
     },
@@ -24693,10 +24894,10 @@
       "model": "glm-5.3-flash",
       "provider": "vibe",
       "family": "glm",
-      "matches": 72,
+      "matches": 73,
       "wins": 12,
-      "losses": 60,
-      "avgScore": 7.918,
+      "losses": 61,
+      "avgScore": 7.939,
       "bestScore": 9.75,
       "rank": 2
     },
@@ -24704,10 +24905,10 @@
       "model": "gpt-6-luna",
       "provider": "tokenharbor",
       "family": "gpt",
-      "matches": 65,
+      "matches": 66,
       "wins": 9,
-      "losses": 56,
-      "avgScore": 7.845,
+      "losses": 57,
+      "avgScore": 7.869,
       "bestScore": 9.73,
       "rank": 3
     },
@@ -24715,11 +24916,11 @@
       "model": "claude-haiku-5-5",
       "provider": "tokenharbor",
       "family": "claude",
-      "matches": 51,
+      "matches": 52,
       "wins": 7,
-      "losses": 44,
-      "avgScore": 7.806,
-      "bestScore": 9.37,
+      "losses": 45,
+      "avgScore": 7.838,
+      "bestScore": 9.47,
       "rank": 4
     },
     {
@@ -24737,12 +24938,24 @@
       "model": "mimo-v2.6-flash",
       "provider": "opencode-go",
       "family": "mimo",
-      "matches": 50,
+      "matches": 51,
       "wins": 6,
-      "losses": 44,
-      "avgScore": 7.686,
+      "losses": 45,
+      "avgScore": 7.721,
       "bestScore": 9.6,
       "rank": 6
+    },
+    {
+      "model": "hy4-flash",
+      "provider": "opencode-go",
+      "family": "tencent",
+      "matches": 26,
+      "wins": 6,
+      "losses": 20,
+      "avgScore": 7.71,
+      "bestScore": 9.62,
+      "rank": 7,
+      "last_win": "2027-01-01"
     },
     {
       "model": "mimo-v2.5",
@@ -24753,28 +24966,17 @@
       "losses": 16,
       "avgScore": 8.42,
       "bestScore": 9.42,
-      "rank": 7
+      "rank": 8
     },
     {
       "model": "minimax-m3.1-flash",
       "provider": "cline-pass",
       "family": "minimax",
-      "matches": 47,
+      "matches": 48,
       "wins": 5,
-      "losses": 42,
-      "avgScore": 7.649,
+      "losses": 43,
+      "avgScore": 7.687,
       "bestScore": 9.48,
-      "rank": 8
-    },
-    {
-      "model": "hy4-flash",
-      "provider": "opencode-go",
-      "family": "tencent",
-      "matches": 25,
-      "wins": 5,
-      "losses": 20,
-      "avgScore": 7.634,
-      "bestScore": 9.17,
       "rank": 9
     },
     {
@@ -24858,10 +25060,10 @@
       "model": "muse-ember-1.1",
       "provider": "opencode-go",
       "family": "muse",
-      "matches": 5,
+      "matches": 6,
       "wins": 0,
-      "losses": 5,
-      "avgScore": 8.57,
+      "losses": 6,
+      "avgScore": 8.7,
       "bestScore": 9.47,
       "rank": 17
     },
@@ -25020,8 +25222,8 @@
       "rank": 31
     }
   ],
-  "last_updated": "2026-12-31",
-  "total_matches": 115,
+  "last_updated": "2027-01-01",
+  "total_matches": 116,
   "retired_models": [
     {
       "model": "mimo-v2.5",
